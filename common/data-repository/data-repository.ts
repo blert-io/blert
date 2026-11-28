@@ -8,17 +8,12 @@ import {
 import { mkdir, readFile, readdir, rm, writeFile } from 'fs/promises';
 import { dirname } from 'path';
 import jspb from 'google-protobuf';
-import { Empty as EmptyProto } from 'google-protobuf/google/protobuf/empty_pb';
 
 import {
   ChallengeData,
   ChallengeEvents,
 } from '../generated/challenge_storage_pb';
-import {
-  Coords as CoordsProto,
-  Event as EventProto,
-  StageMap,
-} from '../generated/event_pb';
+import { Event as EventProto, StageMap } from '../generated/event_pb';
 import {
   ColosseumData,
   GuardianBrazier,
@@ -31,7 +26,6 @@ import {
   RoomNpcType,
   Stage,
   TfaData,
-  TobRoom,
   TobRooms,
   VerzikCrab,
 } from '../challenge';
@@ -69,171 +63,6 @@ export class DataRepository {
 
   public async deleteChallenge(uuid: string): Promise<void> {
     return this.backend.deleteAllChallengeFiles(uuid);
-  }
-
-  public async saveTobChallengeData(
-    uuid: string,
-    tobRooms: TobRooms,
-  ): Promise<void> {
-    const challengeData = new ChallengeData();
-    challengeData.setChallengeId(uuid);
-    const tobData = new ChallengeData.TobRooms();
-
-    const setSharedRoomData = (tobRoom: TobRoom): ChallengeData.TobRoom => {
-      const room = new ChallengeData.TobRoom();
-      room.setStage(tobRoom.stage as Proto<StageMap>);
-      room.setTicksLost(tobRoom.ticksLost);
-      room.setDeathsList(tobRoom.deaths);
-      room.setNpcsList(npcsToProto(tobRoom.npcs));
-      if (tobRoom.offset !== undefined) {
-        room.setOffset(tobRoom.offset);
-      }
-      return room;
-    };
-
-    if (tobRooms.maiden !== null) {
-      const maiden = setSharedRoomData(tobRooms.maiden);
-      tobData.setMaiden(maiden);
-    }
-
-    if (tobRooms.bloat !== null) {
-      const bloat = setSharedRoomData(tobRooms.bloat);
-      bloat.setBloatDownTicksList(tobRooms.bloat.downTicks);
-      tobData.setBloat(bloat);
-    }
-
-    if (tobRooms.nylocas !== null) {
-      const nylocas = setSharedRoomData(tobRooms.nylocas);
-      nylocas.setNyloWavesStalledList(tobRooms.nylocas.stalledWaves);
-      tobData.setNylocas(nylocas);
-    }
-
-    if (tobRooms.sotetseg !== null) {
-      const sotetseg = setSharedRoomData(tobRooms.sotetseg);
-      sotetseg.setSotetsegMaze1PivotsList(tobRooms.sotetseg.maze1Pivots);
-      if (tobRooms.sotetseg.maze1Chosen !== null) {
-        sotetseg.setSotetsegMaze1Chosen(tobRooms.sotetseg.maze1Chosen);
-      }
-      sotetseg.setSotetsegMaze2PivotsList(tobRooms.sotetseg.maze2Pivots);
-      if (tobRooms.sotetseg.maze2Chosen !== null) {
-        sotetseg.setSotetsegMaze2Chosen(tobRooms.sotetseg.maze2Chosen);
-      }
-      tobData.setSotetseg(sotetseg);
-    }
-
-    if (tobRooms.xarpus !== null) {
-      const xarpus = setSharedRoomData(tobRooms.xarpus);
-      tobData.setXarpus(xarpus);
-    }
-
-    if (tobRooms.verzik !== null) {
-      const verzik = setSharedRoomData(tobRooms.verzik);
-      verzik.setVerzikRedsCount(tobRooms.verzik.redsSpawnCount);
-      tobData.setVerzik(verzik);
-    }
-
-    challengeData.setTobRooms(tobData);
-    await this.backend.saveChallengeFile(
-      uuid,
-      DataRepository.CHALLENGE_FILE,
-      challengeData,
-    );
-  }
-
-  public async saveColosseumChallengeData(
-    uuid: string,
-    colosseumData: ColosseumData,
-  ): Promise<void> {
-    const challengeData = new ChallengeData();
-    challengeData.setChallengeId(uuid);
-    const colo = new ChallengeData.Colosseum();
-
-    colo.setAllHandicapsList(colosseumData.handicaps);
-
-    colo.setWavesList(
-      colosseumData.waves.map((wave) => {
-        const waveData = new ChallengeData.ColosseumWave();
-        waveData.setStage(wave.stage as Proto<StageMap>);
-        waveData.setTicksLost(wave.ticksLost);
-        waveData.setHandicapChosen(wave.handicap);
-        waveData.setHandicapOptionsList(wave.options);
-        waveData.setNpcsList(npcsToProto(wave.npcs));
-        if (wave.offset !== undefined) {
-          waveData.setOffset(wave.offset);
-        }
-        return waveData;
-      }),
-    );
-
-    challengeData.setColosseum(colo);
-    await this.backend.saveChallengeFile(
-      uuid,
-      DataRepository.CHALLENGE_FILE,
-      challengeData,
-    );
-  }
-
-  public async saveInfernoChallengeData(
-    uuid: string,
-    infernoData: InfernoData,
-  ): Promise<void> {
-    const challengeData = new ChallengeData();
-    challengeData.setChallengeId(uuid);
-
-    const inferno = new ChallengeData.Inferno();
-
-    inferno.setWavesList(
-      infernoData.waves.map((wave) => {
-        const waveData = new ChallengeData.InfernoWave();
-        waveData.setStage(wave.stage as Proto<StageMap>);
-        waveData.setTicks(wave.ticks);
-        waveData.setStartTick(wave.startTick);
-        waveData.setNpcsList(npcsToProto(wave.npcs));
-        if (wave.offset !== undefined) {
-          waveData.setOffset(wave.offset);
-        }
-        return waveData;
-      }),
-    );
-
-    challengeData.setInferno(inferno);
-    await this.backend.saveChallengeFile(
-      uuid,
-      DataRepository.CHALLENGE_FILE,
-      challengeData,
-    );
-  }
-
-  public async saveMokhaiotlChallengeData(
-    uuid: string,
-    mokhaiotlData: MokhaiotlData,
-  ): Promise<void> {
-    const challengeData = new ChallengeData();
-    challengeData.setChallengeId(uuid);
-    const mokhaiotl = new ChallengeData.Mokhaiotl();
-
-    mokhaiotl.setDelvesList(
-      mokhaiotlData.delves.map((delve) => {
-        const delveData = new ChallengeData.MokhaiotlDelve();
-        delveData.setStage(delve.stage as Proto<StageMap>);
-        delveData.setTicksLost(delve.ticksLost);
-        delveData.setNpcsList(npcsToProto(delve.npcs));
-        delveData.setDelve(delve.delve);
-        delveData.setChallengeTicks(delve.challengeTicks);
-        delveData.setLarvaeLeaked(delve.larvaeLeaked);
-        if (delve.offset !== undefined) {
-          delveData.setOffset(delve.offset);
-        }
-        return delveData;
-      }),
-    );
-
-    challengeData.setMokhaiotl(mokhaiotl);
-    await this.backend.saveChallengeFile(
-      uuid,
-      DataRepository.CHALLENGE_FILE,
-      challengeData,
-    );
   }
 
   public async loadTobChallengeData(uuid: string): Promise<TobRooms> {
@@ -1045,71 +874,4 @@ function npcsFromProto(npcs: ChallengeData.StageNpc[]): RoomNpcMap {
   });
 
   return map;
-}
-
-function npcsToProto(npcs: RoomNpcMap): ChallengeData.StageNpc[] {
-  const protoNpcs: ChallengeData.StageNpc[] = [];
-
-  Object.values(npcs).forEach((npc) => {
-    const protoNpc = new ChallengeData.StageNpc();
-    protoNpc.setSpawnNpcId(npc.spawnNpcId);
-    protoNpc.setRoomId(npc.roomId);
-    protoNpc.setSpawnTick(npc.spawnTick);
-    protoNpc.setDyingTick(npc.dyingTick);
-    protoNpc.setDeathTick(npc.deathTick);
-
-    const spawnPoint = new CoordsProto();
-    spawnPoint.setX(npc.spawnPoint.x);
-    spawnPoint.setY(npc.spawnPoint.y);
-    protoNpc.setSpawnPoint(spawnPoint);
-    const deathPoint = new CoordsProto();
-    deathPoint.setX(npc.deathPoint.x);
-    deathPoint.setY(npc.deathPoint.y);
-    protoNpc.setDeathPoint(deathPoint);
-
-    switch (npc.type) {
-      case RoomNpcType.BASIC:
-        protoNpc.setBasic(new EmptyProto());
-        break;
-      case RoomNpcType.MAIDEN_CRAB: {
-        const crab = (npc as MaidenCrab).maidenCrab;
-        const maidenCrab = new EventProto.Npc.MaidenCrab();
-        maidenCrab.setSpawn(
-          crab.spawn as Proto<EventProto.Npc.MaidenCrab.SpawnMap>,
-        );
-        maidenCrab.setPosition(
-          crab.position as Proto<EventProto.Npc.MaidenCrab.PositionMap>,
-        );
-        maidenCrab.setScuffed(crab.scuffed);
-        protoNpc.setMaidenCrab(maidenCrab);
-        break;
-      }
-      case RoomNpcType.NYLO: {
-        const nylo = (npc as Nylo).nylo;
-        const nyloProto = new EventProto.Npc.Nylo();
-        nyloProto.setWave(nylo.wave);
-        nyloProto.setParentRoomId(nylo.parentRoomId);
-        nyloProto.setBig(nylo.big);
-        nyloProto.setStyle(nylo.style as Proto<EventProto.Npc.Nylo.StyleMap>);
-        nyloProto.setSpawnType(
-          nylo.spawnType as Proto<EventProto.Npc.Nylo.SpawnTypeMap>,
-        );
-        protoNpc.setNylo(nyloProto);
-        break;
-      }
-      case RoomNpcType.VERZIK_CRAB: {
-        const crab = (npc as VerzikCrab).verzikCrab;
-        const verzikCrab = new EventProto.Npc.VerzikCrab();
-        verzikCrab.setPhase(crab.phase as Proto<EventProto.VerzikPhaseMap>);
-        verzikCrab.setSpawn(
-          crab.spawn as Proto<EventProto.Npc.VerzikCrab.SpawnMap>,
-        );
-        break;
-      }
-    }
-
-    protoNpcs.push(protoNpc);
-  });
-
-  return protoNpcs;
 }
