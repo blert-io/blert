@@ -179,7 +179,9 @@ impl Recording {
             stage_data: self.stage_data,
         };
         timeline.stage_data.normalize();
-        finalize::finalize_from(&mut timeline, Tick(0));
+        let mut finalizer = finalize::TimelineFinalizer::new(&timeline);
+        finalizer.initialize(&[]);
+        finalizer.finalize(&mut timeline);
         timeline
     }
 

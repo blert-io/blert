@@ -22,8 +22,8 @@ use crate::{
 };
 
 use super::interpret::{
-    self, InterpretMode, ObjectDef, Overhead, RawNpc, RawObjects, RawPlayer, RawProjectile,
-    RawSpotAnim, SpotAnimPlacement, Vars,
+    self, InterpretContext, InterpretMode, ObjectDef, Overhead, RawNpc, RawObjects, RawPlayer,
+    RawProjectile, RawSpotAnim, SpotAnimPlacement, Vars,
 };
 use super::{ConfigVersion, Recording, SoteMazePivots, StageData, TickState};
 
@@ -353,12 +353,16 @@ impl RecordingBuilder {
             modified.stage_data |= finished.stage_data;
         }
         self.events.append(&mut pending);
+        let ctx = InterpretContext {
+            client_id: self.client_id,
+            plugin_version: self.plugin_version,
+            config_version: self.config_version,
+            start,
+        };
         if let Some(tick) = interpret::interpret(
             &mut recording,
+            &ctx,
             &mut self.warnings,
-            self.client_id,
-            self.plugin_version,
-            self.config_version,
             InterpretMode::Write,
         ) {
             modified.update_tick(tick);
@@ -381,10 +385,8 @@ impl RecordingBuilder {
         let mut interpretation = recording.clone();
         interpret::interpret(
             &mut interpretation,
+            &ctx,
             &mut BTreeMap::new(),
-            self.client_id,
-            self.plugin_version,
-            self.config_version,
             InterpretMode::Compare,
         );
         self.mismatches.clear();
@@ -921,6 +923,8 @@ impl<'a> TickBuilder<'a> {
             | Type::TfaBorkBomb
             | Type::TfaBorkStun
             | Type::TfaBorkSpeedup
+            | Type::TfaMoiaEnrage
+            | Type::TfaMoiaChant
             | Type::TfaXarthBombs
             | Type::TfaXarthBlast
             | Type::TfaXarthFires
@@ -1233,7 +1237,8 @@ fn extract_npc_state(
             | proto::event::npc::Type::Guardian(_)
             | proto::event::npc::Type::GuardianBrazier(_)
             | proto::event::npc::Type::Bork(_)
-            | proto::event::npc::Type::Smorks(_),
+            | proto::event::npc::Type::Smorks(_)
+            | proto::event::npc::Type::Moia(_),
         ) => prior.and_then(|prior| prior.properties.clone()),
         Some(proto::event::npc::Type::MaidenCrab(crab)) => {
             Some(NpcProperties::MaidenCrab(MaidenCrab {

@@ -37,6 +37,7 @@ fn main() -> Result<()> {
         ".blert.Event.Npc.GuardianBrazier",
         ".blert.Event.Npc.Bork",
         ".blert.Event.Npc.Smorks",
+        ".blert.Event.Npc.Moia",
     ] {
         config.type_attribute(ty, "#[derive(serde::Serialize, serde::Deserialize)]");
     }

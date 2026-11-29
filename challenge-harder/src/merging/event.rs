@@ -57,6 +57,8 @@ pub const fn classify(kind: &EventKind) -> Class {
         | EventKind::GuardianBrazier(_)
         | EventKind::BorkStun { .. }
         | EventKind::BorkSpeedup(_)
+        | EventKind::MoiaEnrage
+        | EventKind::MoiaChant
         | EventKind::XarthBombs(_)
         | EventKind::XarthBlast(_)
         | EventKind::XarthFires(_)
@@ -195,6 +197,8 @@ pub(super) const fn event_type(kind: &EventKind) -> EventType {
         | EventKind::GuardianBrazier(_)
         | EventKind::BorkStun { .. }
         | EventKind::BorkSpeedup(_)
+        | EventKind::MoiaEnrage
+        | EventKind::MoiaChant
         | EventKind::XarthBombs(_)
         | EventKind::XarthBlast(_)
         | EventKind::XarthFires(_)
