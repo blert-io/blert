@@ -244,10 +244,11 @@ impl Timeline {
 
     /// Replaces every tick starting at `modified.from_tick` with state from a
     /// recording, growing the timeline if the recording has grown. Copies the
-    /// recording's stage data if it was modified.
-    pub fn refresh(&mut self, recording: &Recording, modified: Modified) {
+    /// recording's stage data if it was modified. Returns the first tick whose
+    /// state differs from before, which can be earlier than `modified.from_tick`.
+    pub fn refresh(&mut self, recording: &Recording, modified: Modified) -> Tick {
         if !self.is_compatible(recording) {
-            return;
+            return Tick::from_usize(self.states.len());
         }
 
         if modified.stage_data {
@@ -255,18 +256,41 @@ impl Timeline {
             self.stage_data.normalize();
         }
 
-        if let Some(from) = modified.from_tick
-            && from <= recording.last_tick()
-        {
-            self.states.truncate(from.as_usize());
-            let start = Tick::from_usize(self.states.len());
-            self.states.extend(
-                start
-                    .through(recording.last_tick())
-                    .map(|tick| recording.get_state(tick).cloned()),
-            );
-            finalize::finalize_from(self, start);
+        let Some(from) = modified.from_tick else {
+            return Tick::from_usize(self.states.len());
+        };
+        if from > recording.last_tick() {
+            return Tick::from_usize(self.states.len());
         }
+
+        let mut previous = self
+            .states
+            .split_off(from.as_usize().min(self.states.len()));
+        let start = Tick::from_usize(self.states.len());
+        self.states.extend(
+            start
+                .through(recording.last_tick())
+                .map(|tick| recording.get_state(tick).cloned()),
+        );
+
+        let mut finalizer = finalize::TimelineFinalizer::new(self);
+        let finalize_start = finalizer.initialize(&self.states[..start.as_usize()]);
+        let replaced_ticks = finalize_start.as_usize()..start.as_usize();
+        let recorded_states = replaced_ticks
+            .clone()
+            .map(|tick| recording.get_state(Tick::from_usize(tick)).cloned());
+        let finalized_history = self.states.splice(replaced_ticks, recorded_states);
+        previous.splice(0..0, finalized_history);
+        finalizer.finalize(self);
+
+        let finalized_states = &self.states[finalize_start.as_usize()..];
+        let unchanged_ticks = finalized_states
+            .iter()
+            .zip(&previous)
+            .take_while(|(state, previous_state)| state == previous_state)
+            .count();
+
+        Tick::from_usize(finalize_start.as_usize() + unchanged_ticks)
     }
 
     /// Encodes the full timeline as wire events in tick order.

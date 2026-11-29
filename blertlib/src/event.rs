@@ -122,6 +122,9 @@ pub enum EventKind {
     },
     BorkSpeedup(BorkSpeed),
 
+    MoiaEnrage,
+    MoiaChant,
+
     XarthBombs(XarthBombs),
     XarthBlast(XarthBlast),
     XarthFires(XarthFires),
@@ -187,6 +190,8 @@ impl EventKind {
             | Self::GuardianShrooms(_)
             | Self::GuardianBrazier(_)
             | Self::BorkSpeedup(_)
+            | Self::MoiaEnrage
+            | Self::MoiaChant
             | Self::XarthBlast(_)
             | Self::XarthFires(_)
             | Self::XarthCorpseLeak(_) => {}

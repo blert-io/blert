@@ -129,9 +129,8 @@ impl CaptureRates {
 
 const LOW_CONFIDENCE_CAPTURE_BOUND: f64 = 0.85;
 
-const TFA_CAPTURE_STAGES: [Stage; 5] = [
+const TFA_CAPTURE_STAGES: [Stage; 4] = [
     Stage::TfaEzekiel,
-    Stage::TfaMoia,
     Stage::TfaDreadnoth,
     Stage::TfaDagonhai,
     Stage::TfaOcellus,

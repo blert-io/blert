@@ -710,6 +710,7 @@ fn to_queryable_event(
                     }
                     event::npc::Type::Bork(_) => row.subtype = Some(18),
                     event::npc::Type::Smorks(_) => row.subtype = Some(19),
+                    event::npc::Type::Moia(_) => row.subtype = Some(20),
                 }
             }
             row

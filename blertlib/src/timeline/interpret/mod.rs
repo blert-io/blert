@@ -5,6 +5,7 @@ mod bork;
 mod colosseum;
 mod guardian;
 mod maiden;
+mod moia;
 mod mokhaiotl;
 mod ocellus;
 mod player_attack;
@@ -20,6 +21,7 @@ use bork::BorkInterpreter;
 use colosseum::ColosseumInterpreter;
 use guardian::GuardianInterpreter;
 use maiden::MaidenInterpreter;
+use moia::MoiaInterpreter;
 use mokhaiotl::MokhaiotlInterpreter;
 use ocellus::OcellusInterpreter;
 use player_attack::PlayerAttackInterpreter;
@@ -95,6 +97,8 @@ const GENERIC_NPCS: [(Option<PluginVersion>, &[u32]); 4] = [
             npc::id::GUARDIAN_VINE,
             npc::id::BORK,
             npc::id::THE_SMORKS,
+            npc::id::MOIA,
+            npc::id::UNDEAD_BINDER,
             npc::id::XARTH,
             npc::id::XARTH_CORPSE,
             npc::id::XARTH_CORPSE_DOUSED,
@@ -107,10 +111,11 @@ const GENERIC_NPCS: [(Option<PluginVersion>, &[u32]); 4] = [
 
 const HEADICONS_PRAYER: u16 = 440;
 
-struct InterpretContext {
-    client_id: ClientId,
-    plugin_version: PluginVersion,
-    config_version: ConfigVersion,
+pub(super) struct InterpretContext {
+    pub(super) client_id: ClientId,
+    pub(super) plugin_version: PluginVersion,
+    pub(super) config_version: ConfigVersion,
+    pub(super) start: Tick,
 }
 
 /// An `Interpreter` is responsible for converting raw signals recorded by a
@@ -146,51 +151,46 @@ pub(super) enum InterpretMode {
 
 pub(super) fn interpret(
     recording: &mut Recording,
+    ctx: &InterpretContext,
     warnings: &mut BTreeMap<Tick, Vec<BuildWarning>>,
-    client_id: ClientId,
-    plugin_version: PluginVersion,
-    config_version: ConfigVersion,
     mode: InterpretMode,
 ) -> Option<Tick> {
-    if config_version == ConfigVersion::NONE {
+    if ctx.config_version == ConfigVersion::NONE {
         return None;
     }
 
-    let ctx = InterpretContext {
-        client_id,
-        plugin_version,
-        config_version,
-    };
-
     if mode == InterpretMode::Compare {
         return match recording.stage() {
-            Stage::TobMaiden => MaidenInterpreter::new(&ctx).interpret(recording),
-            Stage::TobSotetseg => SotetsegInterpreter::new(&ctx).interpret(recording),
-            Stage::TobVerzik => VerzikInterpreter::new(&ctx).interpret(recording),
+            Stage::TobMaiden => MaidenInterpreter::new(ctx).interpret(recording),
+            Stage::TobSotetseg => SotetsegInterpreter::new(ctx).interpret(recording),
+            Stage::TobVerzik => VerzikInterpreter::new(ctx).interpret(recording),
             stage if (Stage::ColosseumWave1..=Stage::ColosseumWave12).contains(&stage) => {
-                ColosseumInterpreter::new(&ctx).interpret(recording)
+                ColosseumInterpreter::new(ctx).interpret(recording)
             }
             _ => None,
         };
     }
 
-    let deaths = NpcDeathInterpreter::new(&ctx).interpret(recording);
+    let deaths = NpcDeathInterpreter::new(ctx).interpret(recording);
     let stage = match recording.stage() {
-        Stage::TobBloat => BloatInterpreter::new(&ctx).interpret(recording),
+        Stage::TobBloat => BloatInterpreter::new(ctx).interpret(recording),
         Stage::TobXarpus => {
-            XarpusInterpreter::new(&ctx, recording).and_then(|xarpus| xarpus.interpret(recording))
+            XarpusInterpreter::new(ctx, recording).and_then(|xarpus| xarpus.interpret(recording))
         }
         stage if (Stage::MokhaiotlDelve1..=Stage::MokhaiotlDelve8plus).contains(&stage) => {
-            MokhaiotlInterpreter::new(&ctx, recording)
+            MokhaiotlInterpreter::new(ctx, recording)
                 .and_then(|mokhaiotl| mokhaiotl.interpret(recording))
         }
-        Stage::TfaGuardian => GuardianInterpreter::new(&ctx, recording)
+        Stage::TfaGuardian => GuardianInterpreter::new(ctx, recording)
             .and_then(|guardian| guardian.interpret(recording)),
         Stage::TfaBork => {
-            BorkInterpreter::new(&ctx, recording).and_then(|bork| bork.interpret(recording))
+            BorkInterpreter::new(ctx, recording).and_then(|bork| bork.interpret(recording))
+        }
+        Stage::TfaMoia => {
+            MoiaInterpreter::new(ctx, recording).and_then(|moia| moia.interpret(recording))
         }
         Stage::TfaXarth => {
-            XarthInterpreter::new(&ctx, recording).and_then(|xarth| xarth.interpret(recording))
+            XarthInterpreter::new(ctx, recording).and_then(|xarth| xarth.interpret(recording))
         }
         Stage::TfaOcellus => {
             OcellusInterpreter::new(recording).and_then(|ocellus| ocellus.interpret(recording))
@@ -283,8 +283,16 @@ impl Interpreter for NpcDeathInterpreter<'_> {
                     .drain(..)
                     .map(|death| Event::recorded(self.ctx.client_id, EventKind::NpcDeath(death))),
             );
-            if changed.is_none() && removed != added {
-                changed = Some(tick);
+            // Ignore any deaths added before this batch, since an earlier batch already
+            // placed them.
+            if tick >= self.ctx.start && removed != added {
+                changed.get_or_insert(tick);
+            }
+            if removed.iter().any(|event| match event.kind {
+                EventKind::NpcDeath(death) => self.last_seen[&death.npc] >= tick,
+                _ => false,
+            }) {
+                changed.get_or_insert(tick);
             }
             state.events.extend(added);
 
@@ -681,6 +689,7 @@ mod tests {
             client_id: ClientId(2),
             plugin_version: PluginVersion::new(0, 10, 1),
             config_version: ConfigVersion::LATEST,
+            start: Tick(0),
         };
         let bloat = |position: Point| TickState {
             players: Players::empty(1),

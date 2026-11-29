@@ -183,7 +183,9 @@ fn assert_refresh_matches_snapshot(fixture: &Fixture) {
             }
             let recording = builder.recording().expect("exists after ingest");
             match &mut timeline {
-                Some(timeline) => timeline.refresh(recording, modified),
+                Some(timeline) => {
+                    timeline.refresh(recording, modified);
+                }
                 None => timeline = Some(recording.snapshot()),
             }
         }
@@ -304,6 +306,13 @@ fn tfa_guardian() {
 #[test]
 fn tfa_bork() {
     let fixture = Fixture::load("tfa_bork");
+    assert_golden_output(&fixture);
+    assert_refresh_matches_snapshot(&fixture);
+}
+
+#[test]
+fn tfa_moia() {
+    let fixture = Fixture::load("tfa_moia");
     assert_golden_output(&fixture);
     assert_refresh_matches_snapshot(&fixture);
 }

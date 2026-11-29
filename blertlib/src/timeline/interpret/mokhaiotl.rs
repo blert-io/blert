@@ -436,6 +436,7 @@ mod tests {
             client_id: ClientId(31),
             plugin_version: PluginVersion::new(0, 10, 2),
             config_version: ConfigVersion::LATEST,
+            start: Tick(0),
         };
         let doom = |events: Vec<Event>| TickState {
             players: Players::empty(1),
@@ -553,6 +554,7 @@ mod tests {
             client_id: ClientId(31),
             plugin_version: PluginVersion::new(0, 10, 2),
             config_version: ConfigVersion::LATEST,
+            start: Tick(0),
         };
         let doom = |varbits: BTreeMap<u32, i32>| TickState {
             players: Players::empty(1),
