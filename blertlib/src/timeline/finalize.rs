@@ -681,18 +681,19 @@ struct MoiaFinalizer {
 }
 
 impl MoiaFinalizer {
+    const MIDDLE: Point = Point(4062, 5662);
     const ENRAGE_PERCENT: u32 = 34;
     const CHANT_ANIMATION: u32 = 14787;
     const BINDER_HITPOINTS: [u16; 8] = [95, 95, 135, 170, 210, 250, 290, 330];
 
     fn new(states: &[Option<TickState>]) -> Self {
         let ticks = || states.iter().map(Option::as_ref);
-        let Some((room_id, first_hitpoints)) = ticks().flatten().find_map(|state| {
+        let Some((room_id, first_position)) = ticks().flatten().find_map(|state| {
             state
                 .npcs
                 .iter()
                 .find(|(_, npc)| npc.id == npc::id::MOIA)
-                .map(|(&room_id, npc)| (room_id, npc.hitpoints))
+                .map(|(&room_id, npc)| (room_id, npc.position.point))
         }) else {
             return Self {
                 moia: None,
@@ -715,7 +716,7 @@ impl MoiaFinalizer {
 
         Self {
             moia: Some(room_id),
-            enraged_from: enrage_tick.or(Self::can_enrage(first_hitpoints).then_some(Tick(0))),
+            enraged_from: enrage_tick.or((first_position == Self::MIDDLE).then_some(Tick(0))),
             enrage_tick,
             chanted_since_enrage: false,
             binders: BTreeMap::new(),
