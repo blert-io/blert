@@ -25,6 +25,7 @@ export type CustomState = {
 export type TimelineSplit = {
   tick: number;
   splitName: string;
+  phaseType?: string;
   unimportant?: boolean;
 };
 

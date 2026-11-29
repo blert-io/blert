@@ -69,6 +69,9 @@ export type TfaChallengeStats = {
   borkCannonballsHit: number | null;
   borkCannonballsMissed: number | null;
   moiaDeaths: number | null;
+  moiaBindersKilledPreEnrage: number | null;
+  moiaBindersKilledPostEnrage: number | null;
+  moiaChantCount: number | null;
   dreadnothDeaths: number | null;
   dagonhaiDeaths: number | null;
   xarthDeaths: number | null;
@@ -463,6 +466,7 @@ export enum RoomNpcType {
   GUARDIAN_BRAZIER = 17,
   BORK = 18,
   SMORKS = 19,
+  MOIA = 20,
 }
 
 export interface RoomNpc {
@@ -797,6 +801,11 @@ export enum NpcAttack {
   TFA_SMORKS_MAGE = NpcAttackProto.TFA_SMORKS_MAGE,
   TFA_SMORKS_NAPALM = NpcAttackProto.TFA_SMORKS_NAPALM,
   TFA_SMORKS_CANNONBALL = NpcAttackProto.TFA_SMORKS_CANNONBALL,
+
+  TFA_MOIA_RANGE = NpcAttackProto.TFA_MOIA_RANGE,
+  TFA_MOIA_MAGE = NpcAttackProto.TFA_MOIA_MAGE,
+  TFA_MOIA_INFECTION = NpcAttackProto.TFA_MOIA_INFECTION,
+  TFA_MOIA_EXPLOSION = NpcAttackProto.TFA_MOIA_EXPLOSION,
 
   TFA_XARTH_MAGE = NpcAttackProto.TFA_XARTH_MAGE,
   TFA_XARTH_RANGE = NpcAttackProto.TFA_XARTH_RANGE,

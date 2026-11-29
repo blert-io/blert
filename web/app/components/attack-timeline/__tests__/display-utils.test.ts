@@ -262,4 +262,63 @@ describe('TimelineDisplay', () => {
       });
     });
   });
+
+  describe('Moia splits', () => {
+    it('labels the enrage and each chant with their phase types', () => {
+      const doc: BlertChartFormat = {
+        version: '1.0',
+        config: { totalTicks: 150, startTick: 1 },
+        timeline: {
+          actors: [
+            { type: 'player', id: 'player1', name: 'Player 1' },
+            { type: 'player', id: 'player2', name: 'Player 2' },
+            {
+              type: 'npc',
+              id: 'npc-12345',
+              name: 'Moia',
+              npcId: NpcId.MOIA,
+              spawnTick: 0,
+            },
+          ],
+          ticks: [
+            {
+              tick: 40,
+              cells: [
+                {
+                  actorId: 'npc-12345',
+                  actions: [{ type: 'npcPhase', phaseType: 'TFA_MOIA_CHANT' }],
+                },
+              ],
+            },
+            {
+              tick: 95,
+              cells: [
+                {
+                  actorId: 'npc-12345',
+                  actions: [{ type: 'npcPhase', phaseType: 'TFA_MOIA_ENRAGE' }],
+                },
+              ],
+            },
+            {
+              tick: 120,
+              cells: [
+                {
+                  actorId: 'npc-12345',
+                  actions: [{ type: 'npcPhase', phaseType: 'TFA_MOIA_CHANT' }],
+                },
+              ],
+            },
+          ],
+        },
+      };
+
+      const display = new TimelineDisplay(new BCFResolver(doc));
+
+      expect(display.getSplits()).toEqual([
+        { tick: 40, splitName: 'Chant', phaseType: 'TFA_MOIA_CHANT' },
+        { tick: 95, splitName: 'Enrage', phaseType: 'TFA_MOIA_ENRAGE' },
+        { tick: 120, splitName: 'Chant', phaseType: 'TFA_MOIA_CHANT' },
+      ]);
+    });
+  });
 });

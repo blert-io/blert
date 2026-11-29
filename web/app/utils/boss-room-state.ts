@@ -599,6 +599,7 @@ function buildEntitiesForTick(
 function npcShield(properties: NpcProperties): SkillLevel | undefined {
   switch (properties.type) {
     case RoomNpcType.BASIC:
+    case RoomNpcType.MOIA:
       return undefined;
 
     case RoomNpcType.MOKHAIOTL:

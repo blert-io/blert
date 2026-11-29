@@ -531,4 +531,12 @@ export class Npc {
   static isArchiveGuardian(npcId: number): boolean {
     return Npc.ARCHIVE_GUARDIAN_IDS.includes(npcId);
   }
+
+  static isMoia(npcId: number): boolean {
+    return (npcId as NpcId) === NpcId.MOIA;
+  }
+
+  static isUndeadBinder(npcId: number): boolean {
+    return (npcId as NpcId) === NpcId.UNDEAD_BINDER;
+  }
 }

@@ -31,7 +31,7 @@ import {
   spawnQueryValue,
 } from '@/api/query';
 import { handicapFromToken } from '@/utils/colosseum';
-import { tfaBossFromToken } from '@/utils/tfa';
+import { TFA_SCALAR_FIELDS, tfaBossFromToken } from '@/utils/tfa';
 import { NextSearchParams, requestParams } from '@/utils/url';
 
 type NamespacedParamHandler = {
@@ -319,16 +319,7 @@ export function parseChallengeQuery(
     (query.tfa ??= {}).route = bosses;
   }
 
-  const tfaScalarParams = [
-    'guardianDownCount',
-    'borkCannonballsHit',
-    'borkCannonballsMissed',
-    'xarthCorpsesLeaked',
-    'xarthCorpsesIgnored',
-    'xarthCorpsesDoused',
-    'xarthP2Blasts',
-  ] as const;
-  for (const field of tfaScalarParams) {
+  for (const field of TFA_SCALAR_FIELDS) {
     const value = integerComparatorParam(searchParams, `tfa.${field}`, 0, 9001);
     if (value !== undefined) {
       (query.tfa ??= {})[field] = value;

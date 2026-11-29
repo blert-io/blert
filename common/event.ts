@@ -65,6 +65,8 @@ export enum EventType {
   TFA_BORK_BOMB = EventProto.Type.TFA_BORK_BOMB,
   TFA_BORK_STUN = EventProto.Type.TFA_BORK_STUN,
   TFA_BORK_SPEEDUP = EventProto.Type.TFA_BORK_SPEEDUP,
+  TFA_MOIA_ENRAGE = EventProto.Type.TFA_MOIA_ENRAGE,
+  TFA_MOIA_CHANT = EventProto.Type.TFA_MOIA_CHANT,
   TFA_XARTH_BOMBS = EventProto.Type.TFA_XARTH_BOMBS,
   TFA_XARTH_BLAST = EventProto.Type.TFA_XARTH_BLAST,
   TFA_XARTH_FIRES = EventProto.Type.TFA_XARTH_FIRES,
@@ -376,6 +378,14 @@ export interface TfaBorkSpeedupEvent extends BaseEvent {
   };
 }
 
+export interface TfaMoiaEnrageEvent extends BaseEvent {
+  type: EventType.TFA_MOIA_ENRAGE;
+}
+
+export interface TfaMoiaChantEvent extends BaseEvent {
+  type: EventType.TFA_MOIA_CHANT;
+}
+
 export interface TfaXarthBombsEvent extends BaseEvent {
   type: EventType.TFA_XARTH_BOMBS;
   tfaXarthBombs: {
@@ -564,6 +574,8 @@ export type Event =
   | TfaBorkBombEvent
   | TfaBorkStunEvent
   | TfaBorkSpeedupEvent
+  | TfaMoiaEnrageEvent
+  | TfaMoiaChantEvent
   | TfaXarthBombsEvent
   | TfaXarthBlastEvent
   | TfaXarthFiresEvent
@@ -639,6 +651,10 @@ export type SmorksProperties = {
   speed: BorkSpeed;
 };
 
+export type MoiaProperties = {
+  enraged: boolean;
+};
+
 export interface EventNpc extends BasicEventNpc {
   hitpoints: RawSkillLevel;
   prayers: RawPrayerSet;
@@ -650,6 +666,7 @@ export interface EventNpc extends BasicEventNpc {
   guardianBrazier?: GuardianBrazierProperties;
   bork?: BorkProperties;
   smorks?: SmorksProperties;
+  moia?: MoiaProperties;
 }
 
 export type Attack = {
