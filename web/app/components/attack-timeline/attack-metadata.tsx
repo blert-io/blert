@@ -1472,6 +1472,22 @@ export const NPC_ATTACK_METADATA: Record<NpcAttack, NpcAttackMetadata> = {
     imageUrl: '/images/tfa/bork/cannonball.png',
     description: () => <span>Fired a heavy cannonball</span>,
   },
+  [NpcAttack.TFA_MOIA_RANGE]: {
+    imageUrl: '/images/tfa/moia/range.png',
+    description: basicDescription('a ranged attack'),
+  },
+  [NpcAttack.TFA_MOIA_MAGE]: {
+    imageUrl: '/images/tfa/moia/mage.png',
+    description: basicDescription('a magic attack'),
+  },
+  [NpcAttack.TFA_MOIA_INFECTION]: {
+    imageUrl: '/images/tfa/moia/infection.png',
+    description: (target) => <span>Infected {target ?? 'someone'}</span>,
+  },
+  [NpcAttack.TFA_MOIA_EXPLOSION]: {
+    imageUrl: '/images/tfa/moia/explosion.png',
+    description: () => <span>Unleashed an explosion</span>,
+  },
   [NpcAttack.TFA_XARTH_MAGE]: {
     imageUrl: '/images/tfa/xarth/mage.png',
     description: basicDescription('a magic attack'),

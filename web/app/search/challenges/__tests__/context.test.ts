@@ -147,6 +147,9 @@ describe('challenges filter URL round-trip', () => {
         guardianDownCount: [Comparator.LESS_THAN_OR_EQUAL, 2],
         borkCannonballsHit: [Comparator.GREATER_THAN_OR_EQUAL, 3],
         borkCannonballsMissed: [Comparator.EQUAL, 0],
+        moiaBindersKilledPreEnrage: [Comparator.GREATER_THAN_OR_EQUAL, 4],
+        moiaBindersKilledPostEnrage: [Comparator.LESS_THAN, 10],
+        moiaChantCount: [Comparator.EQUAL, 2],
         xarthCorpsesLeaked: [Comparator.GREATER_THAN_OR_EQUAL, 1],
       },
     };
@@ -161,6 +164,9 @@ describe('challenges filter URL round-trip', () => {
     expect(params['tfa.guardianDownCount']).toBe('le2');
     expect(params['tfa.borkCannonballsHit']).toBe('ge3');
     expect(params['tfa.borkCannonballsMissed']).toBe('eq0');
+    expect(params['tfa.moiaBindersKilledPreEnrage']).toBe('ge4');
+    expect(params['tfa.moiaBindersKilledPostEnrage']).toBe('lt10');
+    expect(params['tfa.moiaChantCount']).toBe('eq2');
     expect(params['tfa.xarthCorpsesLeaked']).toBe('ge1');
     expect(roundTrip(filters).tfa).toEqual({
       route: [
@@ -173,6 +179,9 @@ describe('challenges filter URL round-trip', () => {
       guardianDownCount: [Comparator.LESS_THAN_OR_EQUAL, 2],
       borkCannonballsHit: [Comparator.GREATER_THAN_OR_EQUAL, 3],
       borkCannonballsMissed: [Comparator.EQUAL, 0],
+      moiaBindersKilledPreEnrage: [Comparator.GREATER_THAN_OR_EQUAL, 4],
+      moiaBindersKilledPostEnrage: [Comparator.LESS_THAN, 10],
+      moiaChantCount: [Comparator.EQUAL, 2],
       xarthCorpsesLeaked: [Comparator.GREATER_THAN_OR_EQUAL, 1],
     });
   });
@@ -292,10 +301,13 @@ describe('countActiveFilters', () => {
         guardianDownCount: [Comparator.EQUAL, 3],
         borkCannonballsHit: [Comparator.EQUAL, 2],
         borkCannonballsMissed: [Comparator.EQUAL, 1],
+        moiaBindersKilledPreEnrage: [Comparator.EQUAL, 5],
+        moiaBindersKilledPostEnrage: [Comparator.EQUAL, 8],
+        moiaChantCount: [Comparator.EQUAL, 2],
         xarthCorpsesLeaked: [Comparator.EQUAL, 0],
       },
     };
-    expect(countActiveFilters(filters)).toBe(6);
+    expect(countActiveFilters(filters)).toBe(9);
   });
 
   it('counts Mokhaiotl sub-filters individually', () => {

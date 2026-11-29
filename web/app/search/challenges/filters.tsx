@@ -648,6 +648,35 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
         ],
       },
       {
+        label: 'Moia',
+        subMenu: [
+          {
+            label: 'Binders killed pre-enrage',
+            value: def('Moia binders killed pre-enrage', {
+              path: 'tfa.moiaBindersKilledPreEnrage',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+          {
+            label: 'Binders killed post-enrage',
+            value: def('Moia binders killed post-enrage', {
+              path: 'tfa.moiaBindersKilledPostEnrage',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+          {
+            label: 'Countdowns',
+            value: def('Moia countdowns', {
+              path: 'tfa.moiaChantCount',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+        ],
+      },
+      {
         label: 'Xarth',
         subMenu: [
           {
@@ -882,6 +911,10 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
               {
                 label: 'Moia time',
                 value: s('Moia time', SplitType.TFA_MOIA).id,
+              },
+              {
+                label: 'Moia enrage',
+                value: s('Moia enrage', SplitType.TFA_MOIA_ENRAGE).id,
               },
               {
                 label: 'Dreadnoth time',
@@ -1348,7 +1381,6 @@ function CustomFilters({
         const filters = cloneFiltersForCustomEdit(prev.filters);
         for (const [id, filterDef] of Object.entries(FILTER_DEFS)) {
           const input = inputs[id];
-          // eslint-disable-next-line @typescript-eslint/prefer-optional-chain
           if (input === undefined || input.ticks === null) {
             setFilterValue(filters, filterDef, null);
           } else {

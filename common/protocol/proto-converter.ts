@@ -216,6 +216,8 @@ export function protoToJsonEvent(evt: EventProto): Event {
         e.npc.bork = npc.getBork()!.toObject();
       } else if (npc.hasSmorks()) {
         e.npc.smorks = npc.getSmorks()!.toObject();
+      } else if (npc.hasMoia()) {
+        e.npc.moia = npc.getMoia()!.toObject();
       }
       break;
     }
@@ -444,6 +446,8 @@ export function protoToJsonEvent(evt: EventProto): Event {
     }
 
     case EventType.TFA_GUARDIAN_UP:
+    case EventType.TFA_MOIA_ENRAGE:
+    case EventType.TFA_MOIA_CHANT:
       // No fields.
       break;
 

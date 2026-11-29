@@ -7,6 +7,7 @@ import {
   Event,
   GuardianProperties,
   MaidenCrabProperties,
+  MoiaProperties,
   MokhaiotlProperties,
   NpcAttackAction,
   NyloProperties,
@@ -60,7 +61,8 @@ export type NpcState = {
 export type NpcProperties =
   | { type: RoomNpcType.BASIC }
   | { type: RoomNpcType.MOKHAIOTL; value: MokhaiotlProperties }
-  | { type: RoomNpcType.GUARDIAN; value: GuardianProperties };
+  | { type: RoomNpcType.GUARDIAN; value: GuardianProperties }
+  | { type: RoomNpcType.MOIA; value: MoiaProperties };
 
 export type EnhancedRoomNpc = RoomNpc & {
   stateByTick: Nullable<NpcState>[];

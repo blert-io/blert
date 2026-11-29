@@ -3,7 +3,11 @@ import { ChallengeStatus, ChallengeType, Stage } from '@blert/common';
 import { ExtraChallengeFields, SortableFields } from '@/actions/challenge';
 import { SortQuery } from '@/actions/query';
 import { Comparator } from '@/components/tick-input';
-import { tfaBossFromToken } from '@/utils/tfa';
+import {
+  TFA_SCALAR_FIELDS,
+  TfaScalarField,
+  tfaBossFromToken,
+} from '@/utils/tfa';
 import { NextSearchParams, stagePath, UrlParam, UrlParams } from '@/utils/url';
 
 import {
@@ -66,13 +70,26 @@ export type TobFilters = {
   verzikRedsCount: [Comparator, number] | null;
 };
 
+const EXCLUDED_TFA_FIELDS = new Set([
+  'xarthCorpsesIgnored',
+  'xarthCorpsesDoused',
+  'xarthP2Blasts',
+] as const);
+
+type ExcludedTfaField =
+  typeof EXCLUDED_TFA_FIELDS extends Set<infer F> ? F : never;
+type TfaSearchField = Exclude<TfaScalarField, ExcludedTfaField>;
+
+function isTfaSearchField(field: TfaScalarField): field is TfaSearchField {
+  const excludedFields: ReadonlySet<TfaScalarField> = EXCLUDED_TFA_FIELDS;
+  return !excludedFields.has(field);
+}
+
+const TFA_SEARCH_FIELDS = TFA_SCALAR_FIELDS.filter(isTfaSearchField);
+
 export type TfaFilters = {
   route: Stage[];
-  guardianDownCount: [Comparator, number] | null;
-  borkCannonballsHit: [Comparator, number] | null;
-  borkCannonballsMissed: [Comparator, number] | null;
-  xarthCorpsesLeaked: [Comparator, number] | null;
-};
+} & Record<TfaSearchField, [Comparator, number] | null>;
 
 export type MokhaiotlFilters = {
   maxCompletedDelve: [Comparator, number] | null;
@@ -116,13 +133,7 @@ function parseTfaParam(tfa: TfaFilters, key: string, value: string): void {
     return;
   }
 
-  const scalarFields: Exclude<keyof TfaFilters, 'route'>[] = [
-    'guardianDownCount',
-    'borkCannonballsHit',
-    'borkCannonballsMissed',
-    'xarthCorpsesLeaked',
-  ];
-  const field = scalarFields.find((f) => f === key);
+  const field = TFA_SEARCH_FIELDS.find((f) => f === key);
   if (field !== undefined) {
     const parsed = parseComparatorParam(value);
     if (parsed !== null) {
@@ -193,13 +204,10 @@ function countTobFilters(tob: TobFilters): number {
 }
 
 export function emptyTfaFilters(): TfaFilters {
-  return {
-    route: [],
-    guardianDownCount: null,
-    borkCannonballsHit: null,
-    borkCannonballsMissed: null,
-    xarthCorpsesLeaked: null,
-  };
+  const emptyFields = Object.fromEntries(
+    TFA_SEARCH_FIELDS.map((field) => [field, null]),
+  ) as Record<TfaSearchField, null>;
+  return { route: [], ...emptyFields };
 }
 
 function countTfaFilters(tfa: TfaFilters): number {
@@ -207,18 +215,8 @@ function countTfaFilters(tfa: TfaFilters): number {
   if (tfa.route.length > 0) {
     count++;
   }
-  if (tfa.guardianDownCount !== null) {
-    count++;
-  }
-  if (tfa.borkCannonballsHit !== null) {
-    count++;
-  }
-  if (tfa.borkCannonballsMissed !== null) {
-    count++;
-  }
-  if (tfa.xarthCorpsesLeaked !== null) {
-    count++;
-  }
+  const activeFields = TFA_SEARCH_FIELDS.filter((field) => tfa[field] !== null);
+  count += activeFields.length;
   return count;
 }
 
@@ -398,13 +396,7 @@ export function filtersToUrlParams(filters: SearchFilters): UrlParams {
       .map((stage) => stagePath(stage));
   }
 
-  const tfaScalarFields: Exclude<keyof TfaFilters, 'route'>[] = [
-    'guardianDownCount',
-    'borkCannonballsHit',
-    'borkCannonballsMissed',
-    'xarthCorpsesLeaked',
-  ];
-  for (const field of tfaScalarFields) {
+  for (const field of TFA_SEARCH_FIELDS) {
     const v = filters.tfa[field];
     if (v !== null) {
       const [comparator, value] = v;

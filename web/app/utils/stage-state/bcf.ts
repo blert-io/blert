@@ -526,6 +526,15 @@ function getNpcPhaseAction(
     return guardianPhaseAction(npc, tick, tickEvents);
   }
 
+  if (Npc.isMoia(state.id)) {
+    if (tickEvents.some((e) => e.type === EventType.TFA_MOIA_ENRAGE)) {
+      return { type: 'npcPhase', phaseType: 'TFA_MOIA_ENRAGE' };
+    }
+    if (tickEvents.some((e) => e.type === EventType.TFA_MOIA_CHANT)) {
+      return { type: 'npcPhase', phaseType: 'TFA_MOIA_CHANT' };
+    }
+  }
+
   return null;
 }
 
