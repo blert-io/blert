@@ -297,6 +297,7 @@ pub enum NpcProperties {
     GuardianBrazier(GuardianBrazier),
     Bork(BorkSpeed),
     Smorks(BorkSpeed),
+    Moia(Moia),
     Ocellus(OcellusProperties),
 }
 
@@ -311,7 +312,8 @@ impl NpcProperties {
             | Self::Guardian(_)
             | Self::GuardianBrazier(_)
             | Self::Bork(_)
-            | Self::Smorks(_) => {}
+            | Self::Smorks(_)
+            | Self::Moia(_) => {}
         }
     }
 
@@ -373,6 +375,9 @@ impl NpcProperties {
             Self::Smorks(speed) => proto::event::npc::Type::Smorks(proto::event::npc::Smorks {
                 speed: *speed as i32,
             }),
+            Self::Moia(moia) => proto::event::npc::Type::Moia(proto::event::npc::Moia {
+                enraged: moia.enraged,
+            }),
             Self::Ocellus(_) => return None,
         };
         Some(npc_type)
@@ -426,6 +431,11 @@ pub struct Guardian {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuardianBrazier {
     pub position: GuardianBrazierPosition,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moia {
+    pub enraged: bool,
 }
 
 #[cfg(test)]

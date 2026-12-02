@@ -362,7 +362,10 @@ function buildPlayerCell(
           ? simpleItemCache.getItemName(weaponId)
           : undefined,
       targetActorId,
-      distanceToTarget: state.attack.distanceToTarget,
+      distanceToTarget:
+        state.attack.distanceToTarget >= 0
+          ? state.attack.distanceToTarget
+          : undefined,
       damage: state.attack.damage,
     });
   }
@@ -521,6 +524,15 @@ function getNpcPhaseAction(
 
   if (Npc.isArchiveGuardian(state.id)) {
     return guardianPhaseAction(npc, tick, tickEvents);
+  }
+
+  if (Npc.isMoia(state.id)) {
+    if (tickEvents.some((e) => e.type === EventType.TFA_MOIA_ENRAGE)) {
+      return { type: 'npcPhase', phaseType: 'TFA_MOIA_ENRAGE' };
+    }
+    if (tickEvents.some((e) => e.type === EventType.TFA_MOIA_CHANT)) {
+      return { type: 'npcPhase', phaseType: 'TFA_MOIA_CHANT' };
+    }
   }
 
   return null;

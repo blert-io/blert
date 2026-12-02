@@ -2,14 +2,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::actor::{Guardian, NpcProperties, PartyIndex, RoomId, Rsn};
+use crate::actor::{Guardian, Moia, NpcProperties, PartyIndex, RoomId, Rsn};
 use crate::event::{
     BorkSpeed, Event, EventKind, Exhumed, GuardianShrooms, NyloWave, Shroom, ShroomState,
     XarpusExhumedEvent, XarpusExhumes, XarthBlast, XarthBombs, XarthFires,
 };
 use crate::objects::ObjectKind;
 use crate::tick::{Tick, Ticks};
-use crate::{ChallengeMode, NpcAttack, Point, Stage, npc};
+use crate::{ChallengeMode, NpcAttack, Point, SkillLevel, Stage, npc};
 
 use super::{RawActor, StageData, StageNpc, TickState, Timeline, XarpusExhumed};
 
@@ -25,7 +25,9 @@ struct FinalizeContext<'a> {
 /// and will continue from the following tick.
 trait Finalizer {
     /// Initializes the finalizer's state from a previously finalized prefix.
-    fn initialize(&mut self, history: &[Option<TickState>]);
+    /// Returns the tick from which the finalizer must run, which is at or
+    /// before the end of the prefix.
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick;
 
     /// Finalizes the state for a single tick, updating it in place.
     fn tick(&mut self, ctx: &FinalizeContext, tick: Tick, state: &mut Option<TickState>);
@@ -34,75 +36,111 @@ trait Finalizer {
     fn finish(&mut self, _stage_data: &mut StageData) {}
 }
 
-/// Runs finalizers for the timeline's stage, beginning from `start`.
-pub(super) fn finalize_from(timeline: &mut Timeline, start: Tick) {
-    let end = timeline.last_tick();
-    let (history, states) = timeline.states.split_at_mut(start.as_usize());
+/// Creates the finished version of a timeline from its working state.
+pub(super) struct TimelineFinalizer {
+    finalizers: Vec<Box<dyn Finalizer>>,
+    start: Tick,
+}
 
-    let mut finalizers: Vec<Box<dyn Finalizer>> = Vec::new();
-    match timeline.stage {
-        Stage::TobNylocas => finalizers.push(Box::new(NylocasFinalizer::new(timeline.mode))),
-        Stage::TobXarpus => {
-            let legacy = history
-                .iter()
-                .chain(states.iter())
-                .flatten()
-                .flat_map(|state| &state.events)
-                .any(|event| matches!(event.kind, EventKind::XarpusExhumed(_)));
-            finalizers.push(Box::new(XarpusFinalizer::new(legacy)));
-        }
-        Stage::TfaGuardian => finalizers.push(Box::new(GuardianFinalizer::default())),
-        Stage::TfaBork => finalizers.push(Box::new(BorkFinalizer::default())),
-        Stage::TfaXarth => finalizers.push(Box::new(XarthFinalizer::default())),
-        _ => {}
-    }
-
-    timeline.npcs.retain(|_, npc| npc.spawn < start);
-    for npc in timeline.npcs.values_mut() {
-        npc.dying.take_if(|dying| *dying >= start);
-        npc.death.take_if(|death| *death >= start);
-    }
-
-    for finalizer in &mut finalizers {
-        finalizer.initialize(history);
-    }
-    for (tick, state) in start.through(end).zip(states) {
-        if let Some(state) = state {
-            for &room_id in state.npcs.keys() {
-                timeline.npcs.entry(room_id).or_insert(StageNpc {
-                    spawn: tick,
-                    dying: None,
-                    death: None,
-                });
+impl TimelineFinalizer {
+    /// Creates a finalizer for a given timeline.
+    pub(super) fn new(timeline: &Timeline) -> Self {
+        let mut finalizers: Vec<Box<dyn Finalizer>> = Vec::new();
+        match timeline.stage {
+            Stage::TobNylocas => finalizers.push(Box::new(NylocasFinalizer::new(timeline.mode))),
+            Stage::TobXarpus => {
+                let legacy = timeline
+                    .states
+                    .iter()
+                    .flatten()
+                    .flat_map(|state| &state.events)
+                    .any(|event| matches!(event.kind, EventKind::XarpusExhumed(_)));
+                finalizers.push(Box::new(XarpusFinalizer::new(legacy)));
             }
-            for event in &state.events {
-                match event.kind {
-                    EventKind::NpcDying(room_id) => {
-                        if let Some(npc) = timeline.npcs.get_mut(&room_id) {
-                            npc.dying = Some(tick);
+            Stage::TfaGuardian => finalizers.push(Box::new(GuardianFinalizer::default())),
+            Stage::TfaBork => finalizers.push(Box::new(BorkFinalizer::default())),
+            Stage::TfaMoia => finalizers.push(Box::new(MoiaFinalizer::new(&timeline.states))),
+            Stage::TfaXarth => finalizers.push(Box::new(XarthFinalizer::default())),
+            _ => {}
+        }
+        Self {
+            finalizers,
+            start: Tick(0),
+        }
+    }
+
+    /// Prepares state for the finalization process from previously finalized
+    /// `history`.
+    ///
+    /// Returns the tick from which the finalization must run for incremental
+    /// finalization. This is either `history.len()` or earlier if finalization
+    /// would rewrite existing state.
+    ///
+    /// If the return tick is earlier, the timeline passed to `finalize` must
+    /// discard any previously finalized history beyond this tick, replacing it
+    /// with copies of state from the working `Recording`.
+    pub(super) fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
+        self.start = self
+            .finalizers
+            .iter_mut()
+            .map(|finalizer| finalizer.initialize(history))
+            .min()
+            .unwrap_or(Tick::from_usize(history.len()));
+        self.start
+    }
+
+    /// Finalizes the timeline from the determined start tick.
+    /// `initialize` must have been called first.
+    /// All state in `timeline` prior to the start tick is treated as previously
+    /// finalized, and is not modified.
+    pub(super) fn finalize(mut self, timeline: &mut Timeline) {
+        let end = timeline.last_tick();
+        let states = &mut timeline.states[self.start.as_usize()..];
+
+        timeline.npcs.retain(|_, npc| npc.spawn < self.start);
+        for npc in timeline.npcs.values_mut() {
+            npc.dying.take_if(|dying| *dying >= self.start);
+            npc.death.take_if(|death| *death >= self.start);
+        }
+
+        for (tick, state) in self.start.through(end).zip(states) {
+            if let Some(state) = state {
+                for &room_id in state.npcs.keys() {
+                    timeline.npcs.entry(room_id).or_insert(StageNpc {
+                        spawn: tick,
+                        dying: None,
+                        death: None,
+                    });
+                }
+                for event in &state.events {
+                    match event.kind {
+                        EventKind::NpcDying(room_id) => {
+                            if let Some(npc) = timeline.npcs.get_mut(&room_id) {
+                                npc.dying = Some(tick);
+                            }
                         }
-                    }
-                    EventKind::NpcDeath(death) => {
-                        if let Some(npc) = timeline.npcs.get_mut(&death.npc) {
-                            npc.death = Some(tick);
+                        EventKind::NpcDeath(death) => {
+                            if let Some(npc) = timeline.npcs.get_mut(&death.npc) {
+                                npc.death = Some(tick);
+                            }
                         }
+                        _ => {}
                     }
-                    _ => {}
                 }
             }
+
+            let ctx = FinalizeContext {
+                party: &timeline.party,
+                npcs: &timeline.npcs,
+            };
+            for finalizer in &mut self.finalizers {
+                finalizer.tick(&ctx, tick, state);
+            }
         }
 
-        let ctx = FinalizeContext {
-            party: &timeline.party,
-            npcs: &timeline.npcs,
-        };
-        for finalizer in &mut finalizers {
-            finalizer.tick(&ctx, tick, state);
+        for finalizer in &mut self.finalizers {
+            finalizer.finish(&mut timeline.stage_data);
         }
-    }
-
-    for finalizer in &mut finalizers {
-        finalizer.finish(&mut timeline.stage_data);
     }
 }
 
@@ -149,7 +187,7 @@ impl NylocasFinalizer {
 }
 
 impl Finalizer for NylocasFinalizer {
-    fn initialize(&mut self, history: &[Option<TickState>]) {
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
         let start = Tick::from_usize(history.len());
         let events = history
             .iter()
@@ -162,9 +200,9 @@ impl Finalizer for NylocasFinalizer {
             match event.kind {
                 EventKind::NyloBossSpawn => {
                     self.boss_spawned = true;
-                    return;
+                    return start;
                 }
-                EventKind::NyloCleanupEnd => return,
+                EventKind::NyloCleanupEnd => return start,
                 EventKind::NyloWaveSpawn(spawn) => {
                     self.current_wave = spawn.wave;
                     self.next_spawn_check_tick =
@@ -172,11 +210,12 @@ impl Finalizer for NylocasFinalizer {
                     while self.next_spawn_check_tick < start {
                         self.next_spawn_check_tick += Self::WAVE_CYCLE;
                     }
-                    return;
+                    return start;
                 }
                 _ => {}
             }
         }
+        start
     }
 
     fn tick(&mut self, ctx: &FinalizeContext, tick: Tick, state: &mut Option<TickState>) {
@@ -276,7 +315,7 @@ impl XarpusFinalizer {
 }
 
 impl Finalizer for XarpusFinalizer {
-    fn initialize(&mut self, history: &[Option<TickState>]) {
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
         for (tick, state) in history.iter().enumerate() {
             let Some(state) = state else {
                 continue;
@@ -313,6 +352,7 @@ impl Finalizer for XarpusFinalizer {
                 }
             }
         }
+        Tick::from_usize(history.len())
     }
 
     fn tick(&mut self, _ctx: &FinalizeContext, tick: Tick, state: &mut Option<TickState>) {
@@ -421,7 +461,7 @@ impl GuardianFinalizer {
 }
 
 impl Finalizer for GuardianFinalizer {
-    fn initialize(&mut self, history: &[Option<TickState>]) {
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
         for state in history.iter().flatten() {
             for (&room_id, npc) in &state.npcs {
                 if npc::is_guardian(npc.id) {
@@ -445,6 +485,7 @@ impl Finalizer for GuardianFinalizer {
                 }
             }
         }
+        Tick::from_usize(history.len())
     }
 
     fn tick(&mut self, ctx: &FinalizeContext, _tick: Tick, state: &mut Option<TickState>) {
@@ -565,7 +606,7 @@ impl BorkFinalizer {
 }
 
 impl Finalizer for BorkFinalizer {
-    fn initialize(&mut self, history: &[Option<TickState>]) {
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
         for (tick, state) in history.iter().enumerate() {
             let Some(state) = state else {
                 continue;
@@ -582,6 +623,7 @@ impl Finalizer for BorkFinalizer {
                 }
             }
         }
+        Tick::from_usize(history.len())
     }
 
     fn tick(&mut self, _ctx: &FinalizeContext, tick: Tick, state: &mut Option<TickState>) {
@@ -625,6 +667,197 @@ impl Finalizer for BorkFinalizer {
     }
 }
 
+struct Binder {
+    hitpoints_at_reset: u16,
+    recorded_hitpoints_at_reset: u16,
+}
+
+struct MoiaFinalizer {
+    moia: Option<RoomId>,
+    enraged_from: Option<Tick>,
+    enrage_tick: Option<Tick>,
+    chanted_since_enrage: bool,
+    binders: BTreeMap<RoomId, Binder>,
+}
+
+impl MoiaFinalizer {
+    const MIDDLE: Point = Point(4062, 5662);
+    const ENRAGE_PERCENT: u32 = 34;
+    const CHANT_ANIMATION: u32 = 14787;
+    const BINDER_HITPOINTS: [u16; 8] = [95, 95, 135, 170, 210, 250, 290, 330];
+
+    fn new(states: &[Option<TickState>]) -> Self {
+        let ticks = || states.iter().map(Option::as_ref);
+        let Some((room_id, first_position)) = ticks().flatten().find_map(|state| {
+            state
+                .npcs
+                .iter()
+                .find(|(_, npc)| npc.id == npc::id::MOIA)
+                .map(|(&room_id, npc)| (room_id, npc.position.point))
+        }) else {
+            return Self {
+                moia: None,
+                enraged_from: None,
+                enrage_tick: None,
+                chanted_since_enrage: false,
+                binders: BTreeMap::new(),
+            };
+        };
+
+        let enrage_tick =
+            ticks()
+                .zip(ticks().skip(1))
+                .enumerate()
+                .find_map(|(tick, (state, next))| {
+                    let hitpoints = state?.npcs.get(&room_id)?.hitpoints;
+                    let disappeared = next.is_some_and(|next| !next.npcs.contains_key(&room_id));
+                    (disappeared && Self::can_enrage(hitpoints)).then_some(Tick::from_usize(tick))
+                });
+
+        Self {
+            moia: Some(room_id),
+            enraged_from: enrage_tick.or((first_position == Self::MIDDLE).then_some(Tick(0))),
+            enrage_tick,
+            chanted_since_enrage: false,
+            binders: BTreeMap::new(),
+        }
+    }
+
+    fn can_enrage(hitpoints: SkillLevel) -> bool {
+        hitpoints.current > 0
+            && u32::from(hitpoints.current) * 100 < u32::from(hitpoints.base) * Self::ENRAGE_PERCENT
+    }
+
+    fn apply_binder_hitpoints(
+        &mut self,
+        ctx: &FinalizeContext,
+        state: &mut TickState,
+        binders_reset: bool,
+    ) {
+        let full_hitpoints = Self::BINDER_HITPOINTS[state.players.len().clamp(1, 8) - 1];
+        for (&room_id, npc) in &mut state.npcs {
+            if npc.id != npc::id::UNDEAD_BINDER {
+                continue;
+            }
+            let dying = ctx
+                .npcs
+                .get(&room_id)
+                .is_some_and(|binder| binder.dying.is_some());
+            if dying {
+                npc.hitpoints = SkillLevel {
+                    current: 0,
+                    base: full_hitpoints,
+                };
+                continue;
+            }
+            if binders_reset || !self.binders.contains_key(&room_id) {
+                self.binders.insert(
+                    room_id,
+                    Binder {
+                        hitpoints_at_reset: full_hitpoints,
+                        recorded_hitpoints_at_reset: npc.hitpoints.current,
+                    },
+                );
+            }
+
+            let binder = &self.binders[&room_id];
+            let damage_since_reset = binder
+                .recorded_hitpoints_at_reset
+                .saturating_sub(npc.hitpoints.current);
+            npc.hitpoints = SkillLevel {
+                current: binder.hitpoints_at_reset.saturating_sub(damage_since_reset),
+                base: binder.hitpoints_at_reset,
+            };
+        }
+    }
+}
+
+impl Finalizer for MoiaFinalizer {
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
+        let end = Tick::from_usize(history.len());
+        let first_reset = self.enrage_tick.map(Tick::succ);
+
+        let mut latest_reset = None;
+        let mut first_chant = None;
+        let mut history_enrage = None;
+        for (tick, state) in history.iter().enumerate() {
+            let Some(state) = state else {
+                continue;
+            };
+            let tick = Tick::from_usize(tick);
+            if first_reset == Some(tick) {
+                latest_reset = Some(tick);
+            }
+            for event in &state.events {
+                match event.kind {
+                    EventKind::MoiaEnrage => {
+                        history_enrage.get_or_insert(tick);
+                    }
+                    EventKind::MoiaChant if first_reset.is_some_and(|reset| tick >= reset) => {
+                        if first_chant.is_some() {
+                            latest_reset = Some(tick);
+                        }
+                        first_chant.get_or_insert(tick);
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        let mut start = latest_reset.unwrap_or(Tick(0));
+        let enrage_tick = self.enrage_tick.filter(|&tick| tick < end);
+        if history_enrage != enrage_tick {
+            start = history_enrage
+                .into_iter()
+                .chain(enrage_tick)
+                .fold(start, Tick::min);
+        }
+        self.chanted_since_enrage = first_chant.is_some_and(|chant| chant < start);
+        start
+    }
+
+    fn tick(&mut self, ctx: &FinalizeContext, tick: Tick, state: &mut Option<TickState>) {
+        let Some(state) = state else {
+            return;
+        };
+
+        let chant_started = self
+            .moia
+            .and_then(|room_id| state.generic_npc(room_id))
+            .is_some_and(|(_, raw)| raw.animation(tick) == Some(Self::CHANT_ANIMATION));
+
+        // Binders reset their HP right after enrage, and with every new chant
+        // following that.
+        let mut binders_reset = self
+            .enrage_tick
+            .is_some_and(|enrage_tick| tick == enrage_tick.succ());
+        if chant_started
+            && self
+                .enrage_tick
+                .is_some_and(|enrage_tick| tick > enrage_tick)
+        {
+            binders_reset |= self.chanted_since_enrage;
+            self.chanted_since_enrage = true;
+        }
+        self.apply_binder_hitpoints(ctx, state, binders_reset);
+
+        let Some(moia) = self.moia.and_then(|room_id| state.npcs.get_mut(&room_id)) else {
+            return;
+        };
+
+        moia.properties = Some(NpcProperties::Moia(Moia {
+            enraged: self.enraged_from.is_some_and(|from| tick >= from),
+        }));
+
+        if self.enrage_tick == Some(tick) {
+            state.events.push(Event::synthetic(EventKind::MoiaEnrage));
+        }
+        if chant_started {
+            state.events.push(Event::synthetic(EventKind::MoiaChant));
+        }
+    }
+}
+
 #[derive(Default)]
 struct XarthFinalizer {
     fires: BTreeSet<Point>,
@@ -636,10 +869,11 @@ impl XarthFinalizer {
 }
 
 impl Finalizer for XarthFinalizer {
-    fn initialize(&mut self, history: &[Option<TickState>]) {
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
         if let Some(state) = history.iter().rev().flatten().next() {
             self.fires = state.objects.iter_of(ObjectKind::XarthFire).collect();
         }
+        Tick::from_usize(history.len())
     }
 
     fn tick(&mut self, _ctx: &FinalizeContext, tick: Tick, state: &mut Option<TickState>) {

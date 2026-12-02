@@ -627,6 +627,56 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
         ],
       },
       {
+        label: 'Bork',
+        subMenu: [
+          {
+            label: 'Bombs hit',
+            value: def('Bork bombs hit', {
+              path: 'tfa.borkCannonballsHit',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+          {
+            label: 'Bombs missed',
+            value: def('Bork bombs missed', {
+              path: 'tfa.borkCannonballsMissed',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+        ],
+      },
+      {
+        label: 'Moia',
+        subMenu: [
+          {
+            label: 'Binders killed pre-enrage',
+            value: def('Moia binders killed pre-enrage', {
+              path: 'tfa.moiaBindersKilledPreEnrage',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+          {
+            label: 'Binders killed post-enrage',
+            value: def('Moia binders killed post-enrage', {
+              path: 'tfa.moiaBindersKilledPostEnrage',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+          {
+            label: 'Countdowns',
+            value: def('Moia countdowns', {
+              path: 'tfa.moiaChantCount',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+        ],
+      },
+      {
         label: 'Xarth',
         subMenu: [
           {
@@ -796,6 +846,10 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
                 value: s('Verzik P1', SplitType.TOB_VERZIK_P1).id,
               },
               {
+                label: 'Reds push',
+                value: s('Verzik reds push', SplitType.TOB_VERZIK_REDS_PUSH).id,
+              },
+              {
                 label: 'Reds spawn',
                 value: s('Verzik reds', SplitType.TOB_VERZIK_REDS).id,
               },
@@ -857,6 +911,10 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
               {
                 label: 'Moia time',
                 value: s('Moia time', SplitType.TFA_MOIA).id,
+              },
+              {
+                label: 'Moia enrage',
+                value: s('Moia enrage', SplitType.TFA_MOIA_ENRAGE).id,
               },
               {
                 label: 'Dreadnoth time',
@@ -1323,7 +1381,6 @@ function CustomFilters({
         const filters = cloneFiltersForCustomEdit(prev.filters);
         for (const [id, filterDef] of Object.entries(FILTER_DEFS)) {
           const input = inputs[id];
-          // eslint-disable-next-line @typescript-eslint/prefer-optional-chain
           if (input === undefined || input.ticks === null) {
             setFilterValue(filters, filterDef, null);
           } else {

@@ -246,6 +246,7 @@ mod tests {
             client_id: ClientId(2),
             plugin_version: PluginVersion::new(0, 10, 1),
             config_version: ConfigVersion::LATEST,
+            start: Tick(0),
         };
         let bloat = |animation: Option<u32>| TickState {
             players: Players::empty(1),
@@ -365,6 +366,7 @@ mod tests {
             client_id: ClientId(2),
             plugin_version: PluginVersion::new(0, 10, 1),
             config_version: ConfigVersion::LATEST,
+            start: Tick(0),
         };
         let bloat = |animation: Option<u32>| TickState {
             players: Players::empty(1),
@@ -463,6 +465,7 @@ mod tests {
             client_id: ClientId(2),
             plugin_version: PluginVersion::new(0, 10, 1),
             config_version: ConfigVersion::LATEST,
+            start: Tick(0),
         };
         let bloat = |animation: Option<u32>| TickState {
             players: Players::empty(1),

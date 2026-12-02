@@ -863,6 +863,11 @@ impl<'a> Encoder<'a> {
                 Some(event)
             }
 
+            EventKind::MoiaEnrage => {
+                Some(self.event(proto::event::Type::TfaMoiaEnrage, tick, None))
+            }
+            EventKind::MoiaChant => Some(self.event(proto::event::Type::TfaMoiaChant, tick, None)),
+
             EventKind::XarthBombs(bombs) => {
                 let mut event = self.event(proto::event::Type::TfaXarthBombs, tick, None);
                 event.tfa_xarth_bombs = Some(proto::event::TfaXarthBombs {

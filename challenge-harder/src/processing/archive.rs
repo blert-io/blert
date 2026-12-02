@@ -3,11 +3,10 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
-use blert::npc::id::XARTH_CORPSE_DOUSED;
-use blert::npc::is_xarth_corpse;
+use blert::npc;
 use blert::{
-    EventKind, NpcAttack, NpcAttacked, NpcProperties, Point, RoomId, Tick, TickState, Ticks,
-    Timeline,
+    EventKind, NpcAttack, NpcAttacked, NpcProperties, Point, RoomId, StageNpc, Tick, TickState,
+    Ticks, Timeline,
 };
 use serde::{Deserialize, Serialize};
 
@@ -127,6 +126,19 @@ struct GuardianState {
     downs: u8,
 }
 
+#[derive(Debug, Default)]
+struct BorkState {
+    bomb_landing_to_launch_tick: BTreeMap<Tick, Tick>,
+    cannonballs_hit: u8,
+    cannonballs_missed: u8,
+}
+
+#[derive(Debug, Default)]
+struct MoiaState {
+    enraged_from: Option<Tick>,
+    chants: u8,
+}
+
 #[derive(Debug)]
 struct CorpseState {
     last_move: (Point, Tick),
@@ -148,6 +160,8 @@ pub struct ArchiveProcessor {
     challenge: ChallengeInfo,
     data: CustomData,
     guardian: GuardianState,
+    bork: BorkState,
+    moia: MoiaState,
     xarth: XarthState,
 }
 
@@ -178,6 +192,8 @@ impl ArchiveProcessor {
             challenge,
             data,
             guardian: GuardianState::default(),
+            bork: BorkState::default(),
+            moia: MoiaState::default(),
             xarth: XarthState::default(),
         })
     }
@@ -200,9 +216,68 @@ impl ArchiveProcessor {
         }
     }
 
+    fn process_bork_tick(&mut self, tick: Tick, state: &TickState, timeline: &Timeline) {
+        for event in &state.events {
+            if let EventKind::BorkBomb(bomb) = &event.kind {
+                self.bork
+                    .bomb_landing_to_launch_tick
+                    .insert(bomb.landing_tick, tick);
+            }
+        }
+
+        let Some(&launch_tick) = self.bork.bomb_landing_to_launch_tick.get(&tick) else {
+            return;
+        };
+        let bork_alive = state.npcs.iter().any(|(&room_id, npc)| {
+            npc.id == npc::id::BORK
+                && timeline
+                    .npc(room_id)
+                    .is_some_and(|bork| bork.dying.is_none_or(|dying| tick < dying))
+        });
+        if !bork_alive {
+            return;
+        }
+
+        let stunned = state.events.iter().any(|event| {
+            matches!(event.kind, EventKind::BorkStun { bomb_tick } if bomb_tick == launch_tick)
+        });
+        if stunned {
+            self.bork.cannonballs_hit += 1;
+        } else {
+            self.bork.cannonballs_missed += 1;
+        }
+    }
+
+    fn process_moia_tick(&mut self, ctx: &mut StageContext, tick: Tick, state: &TickState) {
+        for event in &state.events {
+            match event.kind {
+                EventKind::MoiaEnrage => {
+                    ctx.set_stage_split(SplitType::TfaMoiaEnrage, tick, Tick(0), false);
+                }
+                EventKind::MoiaChant => self.moia.chants += 1,
+                _ => {}
+            }
+        }
+
+        // Store the tick at which Moia was first enraged for the binder kill
+        // stats. This is done separately to the event, as the event is only
+        // emitted when the enrage was actually observed.
+        if self.moia.enraged_from.is_none() {
+            let enraged = state.npcs.values().any(|npc| {
+                matches!(
+                    &npc.properties,
+                    Some(NpcProperties::Moia(moia)) if moia.enraged
+                )
+            });
+            if enraged {
+                self.moia.enraged_from = Some(tick);
+            }
+        }
+    }
+
     fn process_xarth_tick(&mut self, tick: Tick, state: &TickState) {
         for (&room_id, npc) in &state.npcs {
-            if !is_xarth_corpse(npc.id) {
+            if !npc::is_xarth_corpse(npc.id) {
                 continue;
             }
             let position = npc.position.point;
@@ -217,7 +292,7 @@ impl ArchiveProcessor {
                 }
                 corpse.last_move = (position, tick);
             }
-            if npc.id == XARTH_CORPSE_DOUSED && !corpse.doused {
+            if npc.id == npc::id::XARTH_CORPSE_DOUSED && !corpse.doused {
                 corpse.doused = true;
                 self.xarth.doused += 1;
             }
@@ -242,6 +317,106 @@ impl ArchiveProcessor {
             }
         }
     }
+
+    async fn update_stage_stats(
+        &self,
+        txn: &db::Transaction,
+        stage: Stage,
+        timeline: &Timeline,
+    ) -> Result<(), db::Error> {
+        match stage {
+            Stage::TfaGuardian => {
+                txn.execute(
+                    "UPDATE tfa_challenge_stats SET guardian_down_count = $1 WHERE challenge_id = $2",
+                    &[&i16::from(self.guardian.downs), &txn.challenge_id()],
+                )
+                .await?;
+            }
+            Stage::TfaBork => {
+                txn.execute(
+                    "UPDATE tfa_challenge_stats
+                    SET bork_cannonballs_hit = $1,
+                        bork_cannonballs_missed = $2
+                    WHERE challenge_id = $3",
+                    &[
+                        &i16::from(self.bork.cannonballs_hit),
+                        &i16::from(self.bork.cannonballs_missed),
+                        &txn.challenge_id(),
+                    ],
+                )
+                .await?;
+            }
+            Stage::TfaMoia => {
+                let is_npc = |room_id: RoomId, npc: StageNpc, id: u32| {
+                    timeline
+                        .get_state(npc.spawn)
+                        .and_then(|state| state.npcs.get(&room_id))
+                        .is_some_and(|spawned_npc| spawned_npc.id == id)
+                };
+                let moia_dying_tick = timeline
+                    .npcs()
+                    .filter(|&(room_id, npc)| is_npc(room_id, npc, npc::id::MOIA))
+                    .find_map(|(_, moia)| moia.dying);
+
+                let mut binders_killed_pre_enrage: u8 = 0;
+                let mut binders_killed_post_enrage: u8 = 0;
+                for (room_id, npc) in timeline.npcs() {
+                    if !is_npc(room_id, npc, npc::id::UNDEAD_BINDER) {
+                        continue;
+                    }
+                    let Some(dying_tick) = npc.dying else {
+                        continue;
+                    };
+                    if Some(dying_tick) == moia_dying_tick {
+                        continue;
+                    }
+                    if self
+                        .moia
+                        .enraged_from
+                        .is_some_and(|enraged_from| dying_tick >= enraged_from)
+                    {
+                        binders_killed_post_enrage += 1;
+                    } else {
+                        binders_killed_pre_enrage += 1;
+                    }
+                }
+                txn.execute(
+                    "UPDATE tfa_challenge_stats
+                    SET moia_binders_killed_pre_enrage = $1,
+                        moia_binders_killed_post_enrage = $2,
+                        moia_chant_count = $3
+                    WHERE challenge_id = $4",
+                    &[
+                        &i16::from(binders_killed_pre_enrage),
+                        &i16::from(binders_killed_post_enrage),
+                        &i16::from(self.moia.chants),
+                        &txn.challenge_id(),
+                    ],
+                )
+                .await?;
+            }
+            Stage::TfaXarth => {
+                txn.execute(
+                    "UPDATE tfa_challenge_stats
+                    SET xarth_corpses_leaked = $1,
+                        xarth_corpses_ignored = $2,
+                        xarth_corpses_doused = $3,
+                        xarth_p2_blasts = $4
+                    WHERE challenge_id = $5",
+                    &[
+                        &i16::from(self.xarth.leaked),
+                        &i16::from(self.xarth.ignored),
+                        &i16::from(self.xarth.doused),
+                        &i16::from(self.xarth.p2_blasts),
+                        &txn.challenge_id(),
+                    ],
+                )
+                .await?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -251,10 +426,12 @@ impl ChallengeProcessor for ArchiveProcessor {
         ctx: &mut StageContext,
         tick: Tick,
         state: &TickState,
-        _timeline: &Timeline,
+        timeline: &Timeline,
     ) {
         match ctx.stage() {
             Stage::TfaGuardian => self.process_guardian_tick(ctx, tick, state),
+            Stage::TfaBork => self.process_bork_tick(tick, state, timeline),
+            Stage::TfaMoia => self.process_moia_tick(ctx, tick, state),
             Stage::TfaXarth => self.process_xarth_tick(tick, state),
             _ => {}
         }
@@ -342,32 +519,7 @@ impl ChallengeProcessor for ArchiveProcessor {
         )
         .await?;
 
-        if stage == Stage::TfaGuardian {
-            txn.execute(
-                "UPDATE tfa_challenge_stats SET guardian_down_count = $1 WHERE challenge_id = $2",
-                &[&i16::from(self.guardian.downs), &txn.challenge_id()],
-            )
-            .await?;
-        }
-
-        if stage == Stage::TfaXarth {
-            txn.execute(
-                "UPDATE tfa_challenge_stats
-                SET xarth_corpses_leaked = $1,
-                    xarth_corpses_ignored = $2,
-                    xarth_corpses_doused = $3,
-                    xarth_p2_blasts = $4
-                WHERE challenge_id = $5",
-                &[
-                    &i16::from(self.xarth.leaked),
-                    &i16::from(self.xarth.ignored),
-                    &i16::from(self.xarth.doused),
-                    &i16::from(self.xarth.p2_blasts),
-                    &txn.challenge_id(),
-                ],
-            )
-            .await?;
-        }
+        self.update_stage_stats(txn, stage, timeline).await?;
 
         Ok(ChallengeTicks::Add(last_tick.duration()))
     }

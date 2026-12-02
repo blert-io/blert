@@ -74,6 +74,9 @@ const RELEVANT_NPC_PHASE_SPLIT_NAMES: Record<string, string> = {
   // once Verzik becomes attackable again.
   TOB_VERZIK_P2: 'P1 End',
   TOB_VERZIK_P3: 'P2 End',
+
+  TFA_MOIA_ENRAGE: 'Enrage',
+  TFA_MOIA_CHANT: 'Chant',
 };
 
 /**
@@ -86,7 +89,7 @@ export class TimelineDisplay {
   private readonly resolver: BCFResolver;
   private readonly backgroundColors: BackgroundColor[];
   private readonly npcLabels: Map<string, string>;
-  private readonly splits: Map<number, string>;
+  private readonly splits: Map<number, TimelineSplit>;
 
   constructor(resolver: BCFResolver) {
     this.resolver = resolver;
@@ -118,15 +121,12 @@ export class TimelineDisplay {
    *   split occurs at the given tick.
    */
   getSplitNameAt(tick: number): string | undefined {
-    return this.splits.get(tick);
+    return this.splits.get(tick)?.splitName;
   }
 
   /** Returns every timeline split, ordered by tick. */
   getSplits(): TimelineSplit[] {
-    return Array.from(this.splits.entries(), ([tick, splitName]) => ({
-      tick,
-      splitName,
-    })).sort((a, b) => a.tick - b.tick);
+    return Array.from(this.splits.values()).sort((a, b) => a.tick - b.tick);
   }
 
   private computeDisplayData(): void {
@@ -155,11 +155,17 @@ export class TimelineDisplay {
     Array.from(redsTicks)
       .sort((a, b) => a - b)
       .forEach((tick, i) => {
-        this.splits.set(tick, i === 0 ? 'Reds' : `Reds ${i + 1}`);
+        this.splits.set(tick, {
+          tick,
+          splitName: i === 0 ? 'Reds' : `Reds ${i + 1}`,
+        });
 
         const attackableTick = tick + 10;
         if (attackableTick < verzikP3Start) {
-          this.splits.set(attackableTick, 'Attackable');
+          this.splits.set(attackableTick, {
+            tick: attackableTick,
+            splitName: 'Attackable',
+          });
         }
       });
 
@@ -226,7 +232,11 @@ export class TimelineDisplay {
         const name = relevantSplit.repeatable
           ? `${relevantSplit.name} ${phaseCounts.get(phase.phaseType)}`
           : relevantSplit.name;
-        this.splits.set(phase.tick, name);
+        this.splits.set(phase.tick, {
+          tick: phase.tick,
+          splitName: name,
+          phaseType: phase.phaseType,
+        });
       }
     }
   }
@@ -296,14 +306,18 @@ export class TimelineDisplay {
     for (const { tick, phaseType } of phases) {
       switch (phaseType) {
         case 'TFA_GUARDIAN_DOWN':
-          this.splits.set(tick, `Down ${downNumber}`);
+          this.splits.set(tick, {
+            tick,
+            splitName: `Down ${downNumber}`,
+            phaseType,
+          });
           downNumber++;
           break;
         case 'TFA_GUARDIAN_UP':
-          this.splits.set(tick, 'Up');
+          this.splits.set(tick, { tick, splitName: 'Up', phaseType });
           break;
         case 'TFA_GUARDIAN_ENRAGE':
-          this.splits.set(tick, 'Enrage');
+          this.splits.set(tick, { tick, splitName: 'Enrage', phaseType });
           break;
       }
     }
@@ -324,7 +338,11 @@ export class TimelineDisplay {
               intensity: 'low',
             });
 
-            this.splits.set(tick, `Down ${downNumber}`);
+            this.splits.set(tick, {
+              tick,
+              splitName: `Down ${downNumber}`,
+              phaseType,
+            });
             downNumber++;
 
             for (let i = 0; i < BLOAT_DOWN_TICKS; i++) {
@@ -341,7 +359,7 @@ export class TimelineDisplay {
           }
 
           case 'TOB_BLOAT_UP': {
-            this.splits.set(tick, 'Moving');
+            this.splits.set(tick, { tick, splitName: 'Moving', phaseType });
             lastUpTick = tick;
             break;
           }
@@ -386,17 +404,17 @@ export class TimelineDisplay {
     for (const { tick, phaseType } of phases) {
       const relevantSplit = RELEVANT_NPC_PHASE_SPLIT_NAMES[phaseType];
       if (relevantSplit !== undefined) {
-        this.splits.set(tick, relevantSplit);
+        this.splits.set(tick, { tick, splitName: relevantSplit, phaseType });
       }
 
       // Additionally show the ticks at which Verzik phases begin from a
       // player's perspective.
       switch (phaseType) {
         case 'TOB_VERZIK_P2':
-          this.splits.set(tick + 13, 'P2');
+          this.splits.set(tick + 13, { tick: tick + 13, splitName: 'P2' });
           break;
         case 'TOB_VERZIK_P3':
-          this.splits.set(tick + 6, 'P3');
+          this.splits.set(tick + 6, { tick: tick + 6, splitName: 'P3' });
           break;
       }
     }

@@ -29,7 +29,7 @@ import Table, {
   extraFieldsForColumns,
   DEFAULT_SELECTED_COLUMNS,
 } from './table';
-import { SelectedColumn } from './types';
+import { parseSavedColumns, SelectedColumn } from './types';
 
 import styles from './style.module.scss';
 
@@ -75,6 +75,13 @@ function getSortKeyValue(challenge: ChallengeOverview, key: SortableFields) {
       ChallengeOverview['tobStats']
     >;
     return (challenge.tobStats?.[field] as number | null | undefined) ?? null;
+  }
+
+  if (key.startsWith('tfa:')) {
+    const field = key.slice(4) as keyof NonNullable<
+      ChallengeOverview['tfaStats']
+    >;
+    return challenge.tfaStats?.[field] ?? null;
   }
 
   if (key.startsWith('mok:')) {
@@ -318,9 +325,11 @@ export default function Search({
   useEffect(() => {
     const initialLoad = async () => {
       const initialContext = contextFromUrlParams(requestParams(searchParams));
-      const activeColumns = getLocalSetting<SelectedColumn[]>(
-        'search-active-columns',
-        DEFAULT_SELECTED_COLUMNS,
+      const activeColumns = parseSavedColumns(
+        getLocalSetting<SelectedColumn[]>(
+          'search-active-columns',
+          DEFAULT_SELECTED_COLUMNS,
+        ),
       );
       initialContext.extraFields = extraFieldsForColumns(activeColumns);
       await loadChallenges(FetchAction.LOAD, initialContext);

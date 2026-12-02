@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 
 use blert::{
     BuildRejection, ChallengeMode, ClientId, ConfigVersion, InvalidVersion, RecordingBuilder, Rsn,
-    Stage, Tick, Ticks, proto,
+    Stage, Tick, Ticks, Timeline, proto,
 };
 use bytes::{Bytes, BytesMut};
 use prost::Message as _;
@@ -131,6 +131,7 @@ pub struct ChallengeReader {
 
     /// Event accumulator for the current stage.
     builder: Option<RecordingBuilder>,
+    timeline: Option<Timeline>,
 
     /// Client ID of the selected primary recording client for the challenge.
     primary_client_id: Option<ClientId>,
@@ -206,6 +207,7 @@ impl ChallengeReader {
             broadcast_cursor: 0,
             pending_rewind: None,
             builder: None,
+            timeline: None,
             primary_client_id: None,
             client_states,
             generation: 0,
@@ -648,9 +650,9 @@ impl ChallengeReader {
     }
 
     /// Decodes a specific client's events from stream entries, feeds them to
-    /// the stage's builder, and rewrites the tick buffer with the encoded
-    /// recording from the earliest tick the builder modified, grouped by game
-    /// tick.
+    /// the stage's builder, refreshes the stage's timeline from the recording,
+    /// and rewrites the tick buffer with the encoded timeline from the first
+    /// tick it changed, grouped by game tick.
     ///
     /// Following this function, the tick buffer is guaranteed to be contiguous
     /// between 0 and the recording's last tick, with missing ticks populated as
@@ -711,21 +713,26 @@ impl ChallengeReader {
             }
         }
 
-        let modified = builder.ingest(events).from_tick;
+        let modified = builder.ingest(events);
         let recording = builder.recording()?;
+        let (timeline, changed_tick) = match &mut self.timeline {
+            Some(timeline) => {
+                let changed_tick = timeline.refresh(recording, modified);
+                (timeline, changed_tick)
+            }
+            None => (self.timeline.insert(recording.snapshot()), Tick(0)),
+        };
 
-        // Vacant ticks preceding the modified tick may not be buffered yet.
+        // Vacant ticks preceding the changed tick may not be buffered yet.
         let next_buffered = self
             .tick_buffer
             .back()
             .map_or(Tick(0), |entry| entry.tick.succ());
         let last = recording.last_tick();
-        let start = match modified {
-            Some(modified) => modified.min(next_buffered),
-            None if last >= next_buffered => next_buffered,
-            None => return None,
-        };
-        let timeline = recording.snapshot();
+        let start = changed_tick.min(next_buffered);
+        if start > last {
+            return None;
+        }
 
         let mut ticks = vec![Vec::new(); last.as_usize() - start.as_usize() + 1];
         for event in timeline.to_proto_from(start) {
@@ -740,7 +747,7 @@ impl ChallengeReader {
             });
         }
 
-        Some(modified.unwrap_or(start))
+        Some(changed_tick)
     }
 
     /// Selects a new primary client from `client_states`, considering clients
@@ -794,6 +801,7 @@ impl ChallengeReader {
         self.broadcast_cursor = 0;
         self.pending_rewind = None;
         self.builder = None;
+        self.timeline = None;
         self.poll_cursor = STREAM_START_CURSOR.to_string();
         self.state = ReaderState::Active;
         self.replay_chunks.clear();
@@ -964,6 +972,7 @@ impl ChallengeReader {
         self.broadcast_cursor = 0;
         self.pending_rewind = None;
         self.builder = None;
+        self.timeline = None;
         self.replay_chunks.clear();
         self.request_backfill(Some(new_primary));
     }
@@ -1574,7 +1583,7 @@ mod tests {
             updates,
             vec![(proto::event::Type::PlayerUpdate, Some("Dedion"), 3180, 4448)]
         );
-        assert_eq!(dirty, Some(Tick(3)));
+        assert_eq!(dirty, Some(Tick(0)));
         assert_eq!(
             reader
                 .builder

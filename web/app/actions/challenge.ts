@@ -56,6 +56,7 @@ import { cache } from 'react';
 import { relevantTicks } from '@/utils/challenge';
 import logger from '@/utils/log';
 import { decodePlayerTile, decodeSpawn } from '@/utils/spawn-index';
+import { TFA_SCALAR_FIELDS, TfaScalarField } from '@/utils/tfa';
 
 import { sql } from './db';
 import dataRepository from './data-repository';
@@ -545,6 +546,7 @@ export type BasicSortableFields = keyof Omit<
 export type SplitSortableFields = `splits:${SplitType}`;
 export type TobSortableFields =
   `tob:${keyof Pick<TobChallengeStats, 'xarpusHealing'>}`;
+export type TfaSortableFields = `tfa:${TfaScalarField}`;
 export type MokhaiotlSortableFields = `mok:${keyof Pick<
   MokhaiotlChallengeStats,
   'maxCompletedDelve' | 'avgDeepDelveTicks'
@@ -553,6 +555,7 @@ export type SortableFields =
   | BasicSortableFields
   | SplitSortableFields
   | TobSortableFields
+  | TfaSortableFields
   | MokhaiotlSortableFields;
 
 export type TobQueryableField = `tob:${keyof Pick<
@@ -563,14 +566,7 @@ export type TobQueryableField = `tob:${keyof Pick<
   | 'xarpusHealing'
   | 'verzikRedsCount'
 >}`;
-export type TfaQueryableField = `tfa:${keyof Pick<
-  TfaChallengeStats,
-  | 'guardianDownCount'
-  | 'xarthCorpsesLeaked'
-  | 'xarthCorpsesIgnored'
-  | 'xarthCorpsesDoused'
-  | 'xarthP2Blasts'
->}`;
+export type TfaQueryableField = `tfa:${TfaScalarField}`;
 export type MokhaiotlQueryableField = `mok:${keyof Pick<
   MokhaiotlChallengeStats,
   'delve' | 'maxCompletedDelve' | 'avgDeepDelveTicks'
@@ -595,12 +591,7 @@ export type TobQuery = {
 
 export type TfaQuery = {
   route?: Stage[];
-  guardianDownCount?: Comparator<number>;
-  xarthCorpsesLeaked?: Comparator<number>;
-  xarthCorpsesIgnored?: Comparator<number>;
-  xarthCorpsesDoused?: Comparator<number>;
-  xarthP2Blasts?: Comparator<number>;
-};
+} & Partial<Record<TfaScalarField, Comparator<number>>>;
 
 export type ColosseumQuery = {
   has?: Comparator<Handicap>;
@@ -889,21 +880,15 @@ function applyTfaFilters(
     }
   }
 
-  const statsColumns: Record<keyof Omit<TfaQuery, 'route'>, string> = {
-    guardianDownCount: 'guardian_down_count',
-    xarthCorpsesLeaked: 'xarth_corpses_leaked',
-    xarthCorpsesIgnored: 'xarth_corpses_ignored',
-    xarthCorpsesDoused: 'xarth_corpses_doused',
-    xarthP2Blasts: 'xarth_p2_blasts',
-  };
-  for (const [field, column] of Object.entries(statsColumns) as [
-    keyof typeof statsColumns,
-    string,
-  ][]) {
+  for (const field of TFA_SCALAR_FIELDS) {
     const comparator = tfa[field];
     if (comparator !== undefined) {
       statsConditions.push(
-        comparatorToSql(sql('tfa_challenge_stats'), column, comparator),
+        comparatorToSql(
+          sql('tfa_challenge_stats'),
+          camelToSnake(field),
+          comparator,
+        ),
       );
     }
   }
@@ -1172,6 +1157,15 @@ function applyFilters(
           on: sql`${sqlChallenges}.id = tob_challenge_stats.challenge_id`,
           type: 'left',
           tableName: 'tob_challenge_stats',
+        });
+      }
+
+      if (sortKey.startsWith('tfa:')) {
+        joins.push({
+          table: sql`tfa_challenge_stats`,
+          on: sql`${sqlChallenges}.id = tfa_challenge_stats.challenge_id`,
+          type: 'left',
+          tableName: 'tfa_challenge_stats',
         });
       }
 
