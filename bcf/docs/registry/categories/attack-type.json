@@ -1,6 +1,6 @@
 {
   "category": "attackType",
-  "updatedAt": "2026-11-21",
+  "updatedAt": "2026-11-30",
   "items": [
     {
       "id": "UNKNOWN",
@@ -42,6 +42,30 @@
       "tags": ["melee"]
     },
     {
+      "id": "ABYSSAL_DAGGER",
+      "status": "active",
+      "summary": "Abyssal dagger",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Abyssal dagger.",
+      "tags": ["melee"]
+    },
+    {
+      "id": "ABYSSAL_DAGGER_SPEC",
+      "status": "active",
+      "summary": "Abyssal dagger spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Abyssal dagger.",
+      "tags": ["melee", "spec"]
+    },
+    {
+      "id": "ABYSSAL_WHIP",
+      "status": "active",
+      "summary": "Abyssal whip",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Abyssal whip.",
+      "tags": ["melee"]
+    },
+    {
       "id": "ACCURSED_SCEPTRE_AUTO",
       "status": "active",
       "summary": "Accursed sceptre auto",
@@ -80,6 +104,22 @@
       "introduced": "2026-01-30",
       "details": "A special attack with Arclight.",
       "tags": ["melee", "spec"]
+    },
+    {
+      "id": "ARKAN_BLADE_SPEC",
+      "status": "active",
+      "summary": "Arkan blade spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Arkan blade.",
+      "tags": ["melee", "spec"]
+    },
+    {
+      "id": "ARMADYL_CROSSBOW",
+      "status": "active",
+      "summary": "Armadyl crossbow",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Armadyl crossbow.",
+      "tags": ["ranged"]
     },
     {
       "id": "ASCENSION_CROSSBOWS",
@@ -234,12 +274,28 @@
       "tags": ["melee", "spec"]
     },
     {
+      "id": "DARK_BOW",
+      "status": "active",
+      "summary": "Dark bow",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Dark bow.",
+      "tags": ["ranged"]
+    },
+    {
       "id": "DARK_DEMONBANE",
       "status": "active",
       "summary": "Dark demonbane",
       "introduced": "2026-01-30",
       "details": "An attack with the Demonbane spell.",
       "tags": ["magic"]
+    },
+    {
+      "id": "CRYSTAL_BOW",
+      "status": "active",
+      "summary": "Crystal bow",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Crystal bow.",
+      "tags": ["ranged"]
     },
     {
       "id": "DARKLIGHT_AUTO",
@@ -322,6 +378,22 @@
       "tags": ["melee", "spec"]
     },
     {
+      "id": "DRAGON_CROSSBOW",
+      "status": "active",
+      "summary": "Dragon crossbow",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Dragon crossbow.",
+      "tags": ["ranged"]
+    },
+    {
+      "id": "DRAGON_HUNTER_CROSSBOW",
+      "status": "active",
+      "summary": "Dragon hunter crossbow",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Dragon hunter crossbow.",
+      "tags": ["ranged"]
+    },
+    {
       "id": "DRAGON_HUNTER_LANCE",
       "status": "active",
       "summary": "Dragon hunter lance",
@@ -346,12 +418,76 @@
       "tags": ["ranged", "spec"]
     },
     {
+      "id": "DRAGON_LONGSWORD",
+      "status": "active",
+      "summary": "Dragon longsword",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Dragon longsword.",
+      "tags": ["melee"]
+    },
+    {
+      "id": "DRAGON_LONGSWORD_SPEC",
+      "status": "active",
+      "summary": "Dragon longsword spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Dragon longsword.",
+      "tags": ["melee", "spec"]
+    },
+    {
+      "id": "DRAGON_MACE",
+      "status": "active",
+      "summary": "Dragon mace",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Dragon mace.",
+      "tags": ["melee"]
+    },
+    {
+      "id": "DRAGON_MACE_SPEC",
+      "status": "active",
+      "summary": "Dragon mace spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Dragon mace.",
+      "tags": ["melee", "spec"]
+    },
+    {
       "id": "DRAGON_SCIMITAR",
       "status": "active",
       "summary": "Dragon scimitar",
       "introduced": "2026-01-30",
       "details": "An attack with the Dragon scimitar.",
       "tags": ["melee"]
+    },
+    {
+      "id": "DRAGON_SHORTSWORD",
+      "status": "active",
+      "summary": "Dragon shortsword",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Dragon shortsword.",
+      "tags": ["melee"]
+    },
+    {
+      "id": "DRAGON_SHORTSWORD_SPEC",
+      "status": "active",
+      "summary": "Dragon shortsword spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Dragon shortsword.",
+      "tags": ["melee", "spec"]
+    },
+    {
+      "id": "DRAGON_THROWNAXE",
+      "status": "active",
+      "summary": "Dragon thrownaxe",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Dragon thrownaxe.",
+      "tags": ["ranged"]
+    },
+    {
+      "id": "DRAGON_THROWNAXE_SPEC",
+      "status": "active",
+      "summary": "Dragon thrownaxe spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Dragon thrownaxe.",
+      "tags": ["ranged", "spec"]
     },
     {
       "id": "DUAL_MACUAHUITL",
@@ -490,6 +626,14 @@
       "tags": ["melee", "spec"]
     },
     {
+      "id": "HUNTERS_CROSSBOW",
+      "status": "active",
+      "summary": "Hunters' crossbow",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Hunters' crossbow or Hunters' sunlight crossbow.",
+      "tags": ["ranged"]
+    },
+    {
       "id": "ICE_RUSH",
       "status": "active",
       "summary": "Ice Rush",
@@ -522,6 +666,22 @@
       "tags": ["ranged"]
     },
     {
+      "id": "KERIS_PARTISAN",
+      "status": "active",
+      "summary": "Keris partisan",
+      "introduced": "2026-11-30",
+      "details": "An attack with a Keris partisan.",
+      "tags": ["melee"]
+    },
+    {
+      "id": "KERIS_PARTISAN_SPEC",
+      "status": "active",
+      "summary": "Keris partisan spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Keris partisan of corruption or of the sun.",
+      "tags": ["melee", "spec"]
+    },
+    {
       "id": "KICK",
       "status": "active",
       "summary": "Kick",
@@ -544,6 +704,30 @@
       "introduced": "2026-01-30",
       "details": "A melee attack with the Kodai wand.",
       "tags": ["melee"]
+    },
+    {
+      "id": "LEAF_BLADED_BATTLEAXE",
+      "status": "active",
+      "summary": "Leaf-bladed battleaxe",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Leaf-bladed battleaxe.",
+      "tags": ["melee"]
+    },
+    {
+      "id": "MAGIC_SHORTBOW",
+      "status": "active",
+      "summary": "Magic shortbow",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Magic shortbow.",
+      "tags": ["ranged"]
+    },
+    {
+      "id": "MAGIC_SHORTBOW_SPEC",
+      "status": "active",
+      "summary": "Magic shortbow spec",
+      "introduced": "2026-11-30",
+      "details": "A special attack with the Magic shortbow.",
+      "tags": ["ranged", "spec"]
     },
     {
       "id": "NM_STAFF_BARRAGE",
@@ -922,6 +1106,14 @@
       "tags": ["magic", "spec"]
     },
     {
+      "id": "WARPED_SCEPTRE",
+      "status": "active",
+      "summary": "Warped sceptre",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Warped sceptre.",
+      "tags": ["magic"]
+    },
+    {
       "id": "WEBWEAVER_AUTO",
       "status": "active",
       "summary": "Webweaver bow auto",
@@ -944,6 +1136,14 @@
       "introduced": "2026-01-30",
       "details": "A special attack with the Ancient godsword.",
       "tags": ["melee", "spec"]
+    },
+    {
+      "id": "ZAMORAKIAN_HASTA",
+      "status": "active",
+      "summary": "Zamorakian hasta",
+      "introduced": "2026-11-30",
+      "details": "An attack with the Zamorakian hasta or Zamorakian spear.",
+      "tags": ["melee"]
     },
     {
       "id": "ZCB_AUTO",
