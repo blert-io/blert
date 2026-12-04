@@ -5,11 +5,7 @@ import {
   actorTypeSupportsAction,
 } from '@blert/bcf';
 
-import {
-  CellHit,
-  NearestCellHit,
-  PointerHit,
-} from '@/components/attack-timeline';
+import { PointerHit } from '@/components/attack-timeline';
 import { clamp } from '@/utils/math';
 
 import { cycleAttack } from './action-registry';
@@ -32,7 +28,10 @@ import {
   EditorState,
   currentDocument,
   displayWindow,
+  hasCells,
   rangeToRegion,
+  rowRange,
+  tickRange,
 } from './editor-state';
 
 export type Keypress = {
@@ -50,10 +49,10 @@ export type Keypress = {
 
 export type CanvasPoint = { x: number; y: number };
 
-/** A primary button press on or near a cell. */
+/** A primary button press on the chart. */
 export type Press = {
   altKey: boolean;
-  hit: CellHit | NearestCellHit;
+  hit: PointerHit;
   shiftKey: boolean;
 };
 
@@ -102,28 +101,10 @@ export type PressContext = {
   selection: CellRange | null;
 };
 
-type EditorIntent = Extract<
-  EditorAction,
-  {
-    type:
-      | 'copy'
-      | 'extend-selection'
-      | 'move-cells'
-      | 'move-focus'
-      | 'paste'
-      | 'place-slot-at-focus'
-      | 'redo'
-      | 'select-slot'
-      | 'set-brush'
-      | 'set-focus'
-      | 'set-selection'
-      | 'undo';
-  }
->;
-
-export type KeyIntent =
-  | EditorIntent
+/** A request the editor handles itself rather than through the reducer. */
+type EditorIntent =
   | { type: 'clear-cells'; range: CellRange }
+  | { type: 'open-menu'; target: MenuTarget }
   | { type: 'open-search' }
   | { type: 'reject-move'; range: CellRange; delta: CellDelta }
   | { type: 'reject-slot'; focus: CellCoord; invalid: boolean; slot: number }
@@ -132,11 +113,27 @@ export type KeyIntent =
   | { type: 'toggle-drawer'; panel: 'actions' | 'rows' }
   | { type: 'zoom'; delta: number };
 
+export type Intent = EditorAction | EditorIntent;
+
 export type PressIntent =
-  | Extract<EditorAction, { type: 'set-brush' | 'set-focus' }>
+  | EditorAction
   | { type: 'start-fill'; action: BCFAction; cell: CellCoord }
   | { type: 'start-marquee'; cell: CellCoord }
   | { type: 'start-move'; cell: CellCoord; range: CellRange };
+
+/** What a context menu acts on. */
+export type MenuTarget =
+  | { type: 'cells'; range: CellRange; actorId: string }
+  | { type: 'ticks'; startTick: number; endTick: number }
+  | { type: 'chart' }
+  | { type: 'toolbar' }
+  | { type: 'cell-bar' }
+  | { type: 'cell-action'; cell: CellCoord; index: number }
+  | { type: 'drawer'; panel: 'actions' | 'rows' }
+  | { type: 'row'; actorId: string }
+  | { type: 'hotbar' }
+  | { type: 'slot'; slot: number }
+  | { type: 'palette-action'; action: BCFAction };
 
 /**
  * Applies `fill` to every row in its range.
@@ -255,7 +252,7 @@ export function extendDrag(
   drag: Drag,
   hit: PointerHit | null,
 ): Drag {
-  if (hit === null) {
+  if (hit === null || hit.type === 'row-label') {
     return drag;
   }
 
@@ -280,7 +277,7 @@ export function extendDrag(
 export function keyIntents(
   context: InputContext,
   keypress: Keypress,
-): KeyIntent[] {
+): Intent[] {
   const { altKey, ctrlKey, key, metaKey, shiftKey, target } = keypress;
   if (target === 'text') {
     return [];
@@ -296,7 +293,7 @@ export function keyIntents(
   const selectedRange =
     selection ?? (focus !== null ? { start: focus, end: focus } : null);
 
-  const focusRowEdge = (edge: 'end' | 'start'): KeyIntent[] => {
+  const focusRowEdge = (edge: 'end' | 'start'): Intent[] => {
     if (focus === null) {
       return [];
     }
@@ -415,6 +412,29 @@ export function keyIntents(
       }
       return [{ type: 'rename-row', actorId: focus.actorId }];
 
+    case 'F10':
+      if (!shiftKey) {
+        return [];
+      }
+    // fallthrough
+    case 'ContextMenu':
+      if (modifier || altKey || target !== 'body') {
+        return [];
+      }
+      if (selectedRange !== null) {
+        return [
+          {
+            type: 'open-menu',
+            target: {
+              type: 'cells',
+              range: selectedRange,
+              actorId: focus?.actorId ?? selectedRange.start.actorId,
+            },
+          },
+        ];
+      }
+      return [{ type: 'open-menu', target: { type: 'chart' } }];
+
     case 'Delete':
       if (
         focus === null ||
@@ -428,7 +448,7 @@ export function keyIntents(
       if (focus === null) {
         return [];
       }
-      const back: KeyIntent = { type: 'move-focus', rows: 0, ticks: -1 };
+      const back: Intent = { type: 'move-focus', rows: 0, ticks: -1 };
       if (resolver.getCell(focus.actorId, focus.tick) === undefined) {
         return [back];
       }
@@ -448,9 +468,9 @@ export function keyIntents(
         return [];
       }
       const [first, last] = displayWindow(bcf);
-      const start = { actorId: rowOrder[0], tick: first };
-      const end = { actorId: rowOrder[rowOrder.length - 1], tick: last };
-      return [{ type: 'set-selection', selection: { start, end } }];
+      return [
+        { type: 'set-selection', selection: tickRange(bcf, first, last) },
+      ];
     }
 
     case 'c':
@@ -460,7 +480,7 @@ export function keyIntents(
       if (!modifier || altKey || selectedRange === null) {
         return [];
       }
-      const copy: KeyIntent = { type: 'copy', range: selectedRange };
+      const copy: Intent = { type: 'copy', range: selectedRange };
       if ((key === 'x' || key === 'X') && hasCells(bcf, selectedRange)) {
         return [copy, { type: 'clear-cells', range: selectedRange }];
       }
@@ -555,6 +575,31 @@ export function pressIntents(
 ): PressIntent[] {
   const { bcf, brush, resolver, selection } = context;
   const { altKey, hit, shiftKey } = press;
+
+  if (hit.type === 'tick-header') {
+    if (shiftKey && selection !== null) {
+      const extended = tickRange(bcf, selection.start.tick, hit.tick);
+      return [{ type: 'set-selection', selection: extended }];
+    }
+    const ticks = tickRange(bcf, hit.tick, hit.tick);
+    return [
+      { type: 'set-focus', focus: ticks.start },
+      { type: 'set-selection', selection: ticks },
+    ];
+  }
+
+  if (hit.type === 'row-label') {
+    if (shiftKey && selection !== null) {
+      const extended = rowRange(bcf, selection.start.actorId, hit.rowId);
+      return [{ type: 'set-selection', selection: extended }];
+    }
+    const focus = { actorId: hit.rowId, tick: hit.rowStartTick };
+    return [
+      { type: 'set-focus', focus },
+      { type: 'set-selection', selection: rowRange(bcf, hit.rowId, hit.rowId) },
+    ];
+  }
+
   const cell = { actorId: hit.rowId, tick: hit.tick };
   const inSelection =
     selection !== null &&
@@ -594,6 +639,50 @@ export function pressIntents(
     { type: 'set-focus', focus: cell },
     { type: 'start-marquee', cell },
   ];
+}
+
+/** Returns the target of a context menu opened on the canvas at `hit`. */
+export function hitToMenuTarget(
+  bcf: BlertChartFormat,
+  selection: CellRange | null,
+  hit: PointerHit | null,
+): MenuTarget {
+  if (hit === null) {
+    return { type: 'chart' };
+  }
+
+  if (hit.type === 'tick-header') {
+    const region = selection === null ? null : rangeToRegion(bcf, selection);
+    if (
+      region !== null &&
+      hit.tick >= region.startTick &&
+      hit.tick <= region.endTick
+    ) {
+      return {
+        type: 'ticks',
+        startTick: region.startTick,
+        endTick: region.endTick,
+      };
+    }
+    return { type: 'ticks', startTick: hit.tick, endTick: hit.tick };
+  }
+
+  if (hit.type === 'row-label') {
+    return { type: 'row', actorId: hit.rowId };
+  }
+
+  const cell = { actorId: hit.rowId, tick: hit.tick };
+  if (selection !== null && rangeContains(bcf, selection, cell)) {
+    return { type: 'cells', range: selection, actorId: cell.actorId };
+  }
+  if (hit.type === 'nearest-cell') {
+    return { type: 'chart' };
+  }
+  return {
+    type: 'cells',
+    range: { start: cell, end: cell },
+    actorId: cell.actorId,
+  };
 }
 
 /**
@@ -642,17 +731,6 @@ function clampToActorType(
     row += direction;
   }
   return rowOrder[row];
-}
-
-function hasCells(bcf: BlertChartFormat, range: CellRange): boolean {
-  const { actorIds, endTick, startTick } = rangeToRegion(bcf, range);
-  const actors = new Set(actorIds);
-  return bcf.timeline.ticks.some(
-    ({ cells, tick }) =>
-      tick >= startTick &&
-      tick <= endTick &&
-      cells.some((cell) => actors.has(cell.actorId)),
-  );
 }
 
 function rangeContains(

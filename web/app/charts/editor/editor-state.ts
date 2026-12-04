@@ -1,6 +1,7 @@
 import {
   BCFAction,
   BCFActor,
+  BCFNpcActor,
   BCFPlayerActor,
   BlertChartFormat,
   actorTypeSupportsAction,
@@ -12,14 +13,19 @@ import { attackCooldown } from './attack-cycle';
 import {
   CellBlock,
   CellRegion,
+  addActor,
   copyCells,
+  duplicateActor,
+  insertTicks,
   pasteCells,
   placeAction,
+  removeActor,
+  removeTicks,
   setRowOrder,
   translateCells,
   validateTranslation,
 } from './bcf-mutator';
-import { FIRST_TICK, HOTBAR_SLOTS } from './constants';
+import { FIRST_TICK, HOTBAR_SLOTS, MAX_TICKS } from './constants';
 
 export type CellCoord = { actorId: string; tick: number };
 
@@ -59,9 +65,11 @@ export type EditorState = {
   focusedBy: 'keyboard' | 'pointer';
   selection: CellRange | null;
   /** The cells last copied or cut. */
-  clipboard: CellBlock | null;
+  clipboard: { block: CellBlock; range: CellRange } | null;
   brush: BCFAction | null;
   slots: HotbarSlots;
+  /** Whether the saved hotbar slots have replaced the initial empty ones. */
+  slotsLoaded: boolean;
   activeSlot: number | null;
   respectCooldowns: boolean;
 };
@@ -84,6 +92,17 @@ export type EditorAction =
     }
   | { type: 'undo' }
   | { type: 'redo' }
+  | {
+      type: 'add-actor';
+      actor: Omit<BCFPlayerActor, 'id'> | Omit<BCFNpcActor, 'id'>;
+      at: number;
+    }
+  | { type: 'duplicate-actor'; actorId: string; at: number }
+  | { type: 'remove-actor'; actorId: string; at: number }
+  | { type: 'move-actor'; actorId: string; rows: number; at: number }
+  | { type: 'reset-row-order'; at: number }
+  | { type: 'insert-ticks'; atTick: number; count: number; at: number }
+  | { type: 'remove-ticks'; fromTick: number; count: number; at: number }
   | { type: 'set-focus'; focus: CellCoord | null }
   | { type: 'move-focus'; rows: number; ticks: number }
   | { type: 'set-selection'; selection: CellRange | null }
@@ -149,17 +168,65 @@ export function rangeToRegion(
   };
 }
 
-/** Returns a new player to add to `bcf`, with a unique actor ID. */
-export function newPlayer(bcf: BlertChartFormat): BCFPlayerActor {
-  const n = unusedIdNumber(bcf, 'p');
-  return { type: 'player', id: `p${n}`, name: `Player ${n}` };
+/**
+ * Returns a range over every cell of the rows between `startActorId` and
+ * `endActorId`.
+ */
+export function rowRange(
+  bcf: BlertChartFormat,
+  startActorId: string,
+  endActorId: string,
+): CellRange {
+  const [firstTick, lastTick] = displayWindow(bcf);
+  return {
+    start: { actorId: startActorId, tick: firstTick },
+    end: { actorId: endActorId, tick: lastTick },
+  };
+}
+
+/**
+ * Returns a range over every row's cells between `startTick` and `endTick`.
+ */
+export function tickRange(
+  bcf: BlertChartFormat,
+  startTick: number,
+  endTick: number,
+): CellRange {
+  const rowOrder = bcf.config.rowOrder ?? [];
+  return {
+    start: { actorId: rowOrder[0], tick: startTick },
+    end: { actorId: rowOrder[rowOrder.length - 1], tick: endTick },
+  };
+}
+
+export function hasCells(bcf: BlertChartFormat, range: CellRange): boolean {
+  const { actorIds, endTick, startTick } = rangeToRegion(bcf, range);
+  const actors = new Set(actorIds);
+  return bcf.timeline.ticks.some(
+    ({ cells, tick }) =>
+      tick >= startTick &&
+      tick <= endTick &&
+      cells.some((cell) => actors.has(cell.actorId)),
+  );
+}
+
+/** Returns a unique name for a new player. */
+export function unusedPlayerName(bcf: BlertChartFormat): string {
+  const names = new Set(bcf.timeline.actors.map((a) => a.name));
+  let n = 1;
+  while (names.has(`Player ${n}`)) {
+    n++;
+  }
+  return `Player ${n}`;
 }
 
 /** Returns a copy of `actor` to add to `bcf`, with a unique actor ID. */
-export function actorCopy(bcf: BlertChartFormat, actor: BCFActor): BCFActor {
-  const prefix = actor.type === 'player' ? 'p' : 'npc';
-  const id = `${prefix}${unusedIdNumber(bcf, prefix)}`;
-  return { ...actor, id, name: `${actor.name} (copy)` };
+function actorCopy(bcf: BlertChartFormat, actor: BCFActor): BCFActor {
+  return {
+    ...actor,
+    id: unusedActorId(bcf, actor.type),
+    name: `${actor.name} (copy)`,
+  };
 }
 
 export function initialState(bcf: BlertChartFormat): EditorState {
@@ -179,6 +246,7 @@ export function initialState(bcf: BlertChartFormat): EditorState {
     clipboard: null,
     brush: null,
     slots: new Array<BCFAction | null>(HOTBAR_SLOTS).fill(null),
+    slotsLoaded: false,
     activeSlot: null,
     respectCooldowns: true,
   };
@@ -402,6 +470,177 @@ function apply(state: EditorState, action: EditorAction): EditorState {
       );
     }
 
+    case 'add-actor': {
+      const bcf = currentDocument(state);
+      const actor: BCFActor = {
+        ...action.actor,
+        id: unusedActorId(bcf, action.actor.type),
+      };
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => addActor(bcf, actor),
+        focus: {
+          actorId: actor.id,
+          tick: state.focus?.tick ?? displayWindow(bcf)[0],
+        },
+        selection: null,
+        at: action.at,
+      });
+    }
+
+    case 'duplicate-actor': {
+      const bcf = currentDocument(state);
+      const actor = bcf.timeline.actors.find((a) => a.id === action.actorId);
+      if (actor === undefined) {
+        return state;
+      }
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => {
+          const copy = actorCopy(bcf, actor);
+          return duplicateActor(bcf, actor.id, copy.id, copy.name);
+        },
+        at: action.at,
+      });
+    }
+
+    case 'remove-actor': {
+      const rowOrder = currentDocument(state).config.rowOrder ?? [];
+      const row = rowOrder.indexOf(action.actorId);
+      if (row === -1 || rowOrder.length === 1) {
+        return state;
+      }
+
+      const remainingRows = rowOrder.toSpliced(row, 1);
+      const replacementFocus =
+        state.focus?.actorId === action.actorId
+          ? {
+              actorId: remainingRows[Math.min(row, remainingRows.length - 1)],
+              tick: state.focus.tick,
+            }
+          : undefined;
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => removeActor(bcf, action.actorId),
+        focus: replacementFocus,
+        at: action.at,
+      });
+    }
+
+    case 'move-actor': {
+      const rowOrder = currentDocument(state).config.rowOrder ?? [];
+      const row = rowOrder.indexOf(action.actorId);
+      const destination = row + action.rows;
+      if (
+        row === -1 ||
+        destination === row ||
+        destination < 0 ||
+        destination >= rowOrder.length
+      ) {
+        return state;
+      }
+
+      const reordered = rowOrder
+        .toSpliced(row, 1)
+        .toSpliced(destination, 0, action.actorId);
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => setRowOrder(bcf, reordered),
+        at: action.at,
+      });
+    }
+
+    case 'reset-row-order': {
+      const { config, timeline } = currentDocument(state);
+      const rowOrder = config.rowOrder ?? [];
+      const reordered = defaultRowOrder(timeline.actors);
+      if (rowOrder.every((actorId, i) => actorId === reordered[i])) {
+        return state;
+      }
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => setRowOrder(bcf, reordered),
+        at: action.at,
+      });
+    }
+
+    case 'insert-ticks': {
+      const { atTick, count } = action;
+      const [first, last] = displayWindow(currentDocument(state));
+      if (
+        count <= 0 ||
+        atTick < first ||
+        atTick > last + 1 ||
+        last - first + 1 + count > MAX_TICKS
+      ) {
+        return state;
+      }
+
+      const followInsertion = (cell: CellCoord): CellCoord =>
+        cell.tick >= atTick
+          ? { actorId: cell.actorId, tick: cell.tick + count }
+          : cell;
+
+      const { focus, selection } = state;
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => insertTicks(bcf, atTick, count),
+        focus: focus === null ? null : followInsertion(focus),
+        selection:
+          selection === null
+            ? null
+            : {
+                start: followInsertion(selection.start),
+                end: followInsertion(selection.end),
+              },
+        at: action.at,
+      });
+    }
+
+    case 'remove-ticks': {
+      const { fromTick, count } = action;
+      const [first, last] = displayWindow(currentDocument(state));
+      const firstTickAfterSpan = fromTick + count;
+      if (
+        count <= 0 ||
+        fromTick < first ||
+        firstTickAfterSpan > last + 1 ||
+        count > last - first
+      ) {
+        return state;
+      }
+
+      const followRemoval = (cell: CellCoord): CellCoord => {
+        if (cell.tick < fromTick) {
+          return cell;
+        }
+        const tick =
+          cell.tick >= firstTickAfterSpan
+            ? cell.tick - count
+            : Math.min(fromTick, last - count);
+        return { actorId: cell.actorId, tick };
+      };
+
+      const { focus, selection } = state;
+      const selectionOverlapsSpan =
+        selection !== null &&
+        Math.max(selection.start.tick, selection.end.tick) >= fromTick &&
+        Math.min(selection.start.tick, selection.end.tick) < firstTickAfterSpan;
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => removeTicks(bcf, fromTick, count),
+        focus: focus === null ? null : followRemoval(focus),
+        selection:
+          selection === null || selectionOverlapsSpan
+            ? null
+            : {
+                start: followRemoval(selection.start),
+                end: followRemoval(selection.end),
+              },
+        at: action.at,
+      });
+    }
+
     case 'set-focus':
       return {
         ...state,
@@ -455,8 +694,8 @@ function apply(state: EditorState, action: EditorAction): EditorState {
 
     case 'copy': {
       const bcf = currentDocument(state);
-      const clipboard = copyCells(bcf, rangeToRegion(bcf, action.range));
-      return { ...state, clipboard };
+      const block = copyCells(bcf, rangeToRegion(bcf, action.range));
+      return { ...state, clipboard: { block, range: action.range } };
     }
 
     case 'paste': {
@@ -465,18 +704,17 @@ function apply(state: EditorState, action: EditorAction): EditorState {
         return state;
       }
 
-      const { anchor } = action;
-      const end = offsetCell(currentDocument(state), anchor, {
-        rows: clipboard.rows - 1,
-        ticks: clipboard.ticks - 1,
+      const end = offsetCell(currentDocument(state), action.anchor, {
+        rows: clipboard.block.rows - 1,
+        ticks: clipboard.block.ticks - 1,
       });
       const pasted = apply(state, {
         type: 'update',
-        mutate: (bcf) => pasteCells(bcf, anchor, clipboard),
-        selection: { start: anchor, end },
+        mutate: (bcf) => pasteCells(bcf, action.anchor, clipboard.block),
+        selection: { start: action.anchor, end },
         at: action.at,
       });
-      return { ...pasted, focus: anchor, focusedBy: 'keyboard' };
+      return { ...pasted, focus: action.anchor, focusedBy: 'keyboard' };
     }
 
     case 'move-cells': {
@@ -576,6 +814,9 @@ function apply(state: EditorState, action: EditorAction): EditorState {
     }
 
     case 'set-slot': {
+      if (!state.slotsLoaded) {
+        return state;
+      }
       const slots = state.slots.with(action.slot, action.action);
       if (state.activeSlot === action.slot) {
         return { ...state, slots, brush: action.action };
@@ -592,12 +833,16 @@ function apply(state: EditorState, action: EditorAction): EditorState {
               (_, i) => action.slots[i] ?? null,
             );
       if (state.activeSlot === null) {
-        return { ...state, slots };
+        return { ...state, slots, slotsLoaded: true };
       }
-      return { ...state, slots, brush: slots[state.activeSlot] };
+      const brush = slots[state.activeSlot];
+      return { ...state, slots, slotsLoaded: true, brush };
     }
 
     case 'swap-slots': {
+      if (!state.slotsLoaded) {
+        return state;
+      }
       const { from, to } = action;
       const slots = state.slots
         .with(from, state.slots[to])
@@ -612,6 +857,12 @@ function apply(state: EditorState, action: EditorAction): EditorState {
       return { ...state, slots, activeSlot };
     }
   }
+}
+
+/** Returns a unique ID for a new actor of `type` in `bcf`. */
+function unusedActorId(bcf: BlertChartFormat, type: BCFActor['type']): string {
+  const prefix = type === 'player' ? 'p' : 'npc';
+  return `${prefix}${unusedIdNumber(bcf, prefix)}`;
 }
 
 /** Returns the lowest N for which `bcf` has no actor with ID `${prefix}N`. */

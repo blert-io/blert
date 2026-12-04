@@ -24,6 +24,17 @@ export type HitTestResult = CellHit | TickHeaderHit;
 export type NearestCellHit = Omit<CellHit, 'type'> & { type: 'nearest-cell' };
 
 /**
+ * A hit over a legend label.
+ * On wrapping charts, these are rendered multiple times per row, so the start
+ * tick of the visual row indicates which one was hit.
+ */
+export type RowLabelHit = {
+  type: 'row-label';
+  rowId: string;
+  rowStartTick: number;
+};
+
+/**
  * Determines what element is under the cursor in a tile canvas.
  *
  * @param cursorX Cursor X relative to the tile canvas element.
@@ -89,6 +100,31 @@ export function hitTest(
     cellX,
     cellY,
   };
+}
+
+/**
+ * Returns the ID of the row at `canvasY` on a tile canvas, or `null` if no row
+ * is there.
+ */
+export function rowIdAt(
+  canvasY: number,
+  layout: TimelineLayout,
+): string | null {
+  const { cellSize, cellGap, tickHeight, rowOrder } = layout;
+  const yInGrid = canvasY - tickHeight;
+  if (yInGrid < 0) {
+    return null;
+  }
+
+  const rowHeight = cellSize + cellGap;
+  const rowIndex = Math.floor(yInGrid / rowHeight);
+  if (
+    rowIndex >= rowOrder.length ||
+    yInGrid - rowIndex * rowHeight > cellSize
+  ) {
+    return null;
+  }
+  return rowOrder[rowIndex];
 }
 
 /**

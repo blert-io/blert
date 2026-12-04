@@ -139,6 +139,7 @@ export function BcfRenderer({
   }, [resolver, customRowsMap]);
 
   const scrollableRef = useRef<HTMLDivElement | null>(null);
+  const [legend, setLegend] = useState<HTMLDivElement | null>(null);
   const liveScrollTargetRef = useRef<number | null>(null);
   const [scrolledAwayFromLive, setScrolledAwayFromLive] = useState(false);
 
@@ -378,6 +379,7 @@ export function BcfRenderer({
       >
         <div
           className={styles.legend}
+          ref={setLegend}
           style={{ width: smallLegend ? LEGEND_WIDTH_SMALL : LEGEND_WIDTH }}
         >
           {Array.from({ length: numRows }).map((_, i) => (
@@ -417,6 +419,7 @@ export function BcfRenderer({
               tooltipId={effectiveTooltipId}
               interactionHandler={interactionHandler}
               onTickSelect={onTickSelect}
+              legend={legend}
             />
           </OverlayContext.Provider>
         </HorizontalScrollable>

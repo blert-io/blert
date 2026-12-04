@@ -15,8 +15,6 @@ import {
 export type ChartEditor = {
   dispatch: (action: EditorAction) => void;
   lastAction: EditorAction | null;
-  /** Whether the saved hotbar slots have replaced the initial empty ones. */
-  slotsLoaded: boolean;
   state: EditorState;
   update: (
     mutate: (bcf: BlertChartFormat) => BlertChartFormat,
@@ -38,20 +36,18 @@ export function useChartEditor(bcf: BlertChartFormat): ChartEditor {
     key: 'chart-editor.hotbar',
     defaultValue: state.slots,
   });
-  const [slotsLoaded, setSlotsLoaded] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && !slotsLoaded) {
+    if (!isLoading && !state.slotsLoaded) {
       dispatch({ type: 'set-slots', slots: savedSlots });
-      setSlotsLoaded(true);
     }
-  }, [dispatch, isLoading, savedSlots, slotsLoaded]);
+  }, [dispatch, isLoading, savedSlots, state.slotsLoaded]);
 
   useEffect(() => {
-    if (slotsLoaded && state.slots !== savedSlots) {
+    if (state.slotsLoaded && state.slots !== savedSlots) {
       saveSlots(state.slots);
     }
-  }, [saveSlots, savedSlots, slotsLoaded, state.slots]);
+  }, [saveSlots, savedSlots, state.slots, state.slotsLoaded]);
 
   const update = useCallback(
     (mutate: (bcf: BlertChartFormat) => BlertChartFormat, coalesce?: string) =>
@@ -59,5 +55,5 @@ export function useChartEditor(bcf: BlertChartFormat): ChartEditor {
     [dispatch],
   );
 
-  return { dispatch, lastAction, slotsLoaded, state, update };
+  return { dispatch, lastAction, state, update };
 }
