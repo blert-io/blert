@@ -34,7 +34,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1180.0",
-    "postgres": "^3.4.9",
+    "postgres": "^4.2.0",
     "zod": "^4.6.7"
   },
   "overrides": {
