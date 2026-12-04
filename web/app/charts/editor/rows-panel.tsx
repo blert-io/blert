@@ -29,6 +29,7 @@ type RowsPanelProps = {
   onRenameActor: (actorId: string, name: string) => void;
   onRenamingChange: (actorId: string | null) => void;
   onReorderRows: (rowOrder: string[]) => void;
+  onRowContextMenu: (actorId: string, e: React.MouseEvent) => void;
   renamingActorId: string | null;
 };
 
@@ -42,6 +43,7 @@ export function RowsPanel({
   onRenameActor,
   onRenamingChange,
   onReorderRows,
+  onRowContextMenu,
   renamingActorId,
 }: RowsPanelProps) {
   const [drag, setDrag] = useState<RowDrag | null>(null);
@@ -66,7 +68,7 @@ export function RowsPanel({
   const removable = bcf.timeline.actors.length > 1;
 
   const press = (e: React.PointerEvent, source: number) => {
-    if (e.button !== 0) {
+    if (e.button !== 0 || e.ctrlKey) {
       return;
     }
 
@@ -186,6 +188,7 @@ export function RowsPanel({
               <li
                 className={className}
                 key={actor.id}
+                onContextMenu={(e) => onRowContextMenu(actor.id, e)}
                 ref={(row) => {
                   if (row !== null) {
                     rowRefs.current.set(actor.id, row);

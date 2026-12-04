@@ -64,6 +64,7 @@ function boxOf(tile: HTMLElement): Box {
 
 type PaletteProps = {
   brush: BCFAction | null;
+  onActionContextMenu: (action: BCFAction, e: React.MouseEvent) => void;
   onAddToHotbar: (action: BCFAction) => void;
   onSelect: (action: BCFAction | null) => void;
   searchRef: React.Ref<HTMLInputElement>;
@@ -71,6 +72,7 @@ type PaletteProps = {
 
 export function Palette({
   brush,
+  onActionContextMenu,
   onAddToHotbar,
   onSelect,
   searchRef,
@@ -314,6 +316,7 @@ export function Palette({
               key={entry.key}
               offset={offset}
               onAddToHotbar={onAddToHotbar}
+              onContextMenu={(e) => onActionContextMenu(entry.action, e)}
               onSelect={onSelect}
               ref={(tile) => {
                 if (tile !== null) {
@@ -338,6 +341,7 @@ type TileProps = {
   held: boolean;
   offset: { x: number; y: number } | null;
   onAddToHotbar: (action: BCFAction) => void;
+  onContextMenu: (e: React.MouseEvent) => void;
   onSelect: (action: BCFAction | null) => void;
   ref: React.Ref<HTMLButtonElement>;
 };
@@ -349,6 +353,7 @@ function Tile({
   held,
   offset,
   onAddToHotbar,
+  onContextMenu,
   onSelect,
   ref,
 }: TileProps) {
@@ -377,6 +382,7 @@ function Tile({
           onSelect(active ? null : entry.action);
         }
       }}
+      onContextMenu={onContextMenu}
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => press(e, entry.action, { kind: 'palette' })}
       ref={ref}

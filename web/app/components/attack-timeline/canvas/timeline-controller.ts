@@ -15,6 +15,8 @@ import {
   HitTestResult,
   nearestCell,
   NearestCellHit,
+  RowLabelHit,
+  rowIdAt,
 } from './hit-test';
 import { ImageCache } from './image-cache';
 import { buildTimelinePalette, TimelinePalette } from './palette';
@@ -28,23 +30,24 @@ export type TileInfo = {
   endsVisualRow: boolean;
 };
 
-export type PointerHit = HitTestResult | NearestCellHit;
+type CanvasHit = HitTestResult | NearestCellHit;
+
+export type PointerHit = CanvasHit | RowLabelHit;
 
 /**
- * Receives pointer events over the timeline, pairing each with the cell or tick
- * header under the pointer. Events over the gap between two cells are paired
- * with the nearer of them.
+ * Receives pointer events over the timeline with the resolved `PointerHit`
+ * under the pointer on each.
  *
- * From a press until its release, move events and the release event are
- * delivered even when the pointer leaves the canvas. While the pointer is not
- * over a cell or tick header in that time, they are invoked with the nearest
- * cell instead. If the timeline scrolls under the pointer in that time, the
- * last move event is delivered again.
+ * From a press until its release, moves and the release still arrive after
+ * the pointer leaves the element it pressed, with the nearest cell whenever
+ * nothing is under the pointer. If the timeline scrolls under the pointer in
+ * that time, the last move event is delivered again.
  */
 export type InteractionHandler = {
   onPointerDown?: (hit: PointerHit | null, event: PointerEvent) => void;
   onPointerMove?: (hit: PointerHit | null, event: PointerEvent) => void;
   onPointerUp?: (hit: PointerHit | null, event: PointerEvent) => void;
+  onContextMenu?: (hit: PointerHit | null, event: MouseEvent) => void;
   /**
    * Callback invoked on each `hit` target change returning the CSS cursor value
    * to display over it. `undefined` uses the default cursor.
@@ -71,11 +74,9 @@ export type ControllerLayout = {
   rowOrder: string[];
 };
 
-type ResolvedHit = {
-  hit: PointerHit | null;
-  tileIndex: number;
-  canvas: HTMLCanvasElement;
-};
+type ResolvedHit =
+  | { hit: CanvasHit | null; tileIndex: number; canvas: HTMLCanvasElement }
+  | { hit: RowLabelHit; legend: HTMLElement };
 
 /** Returns the distance from `value` to `[min, max]`, or 0 within it. */
 function distanceToRange(value: number, min: number, max: number): number {
@@ -119,6 +120,7 @@ function isSameHover(hover: TimelineHover, hit: HitTestResult): boolean {
  */
 export class TimelineController {
   private canvases: HTMLCanvasElement[] = [];
+  private legend: HTMLElement | null = null;
   private data: ControllerData | null = null;
   private layout: ControllerLayout | null = null;
   private palette: TimelinePalette = buildTimelinePalette();
@@ -158,11 +160,7 @@ export class TimelineController {
     this.canvases = canvases;
 
     for (const canvas of this.canvases) {
-      canvas.addEventListener('pointermove', this.onPointerMove);
-      canvas.addEventListener('pointerleave', this.onPointerLeave);
-      canvas.addEventListener('pointerdown', this.onPointerDown);
-      canvas.addEventListener('pointerup', this.onPointerUp);
-      canvas.addEventListener('click', this.onClick);
+      this.addListeners(canvas);
     }
     document.addEventListener('scroll', this.onScroll, true);
 
@@ -170,6 +168,21 @@ export class TimelineController {
     this.syncDpr();
     this.resizeCanvases();
     this.drawAllSync();
+  }
+
+  /**
+   * Sets the element containing the row labels, which receive pointer events
+   * along with the canvases. Each label must be level with its row on the
+   * canvases.
+   */
+  setLegend(legend: HTMLElement | null): void {
+    if (this.legend !== null) {
+      this.removeListeners(this.legend);
+    }
+    this.legend = legend;
+    if (this.legend !== null) {
+      this.addListeners(this.legend);
+    }
   }
 
   /**
@@ -204,6 +217,7 @@ export class TimelineController {
       this.removeListeners(canvas);
     }
     this.canvases = [];
+    this.setLegend(null);
     document.removeEventListener('scroll', this.onScroll, true);
     if (this.tooltipAnchors !== null) {
       for (const anchor of this.tooltipAnchors) {
@@ -466,12 +480,22 @@ export class TimelineController {
     }
   }
 
-  private removeListeners(canvas: HTMLCanvasElement): void {
-    canvas.removeEventListener('pointermove', this.onPointerMove);
-    canvas.removeEventListener('pointerleave', this.onPointerLeave);
-    canvas.removeEventListener('pointerdown', this.onPointerDown);
-    canvas.removeEventListener('pointerup', this.onPointerUp);
-    canvas.removeEventListener('click', this.onClick);
+  private addListeners(element: HTMLElement): void {
+    element.addEventListener('pointermove', this.onPointerMove);
+    element.addEventListener('pointerleave', this.onPointerLeave);
+    element.addEventListener('pointerdown', this.onPointerDown);
+    element.addEventListener('pointerup', this.onPointerUp);
+    element.addEventListener('contextmenu', this.onContextMenu);
+    element.addEventListener('click', this.onClick);
+  }
+
+  private removeListeners(element: HTMLElement): void {
+    element.removeEventListener('pointermove', this.onPointerMove);
+    element.removeEventListener('pointerleave', this.onPointerLeave);
+    element.removeEventListener('pointerdown', this.onPointerDown);
+    element.removeEventListener('pointerup', this.onPointerUp);
+    element.removeEventListener('contextmenu', this.onContextMenu);
+    element.removeEventListener('click', this.onClick);
   }
 
   private tileIndexForCanvas(canvas: EventTarget): number {
@@ -497,14 +521,54 @@ export class TimelineController {
   }
 
   private resolvePointer(e: PointerEvent): ResolvedHit | null {
-    const canvas = e.currentTarget as HTMLCanvasElement;
-    if (canvas.hasPointerCapture(e.pointerId)) {
-      return this.resolveHeldPointer(e.clientX, e.clientY);
+    const element = e.currentTarget as HTMLElement;
+    if (element.hasPointerCapture(e.pointerId)) {
+      return this.resolveCapturedPointer(e.clientX, e.clientY);
     }
-    return this.resolveHit(canvas, e.clientX, e.clientY);
+    return this.resolveEvent(e);
   }
 
-  private resolveHeldPointer(
+  /** Resolves the hit under an event on a canvas or the legend. */
+  private resolveEvent(e: MouseEvent): ResolvedHit | null {
+    if (e.currentTarget instanceof HTMLCanvasElement) {
+      return this.resolveHit(e.currentTarget, e.clientX, e.clientY);
+    }
+    return this.resolveRowLabel(e.clientX, e.clientY);
+  }
+
+  private resolveRowLabel(
+    clientX: number,
+    clientY: number,
+  ): ResolvedHit | null {
+    const legend = this.legend;
+    if (legend === null) {
+      return null;
+    }
+    const legendRect = legend.getBoundingClientRect();
+    if (clientX < legendRect.left || clientX >= legendRect.right) {
+      return null;
+    }
+
+    for (const [tileIndex, canvas] of this.canvases.entries()) {
+      const rect = canvas.getBoundingClientRect();
+      if (clientY < rect.top || clientY >= rect.bottom) {
+        continue;
+      }
+      const layout = this.tileLayout(tileIndex);
+      if (layout === null) {
+        return null;
+      }
+      const rowId = rowIdAt(clientY - rect.top, layout);
+      if (rowId === null) {
+        return null;
+      }
+      const rowStartTick = layout.startTick;
+      return { hit: { type: 'row-label', rowId, rowStartTick }, legend };
+    }
+    return null;
+  }
+
+  private resolveCapturedPointer(
     clientX: number,
     clientY: number,
   ): ResolvedHit | null {
@@ -518,16 +582,23 @@ export class TimelineController {
   private onPointerMove = (e: PointerEvent): void => {
     this.lastPointerEvent = e;
     const resolved = this.resolvePointer(e);
-    if (resolved === null) {
-      this.clearHover();
-    } else {
-      this.handleHitTest(resolved.hit, resolved.tileIndex, resolved.canvas);
-    }
+    this.updateHover(resolved);
     this.data?.interactionHandler?.onPointerMove?.(resolved?.hit ?? null, e);
   };
 
+  private updateHover(resolved: ResolvedHit | null): void {
+    if (resolved === null) {
+      this.clearHover();
+    } else if ('legend' in resolved) {
+      this.clearHover();
+      resolved.legend.style.cursor = this.cursorFor(resolved.hit);
+    } else {
+      this.handleHitTest(resolved.hit, resolved.tileIndex, resolved.canvas);
+    }
+  }
+
   private handleHitTest(
-    result: PointerHit | null,
+    result: CanvasHit | null,
     tileIndex: number,
     canvas: HTMLCanvasElement,
   ): void {
@@ -605,9 +676,8 @@ export class TimelineController {
     if (handler === undefined) {
       return;
     }
-    const canvas = e.currentTarget as HTMLCanvasElement;
-    canvas.setPointerCapture(e.pointerId);
-    const hit = this.resolveHit(canvas, e.clientX, e.clientY)?.hit ?? null;
+    const hit = this.resolveEvent(e)?.hit ?? null;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     handler.onPointerDown?.(hit, e);
   };
 
@@ -617,6 +687,14 @@ export class TimelineController {
       return;
     }
     handler.onPointerUp?.(this.resolvePointer(e)?.hit ?? null, e);
+  };
+
+  private onContextMenu = (e: MouseEvent): void => {
+    const handler = this.data?.interactionHandler;
+    if (handler === undefined) {
+      return;
+    }
+    handler.onContextMenu?.(this.resolveEvent(e)?.hit ?? null, e);
   };
 
   private resolveHit(
@@ -653,16 +731,16 @@ export class TimelineController {
     };
   }
 
-  /** Resolves the hit on whichever tile is under a point, if any. */
+  /** Resolves the hit on whichever tile or row label is under a point. */
   private resolveHitAtPoint(
     clientX: number,
     clientY: number,
   ): ResolvedHit | null {
     const el = document.elementFromPoint(clientX, clientY);
-    if (!(el instanceof HTMLCanvasElement) || !this.canvases.includes(el)) {
-      return null;
+    if (el instanceof HTMLCanvasElement && this.canvases.includes(el)) {
+      return this.resolveHit(el, clientX, clientY);
     }
-    return this.resolveHit(el, clientX, clientY);
+    return this.resolveRowLabel(clientX, clientY);
   }
 
   /**
@@ -728,17 +806,14 @@ export class TimelineController {
     }
 
     const { clientX, clientY } = e;
-    const held = (e.target as HTMLCanvasElement).hasPointerCapture(e.pointerId);
-    const resolved = held
-      ? this.resolveHeldPointer(clientX, clientY)
+    const pointerCaptured = (e.target as Element).hasPointerCapture(
+      e.pointerId,
+    );
+    const resolved = pointerCaptured
+      ? this.resolveCapturedPointer(clientX, clientY)
       : this.resolveHitAtPoint(clientX, clientY);
-    if (resolved === null) {
-      // Cursor is no longer over a canvas tile.
-      this.clearHover();
-    } else {
-      this.handleHitTest(resolved.hit, resolved.tileIndex, resolved.canvas);
-    }
-    if (held) {
+    this.updateHover(resolved);
+    if (pointerCaptured) {
       this.data?.interactionHandler?.onPointerMove?.(resolved?.hit ?? null, e);
     }
   };

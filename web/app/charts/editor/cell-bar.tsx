@@ -13,6 +13,7 @@ import styles from './cell-bar.module.scss';
 type CellBarProps = {
   conflicts: CooldownConflict[];
   focus: CellCoord | null;
+  onActionContextMenu: (index: number, e: React.MouseEvent) => void;
   onRemoveAction: (index: number) => void;
   resolver: BCFResolver;
 };
@@ -20,6 +21,7 @@ type CellBarProps = {
 export function CellBar({
   conflicts,
   focus,
+  onActionContextMenu,
   onRemoveAction,
   resolver,
 }: CellBarProps) {
@@ -54,6 +56,7 @@ export function CellBar({
             action={action}
             conflict={action.type === 'attack' ? conflict : null}
             key={action.type}
+            onContextMenu={(e) => onActionContextMenu(index, e)}
             onRemove={() => onRemoveAction(index)}
           />
         ))
@@ -65,10 +68,16 @@ export function CellBar({
 type ActionChipProps = {
   action: BCFAction;
   conflict: CooldownConflict | null;
+  onContextMenu: (e: React.MouseEvent) => void;
   onRemove: () => void;
 };
 
-function ActionChip({ action, conflict, onRemove }: ActionChipProps) {
+function ActionChip({
+  action,
+  conflict,
+  onContextMenu,
+  onRemove,
+}: ActionChipProps) {
   return (
     <span
       className={
@@ -76,6 +85,7 @@ function ActionChip({ action, conflict, onRemove }: ActionChipProps) {
           ? styles.action
           : `${styles.action} ${styles.conflict}`
       }
+      onContextMenu={onContextMenu}
     >
       <ActionIcon action={action} size={22} />
       {actionName(action)}

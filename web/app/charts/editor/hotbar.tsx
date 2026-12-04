@@ -28,6 +28,7 @@ type HotbarProps = {
   onRespectCooldownsChange: (respectCooldowns: boolean) => void;
   onSelectSlot: (slot: number) => void;
   onSetSlot: (slot: number, action: BCFAction | null) => void;
+  onSlotContextMenu: (slot: number, e: React.MouseEvent) => void;
   onSwapSlots: (from: number, to: number) => void;
   pulse: { at: number; slot: number } | null;
   respectCooldowns: boolean;
@@ -42,6 +43,7 @@ export function Hotbar({
   onRespectCooldownsChange,
   onSelectSlot,
   onSetSlot,
+  onSlotContextMenu,
   onSwapSlots,
   pulse,
   respectCooldowns,
@@ -77,6 +79,7 @@ export function Hotbar({
               disabled={disabled}
               index={i}
               key={i}
+              onContextMenu={(e) => onSlotContextMenu(i, e)}
               onHover={(over) => setHovered(over ? i : null)}
               onSelect={() => onSelectSlot(i)}
               onSet={(next) => onSetSlot(i, next)}
@@ -119,6 +122,7 @@ type SlotProps = {
   brush: BCFAction | null;
   disabled: boolean;
   index: number;
+  onContextMenu: (e: React.MouseEvent) => void;
   onHover: (hovered: boolean) => void;
   onSelect: () => void;
   onSet: (action: BCFAction | null) => void;
@@ -133,6 +137,7 @@ function Slot({
   brush,
   disabled,
   index,
+  onContextMenu,
   onHover,
   onSelect,
   onSet,
@@ -198,6 +203,7 @@ function Slot({
           onSelect();
         }
       }}
+      onContextMenu={onContextMenu}
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         if (!disabled && action !== null) {

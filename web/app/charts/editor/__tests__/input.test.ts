@@ -729,9 +729,15 @@ describe('keyIntents', () => {
       },
     };
     const clipboard = {
-      cells: [{ rowOffset: 0, tickOffset: 0, cell: { actions: [SCYTHE] } }],
-      rows: 1,
-      ticks: 1,
+      block: {
+        cells: [{ rowOffset: 0, tickOffset: 0, cell: { actions: [SCYTHE] } }],
+        rows: 1,
+        ticks: 1,
+      },
+      range: {
+        start: { actorId: 'p1', tick: 2 },
+        end: { actorId: 'p1', tick: 2 },
+      },
     };
     const start = { ...initialState(bcf), clipboard };
     const paste = (state: EditorState) =>
@@ -1098,5 +1104,81 @@ describe('pressIntents', () => {
         shiftKey: false,
       }),
     ).toEqual([]);
+  });
+
+  it('selects a full row when its label is pressed', () => {
+    const bcf: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 31, startTick: 1, rowOrder: ['verzik', 'p1'] },
+      timeline: {
+        actors: [
+          { type: 'npc', id: 'verzik', npcId: 8370, name: 'Verzik Vitur' },
+          { type: 'player', id: 'p1', name: 'Player 1' },
+        ],
+        ticks: [],
+      },
+    };
+    const context: PressContext = {
+      bcf,
+      brush: SCYTHE,
+      resolver: new BCFResolver(bcf),
+      selection: null,
+    };
+
+    expect(
+      pressIntents(context, {
+        altKey: false,
+        hit: { type: 'row-label', rowId: 'p1', rowStartTick: 16 },
+        shiftKey: false,
+      }),
+    ).toEqual([
+      { type: 'set-focus', focus: { actorId: 'p1', tick: 16 } },
+      {
+        type: 'set-selection',
+        selection: {
+          start: { actorId: 'p1', tick: 1 },
+          end: { actorId: 'p1', tick: 30 },
+        },
+      },
+    ]);
+  });
+
+  it('extends a row selection to several rows when pressed with shift', () => {
+    const bcf: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 31, startTick: 1, rowOrder: ['verzik', 'p1'] },
+      timeline: {
+        actors: [
+          { type: 'npc', id: 'verzik', npcId: 8370, name: 'Verzik Vitur' },
+          { type: 'player', id: 'p1', name: 'Player 1' },
+        ],
+        ticks: [],
+      },
+    };
+    const context: PressContext = {
+      bcf,
+      brush: null,
+      resolver: new BCFResolver(bcf),
+      selection: {
+        start: { actorId: 'verzik', tick: 1 },
+        end: { actorId: 'verzik', tick: 30 },
+      },
+    };
+
+    expect(
+      pressIntents(context, {
+        altKey: false,
+        hit: { type: 'row-label', rowId: 'p1', rowStartTick: 1 },
+        shiftKey: true,
+      }),
+    ).toEqual([
+      {
+        type: 'set-selection',
+        selection: {
+          start: { actorId: 'verzik', tick: 1 },
+          end: { actorId: 'p1', tick: 30 },
+        },
+      },
+    ]);
   });
 });

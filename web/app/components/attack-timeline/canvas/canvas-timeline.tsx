@@ -41,6 +41,7 @@ export type CanvasTimelineProps = {
   tooltipId: string;
   onTickSelect?: (tick: number) => void;
   interactionHandler?: InteractionHandler;
+  legend: HTMLElement | null;
 };
 
 function computeTiles(
@@ -88,6 +89,7 @@ export const CanvasTimeline = memo(function CanvasTimeline({
   tooltipId,
   onTickSelect,
   interactionHandler,
+  legend,
 }: CanvasTimelineProps) {
   const columnWidth = cellSize + CELL_GAP;
   const ticksPerTile = Math.max(1, Math.floor(MAX_TILE_WIDTH / columnWidth));
@@ -155,6 +157,10 @@ export const CanvasTimeline = memo(function CanvasTimeline({
   useEffect(() => {
     controllerRef.current?.setCanvases(canvasRefs.current);
   });
+
+  useEffect(() => {
+    controllerRef.current?.setLegend(legend);
+  }, [legend]);
 
   useEffect(() => {
     return () => controllerRef.current?.destroy();

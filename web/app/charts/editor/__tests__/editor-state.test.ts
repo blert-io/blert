@@ -1,12 +1,20 @@
 import { BCFActor, BlertChartFormat } from '@blert/bcf';
 
-import { placeAction, removeActor, setTotalTicks } from '../bcf-mutator';
+import {
+  addActor,
+  duplicateActor,
+  insertTicks,
+  placeAction,
+  removeActor,
+  removeTicks,
+  setRowOrder,
+  setTotalTicks,
+} from '../bcf-mutator';
+import { MAX_TICKS } from '../constants';
 import {
   EditorState,
-  actorCopy,
   currentDocument,
   initialState,
-  newPlayer,
   rangeToRegion,
   reduce,
 } from '../editor-state';
@@ -56,48 +64,6 @@ describe('rangeToRegion', () => {
         end: { actorId: 'p4', tick: 5 },
       }),
     ).toEqual({ actorIds: [], startTick: 2, endTick: 5 });
-  });
-});
-
-describe('newPlayer', () => {
-  it('numbers the player with the lowest unused id', () => {
-    const P3: BCFActor = { id: 'p3', type: 'player', name: 'Player 3' };
-    expect(
-      newPlayer({
-        version: '1.0',
-        config: { totalTicks: 30 },
-        timeline: { actors: [VERZIK, P1, P3], ticks: [] },
-      }),
-    ).toEqual({ type: 'player', id: 'p2', name: 'Player 2' });
-    expect(
-      newPlayer({
-        version: '1.0',
-        config: { totalTicks: 30 },
-        timeline: { actors: [VERZIK], ticks: [] },
-      }),
-    ).toEqual({ type: 'player', id: 'p1', name: 'Player 1' });
-  });
-});
-
-describe('actorCopy', () => {
-  it('copies the actor under the lowest unused id for its type', () => {
-    const bcf: BlertChartFormat = {
-      version: '1.0',
-      config: { totalTicks: 30 },
-      timeline: { actors: [VERZIK, P1, P2], ticks: [] },
-    };
-
-    expect(actorCopy(bcf, P1)).toEqual({
-      type: 'player',
-      id: 'p3',
-      name: 'Player 1 (copy)',
-    });
-    expect(actorCopy(bcf, VERZIK)).toEqual({
-      type: 'npc',
-      id: 'npc1',
-      name: 'Verzik Vitur (copy)',
-      npcId: 8370,
-    });
   });
 });
 
@@ -199,9 +165,17 @@ describe('undo', () => {
       {
         ...initialState(chart),
         clipboard: {
-          cells: [{ rowOffset: 0, tickOffset: 0, cell: { actions: [scythe] } }],
-          rows: 1,
-          ticks: 1,
+          block: {
+            cells: [
+              { rowOffset: 0, tickOffset: 0, cell: { actions: [scythe] } },
+            ],
+            rows: 1,
+            ticks: 1,
+          },
+          range: {
+            start: { actorId: 'p1', tick: 2 },
+            end: { actorId: 'p1', tick: 2 },
+          },
         },
         focus: selection.start,
         selection,
@@ -514,6 +488,554 @@ describe('update', () => {
   });
 });
 
+describe('add-actor', () => {
+  const P3: BCFActor = { id: 'p3', type: 'player', name: 'Player 3' };
+  const chart: BlertChartFormat = {
+    version: '1.0',
+    config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p3'] },
+    timeline: { actors: [VERZIK, P1, P3], ticks: [] },
+  };
+
+  it('adds actors under the lowest unused ID for their type and focuses each new row', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p3', tick: 7 },
+      selection: {
+        start: { actorId: 'p1', tick: 5 },
+        end: { actorId: 'p3', tick: 7 },
+      },
+    };
+    const bloat = {
+      type: 'npc' as const,
+      name: 'Pestilent Bloat',
+      npcId: 8359,
+    };
+
+    let state = reduce(initial, {
+      type: 'add-actor',
+      actor: { type: 'player', name: 'Player 2' },
+      at: 0,
+    });
+    state = reduce(state, { type: 'add-actor', actor: bloat, at: 300 });
+
+    const withPlayer = addActor(chart, {
+      id: 'p2',
+      type: 'player',
+      name: 'Player 2',
+    });
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: withPlayer,
+          focus: { before: initial.focus, after: { actorId: 'p2', tick: 7 } },
+          selection: { before: initial.selection, after: null },
+        },
+        {
+          document: addActor(withPlayer, { ...bloat, id: 'npc1' }),
+          focus: {
+            before: { actorId: 'p2', tick: 7 },
+            after: { actorId: 'npc1', tick: 7 },
+          },
+          selection: { before: null, after: null },
+        },
+      ],
+      position: 2,
+      modified: true,
+      focus: { actorId: 'npc1', tick: 7 },
+      selection: null,
+    });
+
+    const undone = reduce(reduce(state, { type: 'undo' }), { type: 'undo' });
+    expect(undone).toEqual({
+      ...state,
+      position: 0,
+      focus: initial.focus,
+      selection: initial.selection,
+    });
+  });
+
+  it('focuses the first displayed tick of the new row if nothing was focused', () => {
+    const initial = initialState(chart);
+    const player = { type: 'player' as const, name: 'Player 2' };
+
+    expect(
+      reduce(initial, { type: 'add-actor', actor: player, at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: addActor(chart, { ...player, id: 'p2' }),
+          focus: { before: null, after: { actorId: 'p2', tick: 1 } },
+          selection: { before: null, after: null },
+        },
+      ],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'p2', tick: 1 },
+    });
+  });
+});
+
+describe('duplicate-actor', () => {
+  const chart: BlertChartFormat = {
+    version: '1.0',
+    config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+    timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+  };
+
+  it('copies actors with the lowest unused ID for their type', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p1', tick: 4 },
+    };
+
+    let state = reduce(initial, {
+      type: 'duplicate-actor',
+      actorId: 'p1',
+      at: 0,
+    });
+    state = reduce(state, {
+      type: 'duplicate-actor',
+      actorId: 'verzik',
+      at: 300,
+    });
+
+    const withPlayerCopy = duplicateActor(chart, 'p1', 'p3', 'Player 1 (copy)');
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        { document: withPlayerCopy },
+        {
+          document: duplicateActor(
+            withPlayerCopy,
+            'verzik',
+            'npc1',
+            'Verzik Vitur (copy)',
+          ),
+        },
+      ],
+      position: 2,
+      modified: true,
+    });
+  });
+
+  it('does nothing for an unknown actor', () => {
+    const initial = initialState(chart);
+    expect(
+      reduce(initial, { type: 'duplicate-actor', actorId: 'p4', at: 0 }),
+    ).toBe(initial);
+  });
+});
+
+describe('remove-actor', () => {
+  const chart: BlertChartFormat = {
+    version: '1.0',
+    config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+    timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+  };
+
+  it('moves focus from a removed row to the row that takes its place', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p1', tick: 6 },
+      selection: {
+        start: { actorId: 'p1', tick: 4 },
+        end: { actorId: 'p2', tick: 8 },
+      },
+    };
+
+    let state = reduce(initial, {
+      type: 'remove-actor',
+      actorId: 'p1',
+      at: 0,
+    });
+    state = reduce(state, { type: 'remove-actor', actorId: 'p2', at: 300 });
+
+    const withoutP1 = removeActor(chart, 'p1');
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: withoutP1,
+          focus: { before: initial.focus, after: { actorId: 'p2', tick: 6 } },
+        },
+        {
+          document: removeActor(withoutP1, 'p2'),
+          focus: {
+            before: { actorId: 'p2', tick: 6 },
+            after: { actorId: 'verzik', tick: 6 },
+          },
+        },
+      ],
+      position: 2,
+      modified: true,
+      focus: { actorId: 'verzik', tick: 6 },
+      selection: null,
+    });
+
+    const undone = reduce(reduce(state, { type: 'undo' }), { type: 'undo' });
+    expect(undone).toEqual({ ...state, position: 0, focus: initial.focus });
+  });
+
+  it('leaves focus and selection on other rows alone', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'verzik', tick: 6 },
+      selection: {
+        start: { actorId: 'verzik', tick: 4 },
+        end: { actorId: 'p1', tick: 8 },
+      },
+    };
+
+    expect(
+      reduce(initial, { type: 'remove-actor', actorId: 'p2', at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [{ document: chart }, { document: removeActor(chart, 'p2') }],
+      position: 1,
+      modified: true,
+    });
+  });
+
+  it('does not remove the last remaining or an unknown actor', () => {
+    const singleActor = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['p1'] },
+      timeline: { actors: [P1], ticks: [] },
+    });
+    expect(
+      reduce(singleActor, { type: 'remove-actor', actorId: 'p1', at: 0 }),
+    ).toBe(singleActor);
+
+    const initial = initialState(chart);
+    expect(
+      reduce(initial, { type: 'remove-actor', actorId: 'p4', at: 0 }),
+    ).toBe(initial);
+  });
+});
+
+describe('move-actor', () => {
+  const chart: BlertChartFormat = {
+    version: '1.0',
+    config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+    timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+  };
+
+  it('moves the row through the row order', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p2', tick: 5 },
+    };
+
+    let state = reduce(initial, {
+      type: 'move-actor',
+      actorId: 'p2',
+      rows: -1,
+      at: 0,
+    });
+    state = reduce(state, {
+      type: 'move-actor',
+      actorId: 'p2',
+      rows: -1,
+      at: 300,
+    });
+
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        { document: setRowOrder(chart, ['verzik', 'p2', 'p1']) },
+        { document: setRowOrder(chart, ['p2', 'verzik', 'p1']) },
+      ],
+      position: 2,
+      modified: true,
+    });
+  });
+
+  it('does nothing for an unknown actor or a move past either end', () => {
+    const initial = initialState(chart);
+    const move = (actorId: string, rows: number) =>
+      reduce(initial, { type: 'move-actor', actorId, rows, at: 0 });
+
+    expect(move('p4', 1)).toBe(initial);
+    expect(move('verzik', -1)).toBe(initial);
+    expect(move('p2', 1)).toBe(initial);
+    expect(move('p1', 0)).toBe(initial);
+  });
+});
+
+describe('reset-row-order', () => {
+  it('reverts the document to its default row order', () => {
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['p2', 'verzik', 'p1'] },
+      timeline: { actors: [P1, VERZIK, P2], ticks: [] },
+    };
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p2', tick: 5 },
+    };
+
+    const state = reduce(initial, { type: 'reset-row-order', at: 0 });
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        { document: setRowOrder(chart, ['verzik', 'p1', 'p2']) },
+      ],
+      position: 1,
+      modified: true,
+    });
+  });
+
+  it('does nothing if the rows are in the default order', () => {
+    const initial = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+      timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+    });
+
+    expect(reduce(initial, { type: 'reset-row-order', at: 0 })).toBe(initial);
+  });
+});
+
+describe('insert-ticks', () => {
+  const scythe = {
+    type: 'attack' as const,
+    attackType: 'SCYTHE',
+    weaponId: 22325,
+  };
+  const chart = placeAction(
+    {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+      timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+    },
+    'p2',
+    10,
+    scythe,
+  );
+
+  it('moves focus and selection at or after the insertion by the inserted count', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p2', tick: 10 },
+      selection: {
+        start: { actorId: 'p1', tick: 4 },
+        end: { actorId: 'p2', tick: 10 },
+      },
+    };
+
+    const inserted = reduce(initial, {
+      type: 'insert-ticks',
+      atTick: 8,
+      count: 2,
+      at: 0,
+    });
+    const shiftedSelection = {
+      start: { actorId: 'p1', tick: 4 },
+      end: { actorId: 'p2', tick: 12 },
+    };
+    expect(inserted).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: insertTicks(chart, 8, 2),
+          focus: { before: initial.focus, after: { actorId: 'p2', tick: 12 } },
+          selection: { before: initial.selection, after: shiftedSelection },
+        },
+      ],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'p2', tick: 12 },
+      selection: shiftedSelection,
+    });
+    expect(reduce(inserted, { type: 'undo' })).toEqual({
+      ...inserted,
+      position: 0,
+      focus: initial.focus,
+      selection: initial.selection,
+    });
+  });
+
+  it('does nothing if the inserted ticks are empty or out of bounds', () => {
+    const initial = initialState(chart);
+    const insert = (atTick: number, count: number) =>
+      reduce(initial, { type: 'insert-ticks', atTick, count, at: 0 });
+
+    expect(insert(8, 0)).toBe(initial);
+    expect(insert(0, 2)).toBe(initial);
+    expect(insert(31, 2)).toBe(initial);
+    expect(insert(8, MAX_TICKS)).toBe(initial);
+  });
+});
+
+describe('remove-ticks', () => {
+  const scythe = {
+    type: 'attack' as const,
+    attackType: 'SCYTHE',
+    weaponId: 22325,
+  };
+  const chart = placeAction(
+    {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+      timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+    },
+    'p2',
+    10,
+    scythe,
+  );
+
+  it('moves focus and selection after the removed span back', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p2', tick: 10 },
+      selection: {
+        start: { actorId: 'p1', tick: 9 },
+        end: { actorId: 'p2', tick: 12 },
+      },
+    };
+
+    const removed = reduce(initial, {
+      type: 'remove-ticks',
+      fromTick: 6,
+      count: 3,
+      at: 0,
+    });
+    const shiftedSelection = {
+      start: { actorId: 'p1', tick: 6 },
+      end: { actorId: 'p2', tick: 9 },
+    };
+    expect(removed).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: removeTicks(chart, 6, 3),
+          focus: { before: initial.focus, after: { actorId: 'p2', tick: 7 } },
+          selection: { before: initial.selection, after: shiftedSelection },
+        },
+      ],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'p2', tick: 7 },
+      selection: shiftedSelection,
+    });
+    expect(reduce(removed, { type: 'undo' })).toEqual({
+      ...removed,
+      position: 0,
+      focus: initial.focus,
+      selection: initial.selection,
+    });
+  });
+
+  it('moves focus inside the removed span to the tick after it', () => {
+    const insideSpan = {
+      ...initialState(chart),
+      focus: { actorId: 'p1', tick: 7 },
+    };
+    expect(
+      reduce(insideSpan, {
+        type: 'remove-ticks',
+        fromTick: 6,
+        count: 3,
+        at: 0,
+      }),
+    ).toEqual({
+      ...insideSpan,
+      history: [
+        { document: chart },
+        {
+          document: removeTicks(chart, 6, 3),
+          focus: {
+            before: insideSpan.focus,
+            after: { actorId: 'p1', tick: 6 },
+          },
+          selection: { before: null, after: null },
+        },
+      ],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'p1', tick: 6 },
+    });
+
+    const insideEndSpan = {
+      ...initialState(chart),
+      focus: { actorId: 'p1', tick: 28 },
+    };
+    expect(
+      reduce(insideEndSpan, {
+        type: 'remove-ticks',
+        fromTick: 27,
+        count: 3,
+        at: 0,
+      }),
+    ).toEqual({
+      ...insideEndSpan,
+      history: [
+        { document: chart },
+        {
+          document: removeTicks(chart, 27, 3),
+          focus: {
+            before: insideEndSpan.focus,
+            after: { actorId: 'p1', tick: 26 },
+          },
+          selection: { before: null, after: null },
+        },
+      ],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'p1', tick: 26 },
+    });
+  });
+
+  it('clears a selection overlapping the removed span', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p1', tick: 5 },
+      selection: {
+        start: { actorId: 'p1', tick: 5 },
+        end: { actorId: 'p2', tick: 7 },
+      },
+    };
+
+    expect(
+      reduce(initial, { type: 'remove-ticks', fromTick: 6, count: 3, at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: removeTicks(chart, 6, 3),
+          focus: { before: initial.focus, after: initial.focus },
+          selection: { before: initial.selection, after: null },
+        },
+      ],
+      position: 1,
+      modified: true,
+      selection: null,
+    });
+  });
+
+  it('does nothing if the removed ticks are empty or out of bounds', () => {
+    const initial = initialState(chart);
+    const remove = (fromTick: number, count: number) =>
+      reduce(initial, { type: 'remove-ticks', fromTick, count, at: 0 });
+
+    expect(remove(6, 0)).toBe(initial);
+    expect(remove(0, 3)).toBe(initial);
+    expect(remove(28, 3)).toBe(initial);
+    expect(remove(1, 29)).toBe(initial);
+  });
+});
+
 describe('set-focus', () => {
   it('focuses the given cell and clears any selection', () => {
     const hocus = { actorId: 'p1', tick: 4 };
@@ -791,12 +1313,15 @@ describe('copy', () => {
     expect(reduce(initial, { type: 'copy', range })).toEqual({
       ...initial,
       clipboard: {
-        cells: [
-          { rowOffset: 0, tickOffset: 0, cell: { actions: [scythe] } },
-          { rowOffset: 1, tickOffset: 1, cell: { actions: [scythe] } },
-        ],
-        rows: 2,
-        ticks: 2,
+        block: {
+          cells: [
+            { rowOffset: 0, tickOffset: 0, cell: { actions: [scythe] } },
+            { rowOffset: 1, tickOffset: 1, cell: { actions: [scythe] } },
+          ],
+          rows: 2,
+          ticks: 2,
+        },
+        range,
       },
     });
   });
@@ -821,12 +1346,18 @@ describe('paste', () => {
     const copied = {
       ...initial,
       clipboard: {
-        cells: [
-          { rowOffset: 0, tickOffset: 0, cell: { actions: [scythe] } },
-          { rowOffset: 1, tickOffset: 1, cell: { actions: [scythe] } },
-        ],
-        rows: 2,
-        ticks: 2,
+        block: {
+          cells: [
+            { rowOffset: 0, tickOffset: 0, cell: { actions: [scythe] } },
+            { rowOffset: 1, tickOffset: 1, cell: { actions: [scythe] } },
+          ],
+          rows: 2,
+          ticks: 2,
+        },
+        range: {
+          start: { actorId: 'p1', tick: 4 },
+          end: { actorId: 'p2', tick: 5 },
+        },
       },
     };
 
@@ -1214,6 +1745,7 @@ describe('add-to-hotbar', () => {
         timeline: { actors: [VERZIK, P1], ticks: [] },
       }),
       slots: [null, null, scythe, null, null, null, null, null, null],
+      slotsLoaded: true,
       activeSlot: 2,
       brush: scythe,
     };
@@ -1244,6 +1776,7 @@ describe('add-to-hotbar', () => {
         timeline: { actors: [VERZIK, P1], ticks: [] },
       }),
       slots: [scythe, null, null, null, null, null, null, null, null],
+      slotsLoaded: true,
       brush: scythe,
     };
 
@@ -1272,10 +1805,25 @@ describe('add-to-hotbar', () => {
         timeline: { actors: [VERZIK, P1], ticks: [] },
       }),
       slots: new Array(9).fill(scythe),
+      slotsLoaded: true,
     };
 
     const state = reduce(full, { type: 'add-to-hotbar', action: bgs });
     expect(state).toBe(full);
+  });
+
+  it('does nothing if slots are not loaded', () => {
+    const initial = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: { actors: [VERZIK, P1], ticks: [] },
+    });
+
+    const state = reduce(initial, {
+      type: 'add-to-hotbar',
+      action: { type: 'attack', attackType: 'SCYTHE', weaponId: 22325 },
+    });
+    expect(state).toBe(initial);
   });
 });
 
@@ -1334,11 +1882,14 @@ describe('set-slot', () => {
       attackType: 'SCYTHE',
       weaponId: 22325,
     };
-    const initial = initialState({
-      version: '1.0',
-      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
-      timeline: { actors: [VERZIK, P1], ticks: [] },
-    });
+    const initial = {
+      ...initialState({
+        version: '1.0',
+        config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+        timeline: { actors: [VERZIK, P1], ticks: [] },
+      }),
+      slotsLoaded: true,
+    };
 
     const state = reduce(initial, {
       type: 'set-slot',
@@ -1369,6 +1920,7 @@ describe('set-slot', () => {
         timeline: { actors: [VERZIK, P1], ticks: [] },
       }),
       slots: [null, null, scythe, null, null, null, null, null, null],
+      slotsLoaded: true,
       activeSlot: 2,
       brush: scythe,
     };
@@ -1379,6 +1931,21 @@ describe('set-slot', () => {
       slots: [null, null, bgs, null, null, null, null, null, null],
       brush: bgs,
     });
+  });
+
+  it('does nothing if slots are not loaded', () => {
+    const initial = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: { actors: [VERZIK, P1], ticks: [] },
+    });
+
+    const state = reduce(initial, {
+      type: 'set-slot',
+      slot: 2,
+      action: { type: 'attack', attackType: 'SCYTHE', weaponId: 22325 },
+    });
+    expect(state).toBe(initial);
   });
 });
 
@@ -1405,7 +1972,7 @@ describe('set-slots', () => {
     const slots = [bgs, null, null, null, scythe, null, null, null, null];
 
     const state = reduce(initial, { type: 'set-slots', slots });
-    expect(state).toEqual({ ...initial, slots });
+    expect(state).toEqual({ ...initial, slots, slotsLoaded: true });
     expect(state.slots).toBe(slots);
   });
 
@@ -1433,7 +2000,12 @@ describe('set-slots', () => {
     const slots = [null, null, bgs, null, null, null, null, null, null];
 
     const state = reduce(selected, { type: 'set-slots', slots });
-    expect(state).toEqual({ ...selected, slots, brush: bgs });
+    expect(state).toEqual({
+      ...selected,
+      slots,
+      slotsLoaded: true,
+      brush: bgs,
+    });
   });
 
   it('fits slots to the hotbar size', () => {
@@ -1457,6 +2029,7 @@ describe('set-slots', () => {
     expect(state).toEqual({
       ...initial,
       slots: [scythe, null, null, null, null, null, null, null, null],
+      slotsLoaded: true,
     });
 
     state = reduce(initial, {
@@ -1466,6 +2039,7 @@ describe('set-slots', () => {
     expect(state).toEqual({
       ...initial,
       slots: [null, null, null, null, null, null, null, null, scythe],
+      slotsLoaded: true,
     });
   });
 });
@@ -1489,6 +2063,7 @@ describe('swap-slots', () => {
         timeline: { actors: [VERZIK, P1], ticks: [] },
       }),
       slots: [null, null, scythe, null, null, bgs, null, null, null],
+      slotsLoaded: true,
     };
 
     const state = reduce(initial, { type: 'swap-slots', from: 2, to: 5 });
@@ -1511,6 +2086,7 @@ describe('swap-slots', () => {
         timeline: { actors: [VERZIK, P1], ticks: [] },
       }),
       slots: [null, null, scythe, null, null, null, null, null, null],
+      slotsLoaded: true,
       activeSlot: 2,
       brush: scythe,
     };
@@ -1541,6 +2117,7 @@ describe('swap-slots', () => {
         timeline: { actors: [VERZIK, P1], ticks: [] },
       }),
       slots: [null, null, scythe, null, null, bgs, null, null, null],
+      slotsLoaded: true,
       activeSlot: 2,
       brush: scythe,
     };
@@ -1551,5 +2128,16 @@ describe('swap-slots', () => {
       slots: [null, null, bgs, null, null, scythe, null, null, null],
       activeSlot: 5,
     });
+  });
+
+  it('does nothing if slots are not loaded', () => {
+    const initial = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: { actors: [VERZIK, P1], ticks: [] },
+    });
+
+    const state = reduce(initial, { type: 'swap-slots', from: 2, to: 5 });
+    expect(state).toBe(initial);
   });
 });

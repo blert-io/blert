@@ -97,7 +97,7 @@ export function ActionDragProvider({
 
   const press = useCallback(
     (e: React.PointerEvent, action: BCFAction, source: DragSource) => {
-      if (e.button !== 0) {
+      if (e.button !== 0 || e.ctrlKey) {
         return;
       }
 

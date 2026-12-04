@@ -129,6 +129,12 @@
       cursor: pointer;
     }
 
+    .check {
+      flex: 0 0 20px;
+      color: var(--blert-purple);
+      font-size: 0.8rem;
+    }
+
     .icon.subMenuIcon {
       margin-left: auto;
       padding-left: 8px;

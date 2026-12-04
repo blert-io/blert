@@ -15,6 +15,9 @@ export type MenuItem = {
   /** Label to display in the menu, unless `customElement` is provided. */
   label: string;
 
+  /** If set, declares the item as a toggle and indicates its state. */
+  checked?: boolean;
+
   /**
    * Action to perform when the item is selected, overriding the default
    * behavior of calling `onSelection` and closing the menu.
@@ -176,6 +179,8 @@ function MenuImpl(props: MenuImplProps) {
     className += ` ${styles.flippedLeft}`;
   }
 
+  const hasToggles = props.items.some((item) => item.checked !== undefined);
+
   return (
     <div
       className={className}
@@ -207,7 +212,8 @@ function MenuImpl(props: MenuImplProps) {
 
         if (item.customAction) {
           ElementType = 'button';
-          onMouseDown = () => {
+          onMouseDown = (e: React.MouseEvent) => {
+            e.preventDefault();
             const shouldClose = item.customAction!();
             if (shouldClose === undefined || shouldClose) {
               props.onClose?.();
@@ -215,7 +221,8 @@ function MenuImpl(props: MenuImplProps) {
           };
         } else if (item.value !== undefined) {
           ElementType = 'button';
-          onMouseDown = () => {
+          onMouseDown = (e: React.MouseEvent) => {
+            e.preventDefault();
             props.onSelection?.(item.value!);
             props.onClose?.();
           };
@@ -248,6 +255,7 @@ function MenuImpl(props: MenuImplProps) {
 
         return (
           <ElementType
+            aria-pressed={item.checked}
             className={itemClass}
             key={i}
             onMouseDown={onMouseDown}
@@ -270,6 +278,11 @@ function MenuImpl(props: MenuImplProps) {
               }
             }}
           >
+            {hasToggles && item !== MENU_DIVIDER && (
+              <span className={styles.check}>
+                {item.checked && <i className="fas fa-check" />}
+              </span>
+            )}
             {item.customElement ?? (
               <>
                 <span>{item.label}</span>
