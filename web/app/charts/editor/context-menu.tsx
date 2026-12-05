@@ -7,7 +7,6 @@ import Menu, { MENU_DIVIDER, MenuItem } from '@/components/menu';
 import { useIsApple } from '@/display';
 
 import { actionName } from './action-registry';
-import { removeAction } from './bcf-mutator';
 import { MAX_TICKS } from './constants';
 import {
   CellCoord,
@@ -82,9 +81,9 @@ function menuItems(
     menuItem(
       'Cut',
       hasCells(bcf, range)
-        ? () => [
+        ? (at) => [
             { type: 'copy', range },
-            { type: 'clear-cells', range },
+            { type: 'clear-cells', range, at },
           ]
         : null,
       `${modifier}X`,
@@ -100,7 +99,9 @@ function menuItems(
   const deleteItem = (range: CellRange) =>
     menuItem(
       'Delete',
-      hasCells(bcf, range) ? () => [{ type: 'clear-cells', range }] : null,
+      hasCells(bcf, range)
+        ? (at) => [{ type: 'clear-cells', range, at }]
+        : null,
       isApple ? '⌫' : 'Del',
     );
 
@@ -144,19 +145,19 @@ function menuItems(
       ]),
       menuItem(
         'Move up',
-        row > 0
-          ? (at) => [{ type: 'move-actor', actorId, rows: -1, at }]
-          : null,
+        row > 0 ? (at) => [{ type: 'move-row', actorId, rows: -1, at }] : null,
       ),
       menuItem(
         'Move down',
         row < rowOrder.length - 1
-          ? (at) => [{ type: 'move-actor', actorId, rows: 1, at }]
+          ? (at) => [{ type: 'move-row', actorId, rows: 1, at }]
           : null,
       ),
       menuItem(
         'Clear row',
-        hasCells(bcf, range) ? () => [{ type: 'clear-cells', range }] : null,
+        hasCells(bcf, range)
+          ? (at) => [{ type: 'clear-cells', range, at }]
+          : null,
       ),
       menuItem(
         'Delete row',
@@ -284,12 +285,7 @@ function menuItems(
         [{ label: actionName(action) }],
         [
           menuItem('Remove', (at) => [
-            {
-              type: 'update',
-              mutate: (doc) =>
-                removeAction(doc, cell.actorId, cell.tick, index),
-              at,
-            },
+            { type: 'remove-action', cell, index, at },
           ]),
           ...actionItems(action),
         ],

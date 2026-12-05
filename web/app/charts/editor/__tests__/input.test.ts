@@ -11,9 +11,8 @@ import {
   Marquee,
   Move,
   PressContext,
-  applyFill,
   autoScrollSpeed,
-  cellsClearedBy,
+  cellsClearedByFill,
   deltaOfMove,
   extendDrag,
   keyIntents,
@@ -72,8 +71,8 @@ function keypress(
   };
 }
 
-describe('applyFill', () => {
-  it('fills every row in its range with an attack, clearing existing attacks', () => {
+describe('cellsClearedByFill', () => {
+  it("lists every attack in an attack fill's range that doesn't get overwritten", () => {
     const bcf: BlertChartFormat = {
       version: '1.0',
       config: { totalTicks: 31, rowOrder: ['verzik', 'p1', 'p2'] },
@@ -105,45 +104,13 @@ describe('applyFill', () => {
       },
     };
 
-    expect(applyFill(bcf, scythes, true)).toEqual({
-      ...bcf,
-      timeline: {
-        ...bcf.timeline,
-        ticks: [
-          {
-            tick: 2,
-            cells: [
-              { actorId: 'p1', actions: [SCYTHE] },
-              { actorId: 'p2', actions: [SCYTHE] },
-            ],
-          },
-          { tick: 4, cells: [{ actorId: 'p1', actions: [VENGEANCE] }] },
-          { tick: 5, cells: [{ actorId: 'verzik', actions: [VERZIK_AUTO] }] },
-          {
-            tick: 7,
-            cells: [
-              { actorId: 'p1', actions: [SCYTHE] },
-              { actorId: 'p2', actions: [SCYTHE] },
-            ],
-          },
-          {
-            tick: 12,
-            cells: [
-              { actorId: 'p1', actions: [SCYTHE] },
-              { actorId: 'p2', actions: [SCYTHE] },
-            ],
-          },
-          { tick: 14, cells: [{ actorId: 'p2', actions: [BGS_SPEC] }] },
-        ],
-      },
-    });
-    expect(cellsClearedBy(bcf, scythes, true)).toEqual([
+    expect(cellsClearedByFill(bcf, scythes, true)).toEqual([
       { actorId: 'p1', tick: 4 },
     ]);
-    expect(cellsClearedBy(bcf, scythes, false)).toEqual([]);
+    expect(cellsClearedByFill(bcf, scythes, false)).toEqual([]);
   });
 
-  it('fills other actions without clearing existing ones', () => {
+  it('lists nothing for fills of other action types', () => {
     const bcf: BlertChartFormat = {
       version: '1.0',
       config: { totalTicks: 31, rowOrder: ['verzik', 'p1'] },
@@ -172,26 +139,7 @@ describe('applyFill', () => {
       },
     };
 
-    expect(applyFill(bcf, vengeances, true)).toEqual({
-      ...bcf,
-      timeline: {
-        ...bcf.timeline,
-        ticks: [
-          {
-            tick: 4,
-            cells: [{ actorId: 'p1', actions: [BGS_SPEC, VENGEANCE] }],
-          },
-          {
-            tick: 5,
-            cells: [
-              { actorId: 'verzik', actions: [VERZIK_AUTO] },
-              { actorId: 'p1', actions: [VENGEANCE] },
-            ],
-          },
-        ],
-      },
-    });
-    expect(cellsClearedBy(bcf, vengeances, true)).toEqual([]);
+    expect(cellsClearedByFill(bcf, vengeances, true)).toEqual([]);
   });
 });
 
@@ -630,7 +578,7 @@ describe('keyIntents', () => {
     ]);
   });
 
-  it('clears the focused cell on delete or backspace', () => {
+  it('clears the selection or focused cell on delete or backspace', () => {
     const bcf: BlertChartFormat = {
       version: '1.0',
       config: { totalTicks: 31, rowOrder: ['verzik', 'p1'] },
@@ -644,15 +592,14 @@ describe('keyIntents', () => {
     };
     const start = initialState(bcf);
 
-    const filled = contextFor(
-      { ...start, focus: { actorId: 'p1', tick: 3 } },
-      0,
-    );
+    const focus = { actorId: 'p1', tick: 3 };
+    const filled = contextFor({ ...start, focus }, 0);
+    const cell = { start: focus, end: focus };
     expect(keyIntents(filled, keypress('Delete'))).toEqual([
-      { type: 'remove-cell', cell: { actorId: 'p1', tick: 3 } },
+      { type: 'clear-cells', range: cell, at: 0 },
     ]);
     expect(keyIntents(filled, keypress('Backspace'))).toEqual([
-      { type: 'remove-cell', cell: { actorId: 'p1', tick: 3 } },
+      { type: 'clear-cells', range: cell, at: 0 },
       { type: 'move-focus', rows: 0, ticks: -1 },
     ]);
 
@@ -664,6 +611,29 @@ describe('keyIntents', () => {
     expect(keyIntents(empty, keypress('Backspace'))).toEqual([
       { type: 'move-focus', rows: 0, ticks: -1 },
     ]);
+
+    const selection = {
+      start: { actorId: 'verzik', tick: 5 },
+      end: { actorId: 'p1', tick: 2 },
+    };
+    const selected = contextFor(
+      { ...start, focus: selection.start, selection },
+      0,
+    );
+    const emptySelection = {
+      start: { actorId: 'verzik', tick: 6 },
+      end: { actorId: 'p1', tick: 8 },
+    };
+    const emptySelected = contextFor(
+      { ...start, focus: emptySelection.start, selection: emptySelection },
+      0,
+    );
+    for (const key of ['Delete', 'Backspace']) {
+      expect(keyIntents(selected, keypress(key))).toEqual([
+        { type: 'clear-cells', range: selection, at: 0 },
+      ]);
+      expect(keyIntents(emptySelected, keypress(key))).toEqual([]);
+    }
 
     const withoutFocus = contextFor(start, 0);
     expect(keyIntents(withoutFocus, keypress('Delete'))).toEqual([]);
@@ -697,7 +667,7 @@ describe('keyIntents', () => {
     ]);
     expect(keyIntents(selected, keypress('x', { metaKey: true }))).toEqual([
       { type: 'copy', range: selection },
-      { type: 'clear-cells', range: selection },
+      { type: 'clear-cells', range: selection, at: 0 },
     ]);
 
     const focus = { actorId: 'p1', tick: 4 };

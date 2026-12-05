@@ -15,13 +15,6 @@ import Button from '@/components/button';
 import { clamp } from '@/utils/math';
 
 import { deriveState } from './attack-cycle';
-import {
-  clearCells,
-  removeAction,
-  removeCell,
-  renameActor,
-  setRowOrder,
-} from './bcf-mutator';
 import { CellBar } from './cell-bar';
 import { ChartCanvas, ChartCanvasHandle, Rejection } from './chart-canvas';
 import { FIRST_TICK, MIN_CELL_SIZE, MAX_CELL_SIZE } from './constants';
@@ -30,7 +23,6 @@ import { DismissButton } from './dismiss-button';
 import {
   currentDocument,
   displayWindow,
-  rangeToRegion,
   unusedPlayerName,
 } from './editor-state';
 import { Hotbar } from './hotbar';
@@ -77,7 +69,7 @@ type Drawer = { open: boolean; panel: 'actions' | 'rows' };
 
 export function ChartEditor() {
   const editor = useChartEditor(DEFAULT_CHART);
-  const { dispatch, state, update } = editor;
+  const { dispatch, state } = editor;
   const [drawer, setDrawer] = useState<Drawer>({
     open: true,
     panel: 'actions',
@@ -140,12 +132,6 @@ export function ChartEditor() {
     (intents: Intent[], at: number) => {
       for (const intent of intents) {
         switch (intent.type) {
-          case 'clear-cells': {
-            const { range } = intent;
-            update((doc) => clearCells(doc, rangeToRegion(doc, range)));
-            break;
-          }
-
           case 'open-menu':
             if (canvasRef.current !== null) {
               openMenu(intent.target, canvasRef.current.menuPosition());
@@ -172,12 +158,6 @@ export function ChartEditor() {
             break;
           }
 
-          case 'remove-cell': {
-            const { actorId, tick } = intent.cell;
-            update((doc) => removeCell(doc, actorId, tick));
-            break;
-          }
-
           case 'rename-row':
             setDrawer({ open: true, panel: 'rows' });
             setRenaming(intent.actorId);
@@ -198,7 +178,7 @@ export function ChartEditor() {
         }
       }
     },
-    [dispatch, openMenu, setCellSize, toggleDrawer, update],
+    [dispatch, openMenu, setCellSize, toggleDrawer],
   );
 
   const openMenuAt = useCallback(
@@ -220,10 +200,10 @@ export function ChartEditor() {
   const removeFocusedAction = useCallback(
     (index: number) => {
       if (focus !== null) {
-        update((doc) => removeAction(doc, focus.actorId, focus.tick, index));
+        dispatch({ type: 'remove-action', cell: focus, index, at: Date.now() });
       }
     },
-    [focus, update],
+    [dispatch, focus],
   );
 
   useEffect(() => {
@@ -375,17 +355,17 @@ export function ChartEditor() {
               })
             }
             onFocusActor={focusActor}
+            onMoveRow={(actorId, rows) =>
+              dispatch({ type: 'move-row', actorId, rows, at: Date.now() })
+            }
             onRemoveActor={(actorId) =>
               dispatch({ type: 'remove-actor', actorId, at: Date.now() })
             }
             onRenameActor={(actorId, name) => {
               setRenaming(null);
-              update((doc) => renameActor(doc, actorId, name));
+              dispatch({ type: 'rename-actor', actorId, name, at: Date.now() });
             }}
             onRenamingChange={setRenaming}
-            onReorderRows={(rowOrder) =>
-              update((doc) => setRowOrder(doc, rowOrder))
-            }
             onRowContextMenu={(actorId, e) => {
               focusActor(actorId);
               openMenuAt({ type: 'row', actorId }, e);

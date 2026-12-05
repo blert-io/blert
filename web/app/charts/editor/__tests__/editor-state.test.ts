@@ -8,7 +8,6 @@ import {
   removeActor,
   removeTicks,
   setRowOrder,
-  setTotalTicks,
 } from '../bcf-mutator';
 import { MAX_TICKS } from '../constants';
 import {
@@ -105,7 +104,10 @@ describe('undo', () => {
       config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
       timeline: { actors: [VERZIK, P1], ticks: [] },
     };
-    const previous = setTotalTicks(current, 25);
+    const previous = {
+      ...current,
+      config: { ...current.config, totalTicks: 25 },
+    };
     const state = reduce(withHistory([previous, current]), { type: 'undo' });
     expect(state.position).toBe(0);
     expect(currentDocument(state)).toBe(previous);
@@ -197,7 +199,10 @@ describe('redo', () => {
       config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
       timeline: { actors: [VERZIK, P1], ticks: [] },
     };
-    const previous = setTotalTicks(current, 25);
+    const previous = {
+      ...current,
+      config: { ...current.config, totalTicks: 25 },
+    };
     const state = reduce(
       { ...withHistory([previous, current]), position: 0 },
       { type: 'redo' },
@@ -279,7 +284,10 @@ describe('focus', () => {
       config: { totalTicks: 40, rowOrder: ['verzik', 'p1'] },
       timeline: { actors: [VERZIK, P1], ticks: [] },
     };
-    const previous = setTotalTicks(current, 30);
+    const previous = {
+      ...current,
+      config: { ...current.config, totalTicks: 30 },
+    };
     const state = reduce(
       {
         ...withHistory([previous, current]),
@@ -315,7 +323,13 @@ describe('focus', () => {
     };
     const focus = { actorId: 'p1', tick: 3 };
     const state = reduce(
-      { ...withHistory([setTotalTicks(current, 30), current]), focus },
+      {
+        ...withHistory([
+          { ...current, config: { ...current.config, totalTicks: 30 } },
+          current,
+        ]),
+        focus,
+      },
       { type: 'undo' },
     );
     expect(state.focus).toBe(focus);
@@ -354,7 +368,10 @@ describe('selection', () => {
 
     const shortened = reduce(
       {
-        ...withHistory([setTotalTicks(current, 30), current]),
+        ...withHistory([
+          { ...current, config: { ...current.config, totalTicks: 30 } },
+          current,
+        ]),
         selection: toP2,
       },
       { type: 'undo' },
@@ -376,115 +393,189 @@ describe('selection', () => {
 });
 
 describe('update', () => {
-  function resize(
-    state: EditorState,
-    totalTicks: number,
-    at: number,
-    coalesce?: string,
-  ): EditorState {
-    return reduce(state, {
-      type: 'update',
-      mutate: (bcf) => setTotalTicks(bcf, totalTicks),
-      coalesce,
-      at,
-    });
-  }
-
   it('pushes the updated document to history and marks state as modified', () => {
     const chart: BlertChartFormat = {
       version: '1.0',
+      name: 'Untitled chart',
       config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
       timeline: { actors: [VERZIK, P1], ticks: [] },
     };
-
-    const state = resize(initialState(chart), 40, 0);
+    const initial = initialState(chart);
 
     expect(
-      state.history.map((entry) => entry.document.config.totalTicks),
-    ).toEqual([30, 40]);
-    expect(state.position).toBe(1);
-    expect(state.modified).toBe(true);
-    expect(state.history[0].document).toBe(chart);
+      reduce(initial, { type: 'rename-chart', name: 'Verzik P1', at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        { document: { ...chart, name: 'Verzik P1' } },
+      ],
+      position: 1,
+      coalesce: { key: 'rename-chart', position: 1, at: 0 },
+      modified: true,
+    });
   });
 
   it('truncates any future entries', () => {
     const chart: BlertChartFormat = {
       version: '1.0',
+      name: 'Untitled chart',
       config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
       timeline: { actors: [VERZIK, P1], ticks: [] },
     };
-
     const withUndo = {
-      ...withHistory([chart, setTotalTicks(chart, 40)]),
+      ...withHistory([chart, { ...chart, name: 'Verzik P1' }]),
       position: 0,
     };
-    const state = resize(withUndo, 50, 0);
 
     expect(
-      state.history.map((entry) => entry.document.config.totalTicks),
-    ).toEqual([30, 50]);
-    expect(state.position).toBe(1);
+      reduce(withUndo, { type: 'rename-chart', name: 'Verzik P2', at: 0 }),
+    ).toEqual({
+      ...withUndo,
+      history: [
+        { document: chart },
+        { document: { ...chart, name: 'Verzik P2' } },
+      ],
+      position: 1,
+      coalesce: { key: 'rename-chart', position: 1, at: 0 },
+      modified: true,
+    });
   });
 
   it('collapses consecutive updates sharing a key into one entry', () => {
-    let state = initialState({
-      version: '1.0',
-      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
-      timeline: { actors: [VERZIK, P1], ticks: [] },
-    });
-    state = resize(state, 31, 0, 'ticks');
-    state = resize(state, 32, 100, 'ticks');
-    state = resize(state, 33, 200, 'ticks');
-
-    expect(
-      state.history.map((entry) => entry.document.config.totalTicks),
-    ).toEqual([30, 33]);
-    expect(state.position).toBe(1);
-    expect(reduce(state, { type: 'undo' }).position).toBe(0);
-  });
-
-  it('separates updates with distinct keys', () => {
     const chart: BlertChartFormat = {
       version: '1.0',
+      name: 'Untitled chart',
       config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
       timeline: { actors: [VERZIK, P1], ticks: [] },
     };
-
     let state = initialState(chart);
-    state = resize(state, 31, 0, 'a');
-    state = resize(state, 32, 100, 'b');
+    state = reduce(state, { type: 'rename-chart', name: 'V', at: 0 });
+    state = reduce(state, { type: 'rename-chart', name: 'Ve', at: 100 });
+    state = reduce(state, { type: 'rename-chart', name: 'Ver', at: 200 });
 
-    expect(
-      state.history.map((entry) => entry.document.config.totalTicks),
-    ).toEqual([30, 31, 32]);
+    expect(state).toEqual({
+      ...initialState(chart),
+      history: [{ document: chart }, { document: { ...chart, name: 'Ver' } }],
+      position: 1,
+      coalesce: { key: 'rename-chart', position: 1, at: 200 },
+      modified: true,
+    });
+    expect(reduce(state, { type: 'undo' })).toEqual({
+      ...state,
+      position: 0,
+      coalesce: null,
+    });
+  });
 
-    state = initialState(chart);
-    state = resize(state, 31, 0, 'ticks');
-    state = resize(state, 32, 100);
-    state = resize(state, 33, 200, 'ticks');
+  it('separates updates with distinct keys', () => {
+    const scythe = {
+      type: 'attack' as const,
+      attackType: 'SCYTHE',
+      weaponId: 22325,
+    };
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      name: 'Untitled chart',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: { actors: [VERZIK, P1], ticks: [] },
+    };
+    let state: EditorState = {
+      ...initialState(chart),
+      slots: [scythe, null, null, null, null, null, null, null, null],
+      focus: { actorId: 'p1', tick: 1 },
+      focusedBy: 'keyboard',
+    };
+    state = reduce(state, { type: 'rename-chart', name: 'V', at: 0 });
+    state = reduce(state, { type: 'place-slot-at-focus', slot: 0, at: 100 });
+    state = reduce(state, { type: 'rename-chart', name: 'Ve', at: 200 });
+    state = reduce(state, {
+      type: 'insert-ticks',
+      atTick: 30,
+      count: 1,
+      at: 300,
+    });
+    state = reduce(state, { type: 'rename-chart', name: 'Ver', at: 400 });
 
-    expect(
-      state.history.map((entry) => entry.document.config.totalTicks),
-    ).toEqual([30, 31, 32, 33]);
+    expect(state.history.map((entry) => entry.document.name)).toEqual([
+      'Untitled chart',
+      'V',
+      'V',
+      'Ve',
+      'Ve',
+      'Ver',
+    ]);
   });
 
   it('stops coalescing after an undo', () => {
-    let state = initialState({
+    const chart: BlertChartFormat = {
       version: '1.0',
+      name: 'Untitled chart',
       config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
       timeline: { actors: [VERZIK, P1], ticks: [] },
-    });
-    state = resize(state, 31, 0, 'ticks');
-    state = resize(state, 32, 100, 'ticks');
+    };
+    let state = initialState(chart);
+    state = reduce(state, { type: 'rename-chart', name: 'V', at: 0 });
+    state = reduce(state, { type: 'rename-chart', name: 'Ve', at: 100 });
     expect(state.coalesce).not.toBeNull();
 
     state = reduce(state, { type: 'undo' });
     expect(state.coalesce).toBeNull();
 
-    state = resize(state, 40, 200, 'ticks');
+    state = reduce(state, { type: 'rename-chart', name: 'X', at: 200 });
+    expect(state.history.map((entry) => entry.document.name)).toEqual([
+      'Untitled chart',
+      'X',
+    ]);
+  });
+});
+
+describe('rename-chart', () => {
+  const chart: BlertChartFormat = {
+    version: '1.0',
+    name: 'Untitled chart',
+    config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+    timeline: { actors: [VERZIK, P1], ticks: [] },
+  };
+
+  it("changes only the chart's name", () => {
+    const initial = initialState(chart);
+
     expect(
-      state.history.map((entry) => entry.document.config.totalTicks),
-    ).toEqual([30, 40]);
+      reduce(initial, { type: 'rename-chart', name: 'Verzik P1', at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        { document: { ...chart, name: 'Verzik P1' } },
+      ],
+      position: 1,
+      coalesce: { key: 'rename-chart', position: 1, at: 0 },
+      modified: true,
+    });
+  });
+
+  it("removes the chart's name when set to null", () => {
+    const initial = initialState(chart);
+
+    expect(
+      reduce(initial, { type: 'rename-chart', name: null, at: 0 }),
+    ).toStrictEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: {
+            version: '1.0',
+            config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+            timeline: { actors: [VERZIK, P1], ticks: [] },
+          },
+        },
+      ],
+      position: 1,
+      coalesce: { key: 'rename-chart', position: 1, at: 0 },
+      modified: true,
+    });
   });
 });
 
@@ -719,7 +810,58 @@ describe('remove-actor', () => {
   });
 });
 
-describe('move-actor', () => {
+describe('rename-actor', () => {
+  it("changes only the actor's name", () => {
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: {
+        actors: [VERZIK, P1],
+        ticks: [
+          {
+            tick: 4,
+            cells: [
+              {
+                actorId: 'p1',
+                actions: [
+                  { type: 'attack', attackType: 'SCYTHE', weaponId: 22325 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const initial = initialState(chart);
+
+    expect(
+      reduce(initial, {
+        type: 'rename-actor',
+        actorId: 'p1',
+        name: 'Mage',
+        at: 0,
+      }),
+    ).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: {
+            ...chart,
+            timeline: {
+              ...chart.timeline,
+              actors: [VERZIK, { ...P1, name: 'Mage' }],
+            },
+          },
+        },
+      ],
+      position: 1,
+      modified: true,
+    });
+  });
+});
+
+describe('move-row', () => {
   const chart: BlertChartFormat = {
     version: '1.0',
     config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
@@ -733,13 +875,13 @@ describe('move-actor', () => {
     };
 
     let state = reduce(initial, {
-      type: 'move-actor',
+      type: 'move-row',
       actorId: 'p2',
       rows: -1,
       at: 0,
     });
     state = reduce(state, {
-      type: 'move-actor',
+      type: 'move-row',
       actorId: 'p2',
       rows: -1,
       at: 300,
@@ -760,7 +902,7 @@ describe('move-actor', () => {
   it('does nothing for an unknown actor or a move past either end', () => {
     const initial = initialState(chart);
     const move = (actorId: string, rows: number) =>
-      reduce(initial, { type: 'move-actor', actorId, rows, at: 0 });
+      reduce(initial, { type: 'move-row', actorId, rows, at: 0 });
 
     expect(move('p4', 1)).toBe(initial);
     expect(move('verzik', -1)).toBe(initial);
@@ -996,13 +1138,82 @@ describe('remove-ticks', () => {
     });
   });
 
-  it('clears a selection overlapping the removed span', () => {
+  it('keeps the part of a selection outside the removed span', () => {
     const initial = {
       ...initialState(chart),
       focus: { actorId: 'p1', tick: 5 },
       selection: {
         start: { actorId: 'p1', tick: 5 },
         end: { actorId: 'p2', tick: 7 },
+      },
+    };
+    expect(
+      reduce(initial, { type: 'remove-ticks', fromTick: 6, count: 3, at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: removeTicks(chart, 6, 3),
+          focus: { before: initial.focus, after: initial.focus },
+          selection: {
+            before: initial.selection,
+            after: {
+              start: { actorId: 'p1', tick: 5 },
+              end: { actorId: 'p2', tick: 5 },
+            },
+          },
+        },
+      ],
+      position: 1,
+      modified: true,
+      selection: {
+        start: { actorId: 'p1', tick: 5 },
+        end: { actorId: 'p2', tick: 5 },
+      },
+    });
+
+    const reversed = {
+      ...initialState(chart),
+      selection: {
+        start: { actorId: 'p2', tick: 12 },
+        end: { actorId: 'p1', tick: 7 },
+      },
+    };
+    expect(
+      reduce(reversed, { type: 'remove-ticks', fromTick: 6, count: 3, at: 0 }),
+    ).toEqual({
+      ...reversed,
+      history: [
+        { document: chart },
+        {
+          document: removeTicks(chart, 6, 3),
+          focus: { before: null, after: null },
+          selection: {
+            before: reversed.selection,
+            after: {
+              start: { actorId: 'p2', tick: 9 },
+              end: { actorId: 'p1', tick: 6 },
+            },
+          },
+        },
+      ],
+      position: 1,
+      modified: true,
+      selection: {
+        start: { actorId: 'p2', tick: 9 },
+        end: { actorId: 'p1', tick: 6 },
+      },
+    });
+  });
+
+  it('clears a selection inside the removed span', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'p1', tick: 6 },
+      selection: {
+        start: { actorId: 'p1', tick: 6 },
+        end: { actorId: 'p2', tick: 8 },
       },
     };
 
@@ -1408,6 +1619,82 @@ describe('paste', () => {
   });
 });
 
+describe('clear-cells', () => {
+  const scythe = {
+    type: 'attack' as const,
+    attackType: 'SCYTHE',
+    weaponId: 22325,
+  };
+  const chart: BlertChartFormat = {
+    version: '1.0',
+    config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+    timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+  };
+
+  it('clears the cells in a range as one step', () => {
+    const remaining = placeAction(chart, 'p2', 9, scythe);
+    let filled = placeAction(remaining, 'p1', 4, scythe);
+    filled = placeAction(filled, 'p2', 5, scythe);
+    const initial = initialState(filled);
+
+    const range = {
+      start: { actorId: 'p2', tick: 5 },
+      end: { actorId: 'p1', tick: 4 },
+    };
+    expect(reduce(initial, { type: 'clear-cells', range, at: 0 })).toEqual({
+      ...initial,
+      history: [{ document: filled }, { document: remaining }],
+      position: 1,
+      modified: true,
+    });
+  });
+
+  it('does nothing to a range without cells', () => {
+    const initial = initialState(placeAction(chart, 'p1', 4, scythe));
+    const range = {
+      start: { actorId: 'p1', tick: 6 },
+      end: { actorId: 'p2', tick: 8 },
+    };
+    expect(reduce(initial, { type: 'clear-cells', range, at: 0 })).toBe(
+      initial,
+    );
+  });
+});
+
+describe('remove-action', () => {
+  it('removes a single action from a cell, keeping its other actions', () => {
+    const vengeance = { type: 'spell' as const, spellType: 'VENGEANCE' };
+    const scythe = {
+      type: 'attack' as const,
+      attackType: 'SCYTHE',
+      weaponId: 22325,
+    };
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: { actors: [VERZIK, P1], ticks: [] },
+    };
+    const scytheOnly = placeAction(chart, 'p1', 4, scythe);
+    const vengeanceAndScythe = placeAction(
+      placeAction(chart, 'p1', 4, vengeance),
+      'p1',
+      4,
+      scythe,
+    );
+    const initial = initialState(vengeanceAndScythe);
+
+    const cell = { actorId: 'p1', tick: 4 };
+    expect(
+      reduce(initial, { type: 'remove-action', cell, index: 0, at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [{ document: vengeanceAndScythe }, { document: scytheOnly }],
+      position: 1,
+      modified: true,
+    });
+  });
+});
+
 describe('move-cells', () => {
   const scythe = {
     type: 'attack' as const,
@@ -1554,6 +1841,157 @@ describe('move-cells', () => {
       });
     expect(move(-1, 0)).toBe(initial);
     expect(move(0, 26)).toBe(initial);
+  });
+});
+
+describe('fill', () => {
+  const bgsSpec = {
+    type: 'attack' as const,
+    attackType: 'BGS_SPEC',
+    weaponId: 11804,
+  };
+  const vengeance = { type: 'spell' as const, spellType: 'VENGEANCE' };
+  const verzikAuto = {
+    type: 'npcAttack' as const,
+    attackType: 'TOB_VERZIK_P1_AUTO',
+  };
+
+  it('fills every row in its range with an attack, clearing existing attacks', () => {
+    const scythe = {
+      type: 'attack' as const,
+      attackType: 'SCYTHE',
+      weaponId: 22325,
+    };
+    const clawScratch = {
+      type: 'attack' as const,
+      attackType: 'CLAW_SCRATCH',
+      weaponId: 13652,
+    };
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 31, rowOrder: ['verzik', 'p1', 'p2'] },
+      timeline: {
+        actors: [VERZIK, P1, P2],
+        ticks: [
+          {
+            tick: 4,
+            cells: [{ actorId: 'p1', actions: [vengeance, bgsSpec] }],
+          },
+          { tick: 5, cells: [{ actorId: 'verzik', actions: [verzikAuto] }] },
+          { tick: 7, cells: [{ actorId: 'p2', actions: [clawScratch] }] },
+          { tick: 14, cells: [{ actorId: 'p2', actions: [bgsSpec] }] },
+        ],
+      },
+    };
+    const initial: EditorState = {
+      ...initialState(chart),
+      focusedBy: 'keyboard',
+    };
+    const range = {
+      start: { actorId: 'p1', tick: 2 },
+      end: { actorId: 'p2', tick: 12 },
+    };
+
+    const filled: BlertChartFormat = {
+      ...chart,
+      timeline: {
+        ...chart.timeline,
+        ticks: [
+          {
+            tick: 2,
+            cells: [
+              { actorId: 'p1', actions: [scythe] },
+              { actorId: 'p2', actions: [scythe] },
+            ],
+          },
+          { tick: 4, cells: [{ actorId: 'p1', actions: [vengeance] }] },
+          { tick: 5, cells: [{ actorId: 'verzik', actions: [verzikAuto] }] },
+          {
+            tick: 7,
+            cells: [
+              { actorId: 'p1', actions: [scythe] },
+              { actorId: 'p2', actions: [scythe] },
+            ],
+          },
+          {
+            tick: 12,
+            cells: [
+              { actorId: 'p1', actions: [scythe] },
+              { actorId: 'p2', actions: [scythe] },
+            ],
+          },
+          { tick: 14, cells: [{ actorId: 'p2', actions: [bgsSpec] }] },
+        ],
+      },
+    };
+    expect(
+      reduce(initial, { type: 'fill', action: scythe, range, at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [{ document: chart }, { document: filled }],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'p2', tick: 12 },
+      focusedBy: 'pointer',
+    });
+  });
+
+  it('fills other action types without clearing existing ones', () => {
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 31, rowOrder: ['verzik', 'p1'] },
+      timeline: {
+        actors: [VERZIK, P1],
+        ticks: [
+          {
+            tick: 4,
+            cells: [{ actorId: 'p1', actions: [vengeance, bgsSpec] }],
+          },
+          { tick: 5, cells: [{ actorId: 'verzik', actions: [verzikAuto] }] },
+        ],
+      },
+    };
+    const initial: EditorState = {
+      ...initialState(chart),
+      selection: {
+        start: { actorId: 'verzik', tick: 1 },
+        end: { actorId: 'p1', tick: 3 },
+      },
+    };
+    const range = {
+      start: { actorId: 'p1', tick: 4 },
+      end: { actorId: 'p1', tick: 5 },
+    };
+
+    const filled: BlertChartFormat = {
+      ...chart,
+      timeline: {
+        ...chart.timeline,
+        ticks: [
+          {
+            tick: 4,
+            cells: [{ actorId: 'p1', actions: [bgsSpec, vengeance] }],
+          },
+          {
+            tick: 5,
+            cells: [
+              { actorId: 'verzik', actions: [verzikAuto] },
+              { actorId: 'p1', actions: [vengeance] },
+            ],
+          },
+        ],
+      },
+    };
+    expect(
+      reduce(initial, { type: 'fill', action: vengeance, range, at: 0 }),
+    ).toEqual({
+      ...initial,
+      history: [{ document: chart }, { document: filled }],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'p1', tick: 5 },
+      selection: null,
+    });
   });
 });
 

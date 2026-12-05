@@ -16,10 +16,6 @@ export type ChartEditor = {
   dispatch: (action: EditorAction) => void;
   lastAction: EditorAction | null;
   state: EditorState;
-  update: (
-    mutate: (bcf: BlertChartFormat) => BlertChartFormat,
-    coalesce?: string,
-  ) => void;
 };
 
 export function useChartEditor(bcf: BlertChartFormat): ChartEditor {
@@ -49,11 +45,5 @@ export function useChartEditor(bcf: BlertChartFormat): ChartEditor {
     }
   }, [saveSlots, savedSlots, state.slots, state.slotsLoaded]);
 
-  const update = useCallback(
-    (mutate: (bcf: BlertChartFormat) => BlertChartFormat, coalesce?: string) =>
-      dispatch({ type: 'update', mutate, coalesce, at: Date.now() }),
-    [dispatch],
-  );
-
-  return { dispatch, lastAction, state, update };
+  return { dispatch, lastAction, state };
 }
