@@ -5,7 +5,6 @@ import { useState } from 'react';
 import Button from '@/components/button';
 import { useIsApple } from '@/display';
 
-import { setTotalTicks, updateMeta } from './bcf-mutator';
 import {
   FIRST_TICK,
   MAX_CELL_SIZE,
@@ -30,7 +29,7 @@ export function Toolbar({
   onCellSizeChange,
   children,
 }: ToolbarProps) {
-  const { state, dispatch, update } = editor;
+  const { state, dispatch } = editor;
   const bcf = currentDocument(state);
   const isApple = useIsApple();
 
@@ -47,10 +46,11 @@ export function Toolbar({
         value={bcf.name ?? ''}
         onChange={(e) => {
           const name = e.target.value;
-          update(
-            (doc) => updateMeta(doc, { name: name === '' ? null : name }),
-            'name',
-          );
+          dispatch({
+            type: 'rename-chart',
+            name: name === '' ? null : name,
+            at: Date.now(),
+          });
         }}
       />
       <label className={styles.ticks}>
@@ -58,9 +58,24 @@ export function Toolbar({
         <TickCountInput
           key={ticks}
           ticks={ticks}
-          onCommit={(value) =>
-            update((doc) => setTotalTicks(doc, FIRST_TICK + value))
-          }
+          onCommit={(value) => {
+            const at = Date.now();
+            dispatch(
+              value > ticks
+                ? {
+                    type: 'insert-ticks',
+                    atTick: bcf.config.totalTicks,
+                    count: value - ticks,
+                    at,
+                  }
+                : {
+                    type: 'remove-ticks',
+                    fromTick: FIRST_TICK + value,
+                    count: ticks - value,
+                    at,
+                  },
+            );
+          }}
         />
       </label>
       <label className={styles.cellSize}>

@@ -9,20 +9,26 @@ import {
 
 import { clamp } from '@/utils/math';
 
-import { attackCooldown } from './attack-cycle';
+import { actionFillTicks, attackCooldown } from './attack-cycle';
 import {
   CellBlock,
   CellRegion,
   addActor,
+  clearActions,
+  clearCells,
   copyCells,
   duplicateActor,
   insertTicks,
   pasteCells,
   placeAction,
+  placeActions,
+  removeAction,
   removeActor,
   removeTicks,
+  renameActor,
   setRowOrder,
   translateCells,
+  updateMeta,
   validateTranslation,
 } from './bcf-mutator';
 import { FIRST_TICK, HOTBAR_SLOTS, MAX_TICKS } from './constants';
@@ -74,24 +80,27 @@ export type EditorState = {
   respectCooldowns: boolean;
 };
 
+/** Internal actions for modifying the document. */
+type DocumentUpdate = {
+  type: 'update';
+  mutate: (bcf: BlertChartFormat) => BlertChartFormat;
+  /**
+   * When set, consecutive updates with the same key collapse into one
+   * history entry. Any other modification, or a period without updates,
+   * ends the run.
+   */
+  coalesce?: string;
+  /** Where to move focus after the update. */
+  focus?: CellCoord | null;
+  /** Where to move selection after the update. */
+  selection?: CellRange | null;
+  at: number;
+};
+
 export type EditorAction =
-  | {
-      type: 'update';
-      mutate: (bcf: BlertChartFormat) => BlertChartFormat;
-      /**
-       * When set, consecutive updates with the same key collapse into one
-       * history entry. Any other modification, or a period without updates,
-       * ends the run.
-       */
-      coalesce?: string;
-      /** Where to move focus after the update. */
-      focus?: CellCoord | null;
-      /** Where to move selection after the update. */
-      selection?: CellRange | null;
-      at: number;
-    }
   | { type: 'undo' }
   | { type: 'redo' }
+  | { type: 'rename-chart'; name: string | null; at: number }
   | {
       type: 'add-actor';
       actor: Omit<BCFPlayerActor, 'id'> | Omit<BCFNpcActor, 'id'>;
@@ -99,7 +108,8 @@ export type EditorAction =
     }
   | { type: 'duplicate-actor'; actorId: string; at: number }
   | { type: 'remove-actor'; actorId: string; at: number }
-  | { type: 'move-actor'; actorId: string; rows: number; at: number }
+  | { type: 'rename-actor'; actorId: string; name: string; at: number }
+  | { type: 'move-row'; actorId: string; rows: number; at: number }
   | { type: 'reset-row-order'; at: number }
   | { type: 'insert-ticks'; atTick: number; count: number; at: number }
   | { type: 'remove-ticks'; fromTick: number; count: number; at: number }
@@ -109,6 +119,8 @@ export type EditorAction =
   | { type: 'extend-selection'; rows: number; ticks: number }
   | { type: 'copy'; range: CellRange }
   | { type: 'paste'; anchor: CellCoord; at: number }
+  | { type: 'clear-cells'; range: CellRange; at: number }
+  | { type: 'remove-action'; cell: CellCoord; index: number; at: number }
   | {
       type: 'move-cells';
       range: CellRange;
@@ -118,6 +130,7 @@ export type EditorAction =
       coalesce?: string;
       at: number;
     }
+  | { type: 'fill'; action: BCFAction; range: CellRange; at: number }
   | { type: 'place-slot-at-focus'; slot: number; at: number }
   | { type: 'set-brush'; brush: BCFAction | null }
   | { type: 'set-respect-cooldowns'; respectCooldowns: boolean }
@@ -385,7 +398,10 @@ function cellRangesEqual(
   );
 }
 
-function apply(state: EditorState, action: EditorAction): EditorState {
+function apply(
+  state: EditorState,
+  action: EditorAction | DocumentUpdate,
+): EditorState {
   switch (action.type) {
     case 'update': {
       const updated = action.mutate(currentDocument(state));
@@ -470,6 +486,14 @@ function apply(state: EditorState, action: EditorAction): EditorState {
       );
     }
 
+    case 'rename-chart':
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => updateMeta(bcf, { name: action.name }),
+        coalesce: 'rename-chart',
+        at: action.at,
+      });
+
     case 'add-actor': {
       const bcf = currentDocument(state);
       const actor: BCFActor = {
@@ -527,7 +551,15 @@ function apply(state: EditorState, action: EditorAction): EditorState {
       });
     }
 
-    case 'move-actor': {
+    case 'rename-actor': {
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => renameActor(bcf, action.actorId, action.name),
+        at: action.at,
+      });
+    }
+
+    case 'move-row': {
       const rowOrder = currentDocument(state).config.rowOrder ?? [];
       const row = rowOrder.indexOf(action.actorId);
       const destination = row + action.rows;
@@ -610,32 +642,50 @@ function apply(state: EditorState, action: EditorAction): EditorState {
         return state;
       }
 
-      const followRemoval = (cell: CellCoord): CellCoord => {
+      // Returns where `cell` ends up after the removal. A cell inside the
+      // removed region moves to the nearest surviving tick in `direction`.
+      const followRemoval = (
+        cell: CellCoord,
+        direction: 'backward' | 'forward',
+      ): CellCoord => {
         if (cell.tick < fromTick) {
           return cell;
         }
+        if (cell.tick >= firstTickAfterSpan) {
+          return { actorId: cell.actorId, tick: cell.tick - count };
+        }
         const tick =
-          cell.tick >= firstTickAfterSpan
-            ? cell.tick - count
-            : Math.min(fromTick, last - count);
+          direction === 'forward'
+            ? Math.min(fromTick, last - count)
+            : fromTick - 1;
         return { actorId: cell.actorId, tick };
       };
 
       const { focus, selection } = state;
-      const selectionOverlapsSpan =
+      const isSelectionRemoved =
         selection !== null &&
-        Math.max(selection.start.tick, selection.end.tick) >= fromTick &&
-        Math.min(selection.start.tick, selection.end.tick) < firstTickAfterSpan;
+        Math.min(selection.start.tick, selection.end.tick) >= fromTick &&
+        Math.max(selection.start.tick, selection.end.tick) < firstTickAfterSpan;
       return apply(state, {
         type: 'update',
         mutate: (bcf) => removeTicks(bcf, fromTick, count),
-        focus: focus === null ? null : followRemoval(focus),
+        focus: focus === null ? null : followRemoval(focus, 'forward'),
         selection:
-          selection === null || selectionOverlapsSpan
+          selection === null || isSelectionRemoved
             ? null
             : {
-                start: followRemoval(selection.start),
-                end: followRemoval(selection.end),
+                start: followRemoval(
+                  selection.start,
+                  selection.start.tick <= selection.end.tick
+                    ? 'forward'
+                    : 'backward',
+                ),
+                end: followRemoval(
+                  selection.end,
+                  selection.start.tick <= selection.end.tick
+                    ? 'backward'
+                    : 'forward',
+                ),
               },
         at: action.at,
       });
@@ -717,6 +767,32 @@ function apply(state: EditorState, action: EditorAction): EditorState {
       return { ...pasted, focus: action.anchor, focusedBy: 'keyboard' };
     }
 
+    case 'clear-cells': {
+      const { range } = action;
+      if (!hasCells(currentDocument(state), range)) {
+        return state;
+      }
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => clearCells(bcf, rangeToRegion(bcf, range)),
+        at: action.at,
+      });
+    }
+
+    case 'remove-action': {
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) =>
+          removeAction(
+            bcf,
+            action.cell.actorId,
+            action.cell.tick,
+            action.index,
+          ),
+        at: action.at,
+      });
+    }
+
     case 'move-cells': {
       const bcf = currentDocument(state);
       const region = rangeToRegion(bcf, action.range);
@@ -746,6 +822,38 @@ function apply(state: EditorState, action: EditorAction): EditorState {
         at: action.at,
       });
       return { ...translated, focusedBy: action.focusedBy };
+    }
+
+    case 'fill': {
+      const { range } = action;
+      const ticks = actionFillTicks(
+        action.action,
+        range.start.tick,
+        range.end.tick,
+        state.respectCooldowns,
+      );
+      const filled = apply(state, {
+        type: 'update',
+        mutate: (bcf) => {
+          // Filling with an attack replaces every attack in the range.
+          const region = rangeToRegion(bcf, range);
+          let next =
+            action.action.type === 'attack'
+              ? clearActions(bcf, region, 'attack')
+              : bcf;
+          for (const actorId of region.actorIds) {
+            next = placeActions(next, actorId, ticks, action.action);
+          }
+          return next;
+        },
+        at: action.at,
+      });
+      return {
+        ...filled,
+        focus: { actorId: range.end.actorId, tick: ticks[ticks.length - 1] },
+        focusedBy: 'pointer',
+        selection: null,
+      };
     }
 
     case 'place-slot-at-focus': {

@@ -10,12 +10,7 @@ import { clamp } from '@/utils/math';
 
 import { cycleAttack } from './action-registry';
 import { actionFillTicks, findOffCooldownTick } from './attack-cycle';
-import {
-  CellDelta,
-  clearActions,
-  placeActions,
-  validateTranslation,
-} from './bcf-mutator';
+import { CellDelta, validateTranslation } from './bcf-mutator';
 import {
   AUTO_SCROLL_MAX_SPEED_PX_PER_S,
   AUTO_SCROLL_ZONE_PX,
@@ -101,19 +96,17 @@ export type PressContext = {
   selection: CellRange | null;
 };
 
-/** A request the editor handles itself rather than through the reducer. */
-type EditorIntent =
-  | { type: 'clear-cells'; range: CellRange }
+/** A request to modify the editor's UI rather than the document. */
+type ChromeIntent =
   | { type: 'open-menu'; target: MenuTarget }
   | { type: 'open-search' }
   | { type: 'reject-move'; range: CellRange; delta: CellDelta }
   | { type: 'reject-slot'; focus: CellCoord; invalid: boolean; slot: number }
-  | { type: 'remove-cell'; cell: CellCoord }
   | { type: 'rename-row'; actorId: string }
   | { type: 'toggle-drawer'; panel: 'actions' | 'rows' }
   | { type: 'zoom'; delta: number };
 
-export type Intent = EditorAction | EditorIntent;
+export type Intent = EditorAction | ChromeIntent;
 
 export type PressIntent =
   | EditorAction
@@ -135,32 +128,6 @@ export type MenuTarget =
   | { type: 'slot'; slot: number }
   | { type: 'palette-action'; action: BCFAction };
 
-/**
- * Applies `fill` to every row in its range.
- * Filling with an attack first clears existing attacks in the range.
- */
-export function applyFill(
-  bcf: BlertChartFormat,
-  fill: Fill,
-  respectCooldowns: boolean,
-): BlertChartFormat {
-  const { action, range } = fill;
-  const region = rangeToRegion(bcf, range);
-  const ticks = actionFillTicks(
-    action,
-    range.start.tick,
-    range.end.tick,
-    respectCooldowns,
-  );
-
-  let next =
-    action.type === 'attack' ? clearActions(bcf, region, 'attack') : bcf;
-  for (const actorId of region.actorIds) {
-    next = placeActions(next, actorId, ticks, action);
-  }
-  return next;
-}
-
 export function canPlace(
   resolver: BCFResolver,
   actorId: string,
@@ -172,8 +139,8 @@ export function canPlace(
   );
 }
 
-/** Returns the cells that `applyFill` would clear if run on `fill`. */
-export function cellsClearedBy(
+/** Returns the cells whose attacks a `fill` would clear. */
+export function cellsClearedByFill(
   bcf: BlertChartFormat,
   fill: Fill,
   respectCooldowns: boolean,
@@ -301,12 +268,6 @@ export function keyIntents(
     const tick = edge === 'start' ? first : last;
     return [{ type: 'move-focus', rows: 0, ticks: tick - focus.tick }];
   };
-
-  if ((key === 'Delete' || key === 'Backspace') && selection !== null) {
-    return hasCells(bcf, selection)
-      ? [{ type: 'clear-cells', range: selection }]
-      : [];
-  }
 
   switch (key) {
     case 'z':
@@ -436,23 +397,17 @@ export function keyIntents(
       return [{ type: 'open-menu', target: { type: 'chart' } }];
 
     case 'Delete':
-      if (
-        focus === null ||
-        resolver.getCell(focus.actorId, focus.tick) === undefined
-      ) {
-        return [];
-      }
-      return [{ type: 'remove-cell', cell: focus }];
-
     case 'Backspace': {
-      if (focus === null) {
+      if (selectedRange === null) {
         return [];
       }
-      const back: Intent = { type: 'move-focus', rows: 0, ticks: -1 };
-      if (resolver.getCell(focus.actorId, focus.tick) === undefined) {
-        return [back];
+      const clear: Intent[] = hasCells(bcf, selectedRange)
+        ? [{ type: 'clear-cells', range: selectedRange, at }]
+        : [];
+      if (key === 'Delete' || selection !== null) {
+        return clear;
       }
-      return [{ type: 'remove-cell', cell: focus }, back];
+      return [...clear, { type: 'move-focus', rows: 0, ticks: -1 }];
     }
 
     case 'a':
@@ -482,7 +437,7 @@ export function keyIntents(
       }
       const copy: Intent = { type: 'copy', range: selectedRange };
       if ((key === 'x' || key === 'X') && hasCells(bcf, selectedRange)) {
-        return [copy, { type: 'clear-cells', range: selectedRange }];
+        return [copy, { type: 'clear-cells', range: selectedRange, at }];
       }
       return [copy];
     }

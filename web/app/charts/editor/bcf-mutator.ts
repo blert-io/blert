@@ -478,22 +478,6 @@ export function placeActions(
   return next;
 }
 
-/** Removes the cell for `actorId` at `tick`, if present. */
-export function removeCell(
-  bcf: BlertChartFormat,
-  actorId: string,
-  tick: number,
-): BlertChartFormat {
-  const next = structuredClone(bcf);
-  const { ticks } = next.timeline;
-
-  const { tickIndex, entry, cellIndex } = locate(ticks, actorId, tick);
-  if (entry !== null && cellIndex !== null) {
-    dropCell(ticks, tickIndex, entry, cellIndex);
-  }
-  return next;
-}
-
 /**
  * Removes the action at `index` from the cell for `actorId` at `tick`,
  * removing the enclosing cell if it is empty.
@@ -900,30 +884,6 @@ export function removeTicks(
 
   remapTickReferences(next, remap);
 
-  return next;
-}
-
-/**
- * Sets the length of the timeline to `totalTicks`, discarding everything
- * beyond it.
- *
- * @throws Error if `totalTicks` is less than one.
- */
-export function setTotalTicks(
-  bcf: BlertChartFormat,
-  totalTicks: number,
-): BlertChartFormat {
-  if (totalTicks < 1) {
-    throw new Error(`A timeline must have at least one tick`);
-  }
-
-  const current = bcf.config.totalTicks;
-  if (totalTicks < current) {
-    return removeTicks(bcf, totalTicks, current - totalTicks);
-  }
-
-  const next = structuredClone(bcf);
-  next.config.totalTicks = totalTicks;
   return next;
 }
 

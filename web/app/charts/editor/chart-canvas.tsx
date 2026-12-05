@@ -32,7 +32,6 @@ import {
   CellDelta,
   CellRegion,
   copyCells,
-  placeAction,
   validateTranslation,
 } from './bcf-mutator';
 import { COPY_FLASH_MS } from './constants';
@@ -51,10 +50,9 @@ import {
   Fill,
   MenuTarget,
   Move,
-  applyFill,
   autoScrollSpeed,
   canPlace,
-  cellsClearedBy,
+  cellsClearedByFill,
   deltaOfMove,
   extendDrag,
   hasPassedDragThreshold,
@@ -121,7 +119,7 @@ export function ChartCanvas({
   ref,
   rejection,
 }: ChartCanvasProps) {
-  const { dispatch, lastAction, state, update } = editor;
+  const { dispatch, lastAction, state } = editor;
   const { brush, clipboard, focus, focusedBy, respectCooldowns, selection } =
     state;
 
@@ -206,11 +204,11 @@ export function ChartCanvas({
   const place = useCallback(
     (cell: CellCoord, action: BCFAction) => {
       if (canPlace(resolver, cell.actorId, action)) {
-        update((doc) => placeAction(doc, cell.actorId, cell.tick, action));
-        dispatch({ type: 'set-focus', focus: cell });
+        const range = { start: cell, end: cell };
+        dispatch({ type: 'fill', action, range, at: Date.now() });
       }
     },
-    [dispatch, resolver, update],
+    [dispatch, resolver],
   );
 
   useEffect(() => {
@@ -246,18 +244,7 @@ export function ChartCanvas({
       }
 
       const { action, range } = drag;
-      const ticks = actionFillTicks(
-        action,
-        range.start.tick,
-        range.end.tick,
-        respectCooldowns,
-      );
-      update((doc) => applyFill(doc, drag, respectCooldowns));
-      const tick = ticks[ticks.length - 1];
-      dispatch({
-        type: 'set-focus',
-        focus: { actorId: range.end.actorId, tick },
-      });
+      dispatch({ type: 'fill', action, range, at: Date.now() });
     };
     const cancel = () => setDrag(null);
     const onKeyDown = (e: KeyboardEvent) => {
@@ -275,7 +262,7 @@ export function ChartCanvas({
       window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('keydown', onKeyDown, true);
     };
-  }, [bcf, dispatch, drag, dragging, respectCooldowns, update]);
+  }, [bcf, dispatch, drag, dragging]);
 
   const pointerY = useAutoScroll(gridRef, dragging);
 
@@ -651,7 +638,7 @@ function FillPreview({
   const { end, start } = range;
   const ticks = actionFillTicks(action, start.tick, end.tick, respectCooldowns);
   const { actorIds } = rangeToRegion(bcf, range);
-  const cleared = cellsClearedBy(bcf, fill, respectCooldowns);
+  const cleared = cellsClearedByFill(bcf, fill, respectCooldowns);
 
   return (
     <>
@@ -767,10 +754,7 @@ type EditorDebugProps = {
 function EditorDebug({ gridWidth, hit, lastAction, state }: EditorDebugProps) {
   const { coalesce } = state;
 
-  let action = lastAction?.type ?? null;
-  if (lastAction?.type === 'update' && lastAction.coalesce !== undefined) {
-    action += ` · ${lastAction.coalesce}`;
-  }
+  const action = lastAction?.type ?? null;
 
   return (
     <DebugOverlay>

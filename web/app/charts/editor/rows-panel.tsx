@@ -25,10 +25,10 @@ type RowsPanelProps = {
   onAddPlayer: () => void;
   onDuplicateActor: (actor: BCFActor) => void;
   onFocusActor: (actorId: string) => void;
+  onMoveRow: (actorId: string, rows: number) => void;
   onRemoveActor: (actorId: string) => void;
   onRenameActor: (actorId: string, name: string) => void;
   onRenamingChange: (actorId: string | null) => void;
-  onReorderRows: (rowOrder: string[]) => void;
   onRowContextMenu: (actorId: string, e: React.MouseEvent) => void;
   renamingActorId: string | null;
 };
@@ -39,10 +39,10 @@ export function RowsPanel({
   onAddPlayer,
   onDuplicateActor,
   onFocusActor,
+  onMoveRow,
   onRemoveActor,
   onRenameActor,
   onRenamingChange,
-  onReorderRows,
   onRowContextMenu,
   renamingActorId,
 }: RowsPanelProps) {
@@ -113,10 +113,8 @@ export function RowsPanel({
       if (dragging) {
         swallowNextClick();
         if (!cancelled && target !== source) {
-          const reordered = order.filter((_, i) => i !== source);
-          reordered.splice(target, 0, order[source]);
           setCommitted(true);
-          onReorderRows(reordered);
+          onMoveRow(order[source], target - source);
         }
       }
       end();
