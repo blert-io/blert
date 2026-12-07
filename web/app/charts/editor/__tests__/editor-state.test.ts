@@ -1,6 +1,7 @@
 import { BCFActor, BlertChartFormat } from '@blert/bcf';
 
 import {
+  CellBlock,
   addActor,
   duplicateActor,
   insertTicks,
@@ -596,10 +597,16 @@ describe('add-actor', () => {
         end: { actorId: 'p3', tick: 7 },
       },
     };
-    const bloat = {
-      type: 'npc' as const,
-      name: 'Pestilent Bloat',
-      npcId: 8359,
+    const bloat = { type: 'npc' as const, name: 'Bloat', npcId: 8359 };
+    const down = { type: 'npcPhase' as const, phaseType: 'TOB_BLOAT_DOWN' };
+    const stomp = { type: 'npcAttack' as const, attackType: 'TOB_BLOAT_STOMP' };
+    const bloatCells: CellBlock = {
+      rows: 1,
+      ticks: 30,
+      cells: [
+        { rowOffset: 0, tickOffset: 1, cell: { actions: [down] } },
+        { rowOffset: 0, tickOffset: 29, cell: { actions: [stomp] } },
+      ],
     };
 
     let state = reduce(initial, {
@@ -607,13 +614,15 @@ describe('add-actor', () => {
       actor: { type: 'player', name: 'Player 2' },
       at: 0,
     });
-    state = reduce(state, { type: 'add-actor', actor: bloat, at: 300 });
-
-    const withPlayer = addActor(chart, {
-      id: 'p2',
-      type: 'player',
-      name: 'Player 2',
+    state = reduce(state, {
+      type: 'add-actor',
+      actor: bloat,
+      cells: bloatCells,
+      at: 300,
     });
+
+    const p2: BCFActor = { id: 'p2', type: 'player', name: 'Player 2' };
+    const withPlayer = addActor(chart, p2);
     expect(state).toEqual({
       ...initial,
       history: [
@@ -624,7 +633,20 @@ describe('add-actor', () => {
           selection: { before: initial.selection, after: null },
         },
         {
-          document: addActor(withPlayer, { ...bloat, id: 'npc1' }),
+          document: {
+            version: '1.0',
+            config: {
+              totalTicks: 30,
+              rowOrder: ['verzik', 'npc1', 'p1', 'p3', 'p2'],
+            },
+            timeline: {
+              actors: [VERZIK, P1, P3, p2, { ...bloat, id: 'npc1' }],
+              ticks: [
+                { tick: 1, cells: [{ actorId: 'npc1', actions: [down] }] },
+                { tick: 29, cells: [{ actorId: 'npc1', actions: [stomp] }] },
+              ],
+            },
+          },
           focus: {
             before: { actorId: 'p2', tick: 7 },
             after: { actorId: 'npc1', tick: 7 },
@@ -645,6 +667,15 @@ describe('add-actor', () => {
       focus: initial.focus,
       selection: initial.selection,
     });
+
+    expect(
+      reduce(state, {
+        type: 'add-actor',
+        actor: bloat,
+        cells: { ...bloatCells, rows: 2 },
+        at: 600,
+      }),
+    ).toBe(state);
   });
 
   it('focuses the first displayed tick of the new row if nothing was focused', () => {
@@ -806,6 +837,125 @@ describe('remove-actor', () => {
     const initial = initialState(chart);
     expect(
       reduce(initial, { type: 'remove-actor', actorId: 'p4', at: 0 }),
+    ).toBe(initial);
+  });
+});
+
+describe('replace-actor', () => {
+  const p1Auto = {
+    type: 'npcAttack' as const,
+    attackType: 'TOB_VERZIK_P1_AUTO',
+  };
+  const bloatDown = { type: 'npcPhase' as const, phaseType: 'TOB_BLOAT_DOWN' };
+  const bloat = { type: 'npc' as const, name: 'Bloat', npcId: 8359 };
+  const bloatCells: CellBlock = {
+    rows: 1,
+    ticks: 30,
+    cells: [{ rowOffset: 0, tickOffset: 12, cell: { actions: [bloatDown] } }],
+  };
+  const chart: BlertChartFormat = {
+    version: '1.0',
+    config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+    timeline: {
+      actors: [VERZIK, P1],
+      ticks: [{ tick: 19, cells: [{ actorId: 'verzik', actions: [p1Auto] }] }],
+    },
+  };
+
+  it('replaces an actor in place', () => {
+    const initial = {
+      ...initialState(chart),
+      focus: { actorId: 'verzik', tick: 19 },
+      selection: {
+        start: { actorId: 'verzik', tick: 19 },
+        end: { actorId: 'p1', tick: 20 },
+      },
+    };
+
+    const state = reduce(initial, {
+      type: 'replace-actor',
+      actorId: 'verzik',
+      actor: bloat,
+      cells: bloatCells,
+      at: 0,
+    });
+
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: {
+            version: '1.0',
+            config: { totalTicks: 30, rowOrder: ['npc1', 'p1'] },
+            timeline: {
+              actors: [P1, { ...bloat, id: 'npc1' }],
+              ticks: [
+                {
+                  tick: 12,
+                  cells: [{ actorId: 'npc1', actions: [bloatDown] }],
+                },
+              ],
+            },
+          },
+          focus: {
+            before: initial.focus,
+            after: { actorId: 'npc1', tick: 19 },
+          },
+          selection: { before: initial.selection, after: null },
+        },
+      ],
+      position: 1,
+      modified: true,
+      focus: { actorId: 'npc1', tick: 19 },
+      selection: null,
+    });
+    expect(reduce(state, { type: 'undo' })).toEqual({
+      ...state,
+      position: 0,
+      focus: initial.focus,
+      selection: initial.selection,
+    });
+
+    const alone = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik'] },
+      timeline: { actors: [VERZIK], ticks: [] },
+    });
+    expect(
+      currentDocument(
+        reduce(alone, {
+          type: 'replace-actor',
+          actorId: 'verzik',
+          actor: bloat,
+          at: 0,
+        }),
+      ),
+    ).toEqual({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['npc1'] },
+      timeline: { actors: [{ ...bloat, id: 'npc1' }], ticks: [] },
+    });
+  });
+
+  it('ignores a nonexistent actor or cell block of multiple rows', () => {
+    const initial = initialState(chart);
+    expect(
+      reduce(initial, {
+        type: 'replace-actor',
+        actorId: 'p4',
+        actor: bloat,
+        at: 0,
+      }),
+    ).toBe(initial);
+    expect(
+      reduce(initial, {
+        type: 'replace-actor',
+        actorId: 'verzik',
+        actor: bloat,
+        cells: { ...bloatCells, rows: 2 },
+        at: 0,
+      }),
     ).toBe(initial);
   });
 });
@@ -1616,6 +1766,72 @@ describe('paste', () => {
     expect(currentDocument(reduce(clipped, { type: 'undo' }))).toBe(
       currentDocument(pasted),
     );
+  });
+});
+
+describe('paste-cells', () => {
+  it('replaces the region starting at the anchor with the provided block', () => {
+    const scythe = {
+      type: 'attack' as const,
+      attackType: 'SCYTHE',
+      weaponId: 22325,
+    };
+    const p1Auto = {
+      type: 'npcAttack' as const,
+      attackType: 'TOB_VERZIK_P1_AUTO',
+    };
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: {
+        actors: [VERZIK, P1],
+        ticks: [
+          {
+            tick: 5,
+            cells: [
+              { actorId: 'verzik', actions: [p1Auto] },
+              { actorId: 'p1', actions: [scythe] },
+            ],
+          },
+          { tick: 12, cells: [{ actorId: 'verzik', actions: [p1Auto] }] },
+        ],
+      },
+    };
+    const initial = initialState(chart);
+    const cells: CellBlock = {
+      rows: 1,
+      ticks: 30,
+      cells: [{ rowOffset: 0, tickOffset: 19, cell: { actions: [p1Auto] } }],
+    };
+
+    expect(
+      reduce(initial, {
+        type: 'paste-cells',
+        anchor: { actorId: 'verzik', tick: 0 },
+        cells,
+        at: 0,
+      }),
+    ).toEqual({
+      ...initial,
+      history: [
+        { document: chart },
+        {
+          document: {
+            version: '1.0',
+            config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+            timeline: {
+              actors: [VERZIK, P1],
+              ticks: [
+                { tick: 5, cells: [{ actorId: 'p1', actions: [scythe] }] },
+                { tick: 19, cells: [{ actorId: 'verzik', actions: [p1Auto] }] },
+              ],
+            },
+          },
+        },
+      ],
+      position: 1,
+      modified: true,
+    });
   });
 });
 

@@ -35,6 +35,7 @@ import {
   validateTranslation,
 } from './bcf-mutator';
 import { COPY_FLASH_MS } from './constants';
+import { useEditorControls } from './editor-controls';
 import {
   CellCoord,
   CellRange,
@@ -48,7 +49,6 @@ import {
 import {
   Drag,
   Fill,
-  MenuTarget,
   Move,
   autoScrollSpeed,
   canPlace,
@@ -105,7 +105,6 @@ type ChartCanvasProps = {
   chart: BlertChartFormat;
   conflicts: CooldownConflict[];
   editor: ChartEditor;
-  onOpenMenu: (target: MenuTarget, position: { x: number; y: number }) => void;
   ref: Ref<ChartCanvasHandle>;
   rejection: Rejection | null;
 };
@@ -115,10 +114,10 @@ export function ChartCanvas({
   chart,
   conflicts,
   editor,
-  onOpenMenu,
   ref,
   rejection,
 }: ChartCanvasProps) {
+  const controls = useEditorControls();
   const { dispatch, lastAction, state } = editor;
   const { brush, clipboard, focus, focusedBy, respectCooldowns, selection } =
     state;
@@ -315,7 +314,6 @@ export function ChartCanvas({
         }
       },
       onContextMenu: (hit, e) => {
-        e.preventDefault();
         const target = hitToMenuTarget(bcf, selection, hit);
         if (target.type === 'cells' && target.range !== selection) {
           dispatch({ type: 'set-focus', focus: target.range.start });
@@ -338,7 +336,7 @@ export function ChartCanvas({
             selection: rowRange(bcf, hit.rowId, hit.rowId),
           });
         }
-        onOpenMenu(target, { x: e.clientX, y: e.clientY });
+        controls.openMenu(target, e);
       },
       onPointerMove: (hit, e) => {
         pointerY.current = e.clientY;
@@ -416,10 +414,10 @@ export function ChartCanvas({
       bcf,
       brush,
       capture,
+      controls,
       dispatch,
       focus,
       moving,
-      onOpenMenu,
       place,
       pointerY,
       release,
@@ -465,13 +463,7 @@ export function ChartCanvas({
     <>
       <div
         className={styles.grid}
-        onContextMenu={(e) => {
-          if (e.defaultPrevented) {
-            return;
-          }
-          e.preventDefault();
-          onOpenMenu({ type: 'chart' }, { x: e.clientX, y: e.clientY });
-        }}
+        onContextMenu={(e) => controls.openMenu({ type: 'chart' }, e)}
         ref={gridRef}
       >
         <BcfRenderer

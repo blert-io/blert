@@ -20,6 +20,7 @@ import { ChartCanvas, ChartCanvasHandle, Rejection } from './chart-canvas';
 import { FIRST_TICK, MIN_CELL_SIZE, MAX_CELL_SIZE } from './constants';
 import { ContextMenu } from './context-menu';
 import { DismissButton } from './dismiss-button';
+import { EditorControls, EditorControlsContext } from './editor-controls';
 import {
   currentDocument,
   displayWindow,
@@ -31,8 +32,11 @@ import {
   Intent,
   Keypress,
   MenuTarget,
+  NpcTemplateTarget,
   keyIntents,
+  npcTemplateAction,
 } from './input';
+import { NpcTemplate, VERZIK_P1, evaluateNpcTemplate } from './npcs';
 import { Palette } from './palette';
 import { RowsPanel } from './rows-panel';
 import { Toolbar } from './toolbar';
@@ -45,13 +49,18 @@ const DEFAULT_CELL_SIZE = 30;
 const DEFAULT_CHART: BlertChartFormat = {
   version: '1.0',
   name: 'Untitled chart',
-  config: { totalTicks: 51, rowOrder: ['verzik', 'p1'] },
+  config: { totalTicks: 51, rowOrder: ['npc1', 'p1'] },
   timeline: {
     actors: [
-      { type: 'npc', id: 'verzik', npcId: 8370, name: 'Verzik Vitur' },
+      { type: 'npc', id: 'npc1', npcId: 8370, name: 'Verzik' },
       { type: 'player', id: 'p1', name: 'Player 1' },
     ],
-    ticks: [],
+    ticks: evaluateNpcTemplate(VERZIK_P1, {}, 51).cells.map(
+      ({ tickOffset, cell }) => ({
+        tick: tickOffset,
+        cells: [{ actorId: 'npc1', ...cell }],
+      }),
+    ),
   },
 };
 
@@ -75,6 +84,12 @@ export function ChartEditor() {
     panel: 'actions',
   });
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [shortcutsEnabled, enableShortcuts] = useState(true);
+  const [npcTemplateForm, setNpcTemplateForm] = useState<{
+    at: number;
+    template: NpcTemplate;
+    target: NpcTemplateTarget;
+  } | null>(null);
   const [menu, setMenu] = useState<{
     at: number;
     target: MenuTarget;
@@ -122,20 +137,27 @@ export function ChartEditor() {
 
   const [rejection, setRejection] = useState<Rejection | null>(null);
 
-  const openMenu = useCallback(
-    (target: MenuTarget, position: { x: number; y: number }) =>
-      setMenu({ at: Date.now(), target, position }),
-    [],
-  );
-
   const runIntents = useCallback(
     (intents: Intent[], at: number) => {
       for (const intent of intents) {
         switch (intent.type) {
           case 'open-menu':
             if (canvasRef.current !== null) {
-              openMenu(intent.target, canvasRef.current.menuPosition());
+              setMenu({
+                at,
+                target: intent.target,
+                position: canvasRef.current.menuPosition(),
+              });
             }
+            break;
+
+          case 'open-npc-template':
+            setDrawer({ open: true, panel: 'rows' });
+            setNpcTemplateForm({
+              at,
+              template: intent.template,
+              target: intent.target,
+            });
             break;
 
           case 'open-search':
@@ -178,11 +200,11 @@ export function ChartEditor() {
         }
       }
     },
-    [dispatch, openMenu, setCellSize, toggleDrawer],
+    [dispatch, setCellSize, toggleDrawer],
   );
 
-  const openMenuAt = useCallback(
-    (target: MenuTarget, e: React.MouseEvent) => {
+  const openMenu = useCallback(
+    (target: MenuTarget, e: MouseEvent | React.MouseEvent) => {
       const isTextField =
         e.target instanceof HTMLTextAreaElement ||
         (e.target instanceof HTMLInputElement &&
@@ -192,9 +214,18 @@ export function ChartEditor() {
         return;
       }
       e.preventDefault();
-      openMenu(target, { x: e.clientX, y: e.clientY });
+      setMenu({
+        at: Date.now(),
+        target,
+        position: { x: e.clientX, y: e.clientY },
+      });
     },
-    [openMenu],
+    [],
+  );
+
+  const controls = useMemo<EditorControls>(
+    () => ({ enableShortcuts, openMenu, runIntents }),
+    [openMenu, runIntents],
   );
 
   const removeFocusedAction = useCallback(
@@ -208,10 +239,7 @@ export function ChartEditor() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (menu !== null) {
-        if (e.key === 'Escape') {
-          setMenu(null);
-        }
+      if (!shortcutsEnabled) {
         return;
       }
 
@@ -240,7 +268,17 @@ export function ChartEditor() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [derivedResolver, menu, resolver, runIntents, state]);
+  }, [derivedResolver, resolver, runIntents, shortcutsEnabled, state]);
+
+  useEffect(() => {
+    const target = npcTemplateForm?.target;
+    if (
+      target?.type === 'existing' &&
+      !bcf.timeline.actors.some((actor) => actor.id === target.actorId)
+    ) {
+      setNpcTemplateForm(null);
+    }
+  }, [bcf, npcTemplateForm]);
 
   const focusActor = (actorId: string) => {
     const tick = focus?.tick ?? displayWindow(bcf)[0];
@@ -248,186 +286,190 @@ export function ChartEditor() {
   };
 
   return (
-    <div className={styles.editor}>
-      <div
-        className={styles.toolbar}
-        onContextMenu={(e) => openMenuAt({ type: 'toolbar' }, e)}
-      >
-        <Toolbar
-          editor={editor}
-          cellSize={cellSize}
-          onCellSizeChange={setCellSize}
+    <EditorControlsContext.Provider value={controls}>
+      <div className={styles.editor}>
+        <div
+          className={styles.toolbar}
+          onContextMenu={(e) => openMenu({ type: 'toolbar' }, e)}
         >
-          <Button
-            aria-pressed={drawer.open && drawer.panel === 'rows'}
-            icon
-            onClick={() => toggleDrawer('rows')}
-            toolbar
-            tooltip="Rows (R)"
+          <Toolbar
+            editor={editor}
+            cellSize={cellSize}
+            onCellSizeChange={setCellSize}
           >
-            <i className="fa-solid fa-users" />
-            <span className="sr-only">Rows</span>
-          </Button>
-          <Button
-            aria-pressed={drawer.open && drawer.panel === 'actions'}
-            icon
-            onClick={() => toggleDrawer('actions')}
-            toolbar
-            tooltip="Actions (A)"
-          >
-            <i className="fa-solid fa-table-cells" />
-            <span className="sr-only">Actions</span>
-          </Button>
-        </Toolbar>
-      </div>
-      <div
-        className={styles.cellBar}
-        onContextMenu={(e) =>
-          openMenuAt(
-            focus === null
-              ? { type: 'cell-bar' }
-              : {
-                  type: 'cells',
-                  range: { start: focus, end: focus },
-                  actorId: focus.actorId,
-                },
-            e,
-          )
-        }
-      >
-        <CellBar
-          conflicts={conflicts}
-          focus={focus}
-          onActionContextMenu={(index, e) => {
-            if (focus !== null) {
-              openMenuAt({ type: 'cell-action', cell: focus, index }, e);
-            }
-          }}
-          onRemoveAction={removeFocusedAction}
-          resolver={resolver}
-        />
-      </div>
-      <ChartCanvas
-        cellSize={cellSize}
-        chart={derivedDocument}
-        conflicts={conflicts}
-        editor={editor}
-        onOpenMenu={openMenu}
-        ref={canvasRef}
-        rejection={rejection}
-      />
-      <aside
-        className={
-          drawer.open ? `${styles.drawer} ${styles.open}` : styles.drawer
-        }
-        inert={!drawer.open}
-        onContextMenu={(e) =>
-          openMenuAt({ type: 'drawer', panel: drawer.panel }, e)
-        }
-      >
-        <div className={styles.drawerHeader}>
-          <span className={styles.drawerTitle}>
-            {drawer.panel === 'rows' ? 'Rows' : 'Actions'}
-          </span>
-          <DismissButton
-            label="Close"
-            onClick={() =>
-              setDrawer((current) => ({ ...current, open: false }))
-            }
+            <Button
+              aria-pressed={drawer.open && drawer.panel === 'rows'}
+              icon
+              onClick={() => toggleDrawer('rows')}
+              toolbar
+              tooltip="Rows (R)"
+            >
+              <i className="fa-solid fa-users" />
+              <span className="sr-only">Rows</span>
+            </Button>
+            <Button
+              aria-pressed={drawer.open && drawer.panel === 'actions'}
+              icon
+              onClick={() => toggleDrawer('actions')}
+              toolbar
+              tooltip="Actions (A)"
+            >
+              <i className="fa-solid fa-table-cells" />
+              <span className="sr-only">Actions</span>
+            </Button>
+          </Toolbar>
+        </div>
+        <div
+          className={styles.cellBar}
+          onContextMenu={(e) =>
+            openMenu(
+              focus === null
+                ? { type: 'cell-bar' }
+                : {
+                    type: 'cells',
+                    range: { start: focus, end: focus },
+                    actorId: focus.actorId,
+                  },
+              e,
+            )
+          }
+        >
+          <CellBar
+            conflicts={conflicts}
+            focus={focus}
+            onRemoveAction={removeFocusedAction}
+            resolver={resolver}
           />
         </div>
-        {drawer.panel === 'rows' ? (
-          <RowsPanel
-            bcf={bcf}
-            focusedActorId={focus?.actorId ?? null}
-            onAddPlayer={() =>
-              dispatch({
-                type: 'add-actor',
-                actor: { type: 'player', name: unusedPlayerName(bcf) },
-                at: Date.now(),
-              })
-            }
-            onDuplicateActor={(actor) =>
-              dispatch({
-                type: 'duplicate-actor',
-                actorId: actor.id,
-                at: Date.now(),
-              })
-            }
-            onFocusActor={focusActor}
-            onMoveRow={(actorId, rows) =>
-              dispatch({ type: 'move-row', actorId, rows, at: Date.now() })
-            }
-            onRemoveActor={(actorId) =>
-              dispatch({ type: 'remove-actor', actorId, at: Date.now() })
-            }
-            onRenameActor={(actorId, name) => {
-              setRenaming(null);
-              dispatch({ type: 'rename-actor', actorId, name, at: Date.now() });
-            }}
-            onRenamingChange={setRenaming}
-            onRowContextMenu={(actorId, e) => {
-              focusActor(actorId);
-              openMenuAt({ type: 'row', actorId }, e);
-            }}
-            renamingActorId={renaming}
-          />
-        ) : (
-          <Palette
+        <ChartCanvas
+          cellSize={cellSize}
+          chart={derivedDocument}
+          conflicts={conflicts}
+          editor={editor}
+          ref={canvasRef}
+          rejection={rejection}
+        />
+        <aside
+          className={
+            drawer.open ? `${styles.drawer} ${styles.open}` : styles.drawer
+          }
+          inert={!drawer.open}
+          onContextMenu={(e) =>
+            openMenu({ type: 'drawer', panel: drawer.panel }, e)
+          }
+        >
+          <div className={styles.drawerHeader}>
+            <span className={styles.drawerTitle}>
+              {drawer.panel === 'rows' ? 'Rows' : 'Actions'}
+            </span>
+            <DismissButton
+              label="Close"
+              onClick={() =>
+                setDrawer((current) => ({ ...current, open: false }))
+              }
+            />
+          </div>
+          {drawer.panel === 'rows' ? (
+            <RowsPanel
+              bcf={bcf}
+              focusedActorId={focus?.actorId ?? null}
+              npcTemplateForm={npcTemplateForm}
+              onAddPlayer={() =>
+                dispatch({
+                  type: 'add-actor',
+                  actor: { type: 'player', name: unusedPlayerName(bcf) },
+                  at: Date.now(),
+                })
+              }
+              onApplyNpcTemplate={(template, target, params) => {
+                setNpcTemplateForm(null);
+                dispatch(
+                  npcTemplateAction(bcf, template, target, params, Date.now()),
+                );
+              }}
+              onCloseNpcTemplateForm={() => setNpcTemplateForm(null)}
+              onDuplicateActor={(actor) =>
+                dispatch({
+                  type: 'duplicate-actor',
+                  actorId: actor.id,
+                  at: Date.now(),
+                })
+              }
+              onFocusActor={focusActor}
+              onMoveRow={(actorId, rows) =>
+                dispatch({ type: 'move-row', actorId, rows, at: Date.now() })
+              }
+              onRemoveActor={(actorId) =>
+                dispatch({ type: 'remove-actor', actorId, at: Date.now() })
+              }
+              onRenameActor={(actorId, name) => {
+                setRenaming(null);
+                dispatch({
+                  type: 'rename-actor',
+                  actorId,
+                  name,
+                  at: Date.now(),
+                });
+              }}
+              onRenamingChange={setRenaming}
+              renamingActorId={renaming}
+            />
+          ) : (
+            <Palette
+              brush={brush}
+              onAddToHotbar={(action) =>
+                dispatch({ type: 'add-to-hotbar', action })
+              }
+              onSelect={(action) =>
+                dispatch({ type: 'set-brush', brush: action })
+              }
+              searchRef={searchRef}
+            />
+          )}
+        </aside>
+        <div
+          className={styles.hotbar}
+          onContextMenu={(e) => openMenu({ type: 'hotbar' }, e)}
+        >
+          <Hotbar
+            activeSlot={activeSlot}
             brush={brush}
-            onActionContextMenu={(action, e) =>
-              openMenuAt({ type: 'palette-action', action }, e)
+            disabled={!slotsLoaded}
+            onClearBrush={() => dispatch({ type: 'set-brush', brush: null })}
+            onRespectCooldownsChange={(respectCooldowns) =>
+              dispatch({ type: 'set-respect-cooldowns', respectCooldowns })
             }
-            onAddToHotbar={(action) =>
-              dispatch({ type: 'add-to-hotbar', action })
+            onSelectSlot={(slot) => {
+              if (slots[slot] === null && brush !== null) {
+                dispatch({ type: 'set-slot', slot, action: brush });
+              }
+              dispatch({ type: 'select-slot', slot });
+            }}
+            onSetSlot={(slot, action) =>
+              dispatch({ type: 'set-slot', slot, action })
             }
-            onSelect={(action) =>
-              dispatch({ type: 'set-brush', brush: action })
+            onSwapSlots={(from, to) =>
+              dispatch({ type: 'swap-slots', from, to })
             }
-            searchRef={searchRef}
+            pulse={
+              rejection?.type === 'slot' && !rejection.invalid
+                ? rejection
+                : null
+            }
+            respectCooldowns={respectCooldowns}
+            slots={slots}
+          />
+        </div>
+        {menu !== null && (
+          <ContextMenu
+            key={menu.at}
+            onClose={() => setMenu(null)}
+            position={menu.position}
+            state={state}
+            target={menu.target}
           />
         )}
-      </aside>
-      <div
-        className={styles.hotbar}
-        onContextMenu={(e) => openMenuAt({ type: 'hotbar' }, e)}
-      >
-        <Hotbar
-          activeSlot={activeSlot}
-          brush={brush}
-          disabled={!slotsLoaded}
-          onClearBrush={() => dispatch({ type: 'set-brush', brush: null })}
-          onRespectCooldownsChange={(respectCooldowns) =>
-            dispatch({ type: 'set-respect-cooldowns', respectCooldowns })
-          }
-          onSelectSlot={(slot) => {
-            if (slots[slot] === null && brush !== null) {
-              dispatch({ type: 'set-slot', slot, action: brush });
-            }
-            dispatch({ type: 'select-slot', slot });
-          }}
-          onSetSlot={(slot, action) =>
-            dispatch({ type: 'set-slot', slot, action })
-          }
-          onSlotContextMenu={(slot, e) => openMenuAt({ type: 'slot', slot }, e)}
-          onSwapSlots={(from, to) => dispatch({ type: 'swap-slots', from, to })}
-          pulse={
-            rejection?.type === 'slot' && !rejection.invalid ? rejection : null
-          }
-          respectCooldowns={respectCooldowns}
-          slots={slots}
-        />
       </div>
-      {menu !== null && (
-        <ContextMenu
-          key={menu.at}
-          onClose={() => setMenu(null)}
-          onRun={runIntents}
-          position={menu.position}
-          state={state}
-          target={menu.target}
-        />
-      )}
-    </div>
+    </EditorControlsContext.Provider>
   );
 }

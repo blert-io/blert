@@ -104,10 +104,20 @@ export type EditorAction =
   | {
       type: 'add-actor';
       actor: Omit<BCFPlayerActor, 'id'> | Omit<BCFNpcActor, 'id'>;
+      /** totalTicks x 1 region with which to populate the row. */
+      cells?: CellBlock;
       at: number;
     }
   | { type: 'duplicate-actor'; actorId: string; at: number }
   | { type: 'remove-actor'; actorId: string; at: number }
+  | {
+      type: 'replace-actor';
+      actorId: string;
+      actor: Omit<BCFPlayerActor, 'id'> | Omit<BCFNpcActor, 'id'>;
+      /** totalTicks x 1 region with which to populate the row. */
+      cells?: CellBlock;
+      at: number;
+    }
   | { type: 'rename-actor'; actorId: string; name: string; at: number }
   | { type: 'move-row'; actorId: string; rows: number; at: number }
   | { type: 'reset-row-order'; at: number }
@@ -119,6 +129,7 @@ export type EditorAction =
   | { type: 'extend-selection'; rows: number; ticks: number }
   | { type: 'copy'; range: CellRange }
   | { type: 'paste'; anchor: CellCoord; at: number }
+  | { type: 'paste-cells'; anchor: CellCoord; cells: CellBlock; at: number }
   | { type: 'clear-cells'; range: CellRange; at: number }
   | { type: 'remove-action'; cell: CellCoord; index: number; at: number }
   | {
@@ -140,8 +151,7 @@ export type EditorAction =
   | { type: 'set-slots'; slots: HotbarSlots }
   | { type: 'swap-slots'; from: number; to: number };
 
-// Maximum temporal gap between coalescing edits to combine them.
-
+/** Maximum temporal gap between coalescing edits to combine them. */
 const COALESCE_WINDOW_MS = 2500;
 
 export function currentDocument(state: EditorState): BlertChartFormat {
@@ -495,14 +505,35 @@ function apply(
       });
 
     case 'add-actor': {
+      if (action.cells !== undefined && action.cells.rows !== 1) {
+        return state;
+      }
+
       const bcf = currentDocument(state);
       const actor: BCFActor = {
         ...action.actor,
         id: unusedActorId(bcf, action.actor.type),
       };
+
+      // NPC rows go above player rows.
+      const rowOrder = bcf.config.rowOrder ?? [];
+      const position =
+        actor.type === 'npc'
+          ? rowOrder.findLastIndex(
+              (actorId) =>
+                bcf.timeline.actors.find((a) => a.id === actorId)?.type ===
+                'npc',
+            ) + 1
+          : undefined;
+
       return apply(state, {
         type: 'update',
-        mutate: (bcf) => addActor(bcf, actor),
+        mutate: (bcf) => {
+          const added = addActor(bcf, actor, position);
+          return action.cells === undefined
+            ? added
+            : pasteCells(added, { actorId: actor.id, tick: 0 }, action.cells);
+        },
         focus: {
           actorId: actor.id,
           tick: state.focus?.tick ?? displayWindow(bcf)[0],
@@ -547,6 +578,44 @@ function apply(
         type: 'update',
         mutate: (bcf) => removeActor(bcf, action.actorId),
         focus: replacementFocus,
+        at: action.at,
+      });
+    }
+
+    case 'replace-actor': {
+      if (action.cells !== undefined && action.cells.rows !== 1) {
+        return state;
+      }
+
+      const bcf = currentDocument(state);
+      const row = (bcf.config.rowOrder ?? []).indexOf(action.actorId);
+      if (row === -1) {
+        return state;
+      }
+
+      const actor: BCFActor = {
+        ...action.actor,
+        id: unusedActorId(bcf, action.actor.type),
+      };
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => {
+          // Add first since the last actor can't be removed.
+          let next = addActor(bcf, actor, row);
+          if (action.cells !== undefined) {
+            next = pasteCells(
+              next,
+              { actorId: actor.id, tick: 0 },
+              action.cells,
+            );
+          }
+          return removeActor(next, action.actorId);
+        },
+        focus:
+          state.focus?.actorId === action.actorId
+            ? { actorId: actor.id, tick: state.focus.tick }
+            : undefined,
+        selection: null,
         at: action.at,
       });
     }
@@ -766,6 +835,13 @@ function apply(
       });
       return { ...pasted, focus: action.anchor, focusedBy: 'keyboard' };
     }
+
+    case 'paste-cells':
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => pasteCells(bcf, action.anchor, action.cells),
+        at: action.at,
+      });
 
     case 'clear-cells': {
       const { range } = action;

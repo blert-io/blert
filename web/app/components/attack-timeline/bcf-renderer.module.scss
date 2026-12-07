@@ -37,8 +37,6 @@
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     background: var(--blert-surface-light);
     border-radius: 4px;
     font-size: 0.9em;
@@ -68,6 +66,14 @@
         color: white;
       }
     }
+  }
+
+  .legendName {
+    min-width: 0;
+    padding: 0 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

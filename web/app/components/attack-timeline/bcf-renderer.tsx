@@ -284,14 +284,18 @@ export function BcfRenderer({
             className={className}
             onClick={() => onActorSelect(actorId)}
           >
-            {smallLegend ? actor.name[0] : actor.name}
+            <span className={styles.legendName}>
+              {smallLegend ? actor.name[0] : actor.name}
+            </span>
           </button>
         );
       }
 
       return (
         <div key={actorId} className={className}>
-          {smallLegend ? actor.name[0] : actor.name}
+          <span className={styles.legendName}>
+            {smallLegend ? actor.name[0] : actor.name}
+          </span>
         </div>
       );
     }
@@ -302,7 +306,9 @@ export function BcfRenderer({
           key={actorId}
           className={`${styles.legendParticipant} ${styles.custom}`}
         >
-          {smallLegend ? customRow.name[0] : customRow.name}
+          <span className={styles.legendName}>
+            {smallLegend ? customRow.name[0] : customRow.name}
+          </span>
         </div>
       );
     }

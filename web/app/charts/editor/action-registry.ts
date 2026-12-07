@@ -60,6 +60,9 @@ const UTILITIES: { type: string; aliases?: string[] }[] = [
 
 const NPC_ATTACKS: { type: string; name: string; aliases?: string[] }[] = [
   { type: 'TOB_VERZIK_P1_AUTO', name: 'Verzik P1 auto' },
+  { type: 'TOB_VERZIK_P2_CABBAGE', name: 'Verzik cabbage' },
+  { type: 'TOB_VERZIK_P2_ZAP', name: 'Verzik zap' },
+  { type: 'TOB_VERZIK_P2_PURPLE', name: 'Verzik purple' },
 ];
 
 /** Returns a unique identifier for an action. */

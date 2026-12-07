@@ -205,81 +205,86 @@ $aero-chrome-border: rgba(120, 165, 200, 0.5);
 }
 
 .add {
-  position: relative;
   display: flex;
   flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  height: 3.25rem;
+  gap: 0.5rem;
   margin-top: 2px;
-  padding: 0 0.65rem;
-  border: 1px dashed rgba(var(--blert-font-color-secondary-base), 0.6);
-  border-radius: 6px;
-  background: rgba(var(--blert-surface-dark-base), 0.4);
-  color: var(--blert-font-color-secondary);
-  font: inherit;
-  cursor: pointer;
-  transition: border-color 0.2s ease;
 
-  &:hover {
-    border-color: rgba(var(--blert-purple-base), 0.6);
+  button {
+    flex: 1;
   }
 }
 
-.skeleton {
-  position: absolute;
-  inset: 0 0.65rem;
+.row:has(+ .attached) {
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.attached {
+  margin-top: -0.4rem;
+
+  .form {
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+  }
+}
+
+.form {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem 0.65rem;
+  border: 1px solid var(--blert-divider-color);
+  border-radius: 6px;
+  background: var(--blert-surface-light);
+}
+
+.formHeader {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  opacity: 0.55;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-
-  span {
-    border-radius: 4px;
-    background: rgba(var(--blert-surface-light-base), 0.3);
-  }
-
-  .add:hover & {
-    opacity: 0.85;
-  }
+  justify-content: space-between;
 }
 
-.skeletonSwatch {
-  width: 14px;
-  height: 14px;
+.formHeading {
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
-.skeletonName {
-  width: 6rem;
-  height: 12px;
-  margin-right: auto;
-}
-
-.skeletonMeta {
-  width: 2.75rem;
-  height: 10px;
-}
-
-.addLabel {
-  position: relative;
-  display: inline-flex;
+.param {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.4rem 0.9rem;
+  color: var(--blert-font-color-secondary);
+  font-size: 0.8rem;
+}
+
+.paramInput {
+  width: 4.5rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
   border: 1px solid var(--blert-divider-color);
-  border-radius: 999px;
-  background: var(--blert-panel-background-color);
-  font-size: 0.85rem;
-  white-space: nowrap;
-  transition: color 0.2s ease;
+  border-radius: 5px;
+  background: var(--blert-surface-darker);
+  color: var(--blert-font-color-primary);
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 0.8rem;
+  text-align: right;
+  outline: none;
+  appearance: textfield;
 
-  i {
-    font-size: 0.75rem;
+  &::-webkit-inner-spin-button,
+  &::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
   }
 
-  .add:hover & {
-    color: var(--blert-purple);
+  &:focus {
+    border-color: rgba(var(--blert-purple-base), 0.9);
   }
+}
+
+.submit {
+  align-self: flex-end;
 }

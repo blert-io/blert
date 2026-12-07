@@ -16,6 +16,7 @@ import { ActionIcon } from './action-icon';
 import { actionName, cycleAttack } from './action-registry';
 import { attackCooldown } from './attack-cycle';
 import { DismissButton } from './dismiss-button';
+import { useEditorControls } from './editor-controls';
 import { HotbarSlots } from './editor-state';
 
 import styles from './hotbar.module.scss';
@@ -28,7 +29,6 @@ type HotbarProps = {
   onRespectCooldownsChange: (respectCooldowns: boolean) => void;
   onSelectSlot: (slot: number) => void;
   onSetSlot: (slot: number, action: BCFAction | null) => void;
-  onSlotContextMenu: (slot: number, e: React.MouseEvent) => void;
   onSwapSlots: (from: number, to: number) => void;
   pulse: { at: number; slot: number } | null;
   respectCooldowns: boolean;
@@ -43,12 +43,12 @@ export function Hotbar({
   onRespectCooldownsChange,
   onSelectSlot,
   onSetSlot,
-  onSlotContextMenu,
   onSwapSlots,
   pulse,
   respectCooldowns,
   slots,
 }: HotbarProps) {
+  const controls = useEditorControls();
   const shiftHeld = useModifierKey('Shift');
   const { drag } = useActionDrag();
   const [hovered, setHovered] = useState<number | null>(null);
@@ -79,7 +79,9 @@ export function Hotbar({
               disabled={disabled}
               index={i}
               key={i}
-              onContextMenu={(e) => onSlotContextMenu(i, e)}
+              onContextMenu={(e) =>
+                controls.openMenu({ type: 'slot', slot: i }, e)
+              }
               onHover={(over) => setHovered(over ? i : null)}
               onSelect={() => onSelectSlot(i)}
               onSet={(next) => onSetSlot(i, next)}

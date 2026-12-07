@@ -1,13 +1,19 @@
 'use client';
 
 import { BCFActor, BlertChartFormat } from '@blert/bcf';
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import Button from '@/components/button';
+import Dropdown, { DROPDOWN_FIELD } from '@/components/dropdown';
 import { GLOBAL_TOOLTIP_ID } from '@/components/tooltip';
 import { clamp } from '@/utils/math';
 
 import { placeOf, swallowNextClick } from './action-drag';
 import { DRAG_THRESHOLD_PX } from './constants';
+import { DismissButton } from './dismiss-button';
+import { useEditorControls } from './editor-controls';
+import { NpcTemplateTarget, npcTemplateIntents } from './input';
+import { NpcTemplate, TEMPLATES, npcTemplate } from './npcs';
 
 import styles from './rows-panel.module.scss';
 
@@ -22,33 +28,56 @@ type RowDrag = { boxes: Box[]; dy: number; source: number; target: number };
 type RowsPanelProps = {
   bcf: BlertChartFormat;
   focusedActorId: string | null;
+  npcTemplateForm: {
+    at: number;
+    template: NpcTemplate;
+    target: NpcTemplateTarget;
+  } | null;
   onAddPlayer: () => void;
+  onApplyNpcTemplate: (
+    template: NpcTemplate,
+    target: NpcTemplateTarget,
+    params: Record<string, number>,
+  ) => void;
+  onCloseNpcTemplateForm: () => void;
   onDuplicateActor: (actor: BCFActor) => void;
   onFocusActor: (actorId: string) => void;
   onMoveRow: (actorId: string, rows: number) => void;
   onRemoveActor: (actorId: string) => void;
   onRenameActor: (actorId: string, name: string) => void;
   onRenamingChange: (actorId: string | null) => void;
-  onRowContextMenu: (actorId: string, e: React.MouseEvent) => void;
   renamingActorId: string | null;
 };
 
 export function RowsPanel({
   bcf,
   focusedActorId,
+  npcTemplateForm,
   onAddPlayer,
+  onApplyNpcTemplate,
+  onCloseNpcTemplateForm,
   onDuplicateActor,
   onFocusActor,
   onMoveRow,
   onRemoveActor,
   onRenameActor,
   onRenamingChange,
-  onRowContextMenu,
   renamingActorId,
 }: RowsPanelProps) {
+  const controls = useEditorControls();
   const [drag, setDrag] = useState<RowDrag | null>(null);
   const [committed, setCommitted] = useState(false);
+  const [npcMenuOpen, setNpcMenuOpen] = useState(false);
+  const npcButtonId = useId();
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
+
+  useEffect(() => {
+    if (!npcMenuOpen) {
+      return;
+    }
+    controls.enableShortcuts(false);
+    return () => controls.enableShortcuts(true);
+  }, [controls, npcMenuOpen]);
 
   const actionCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -68,7 +97,13 @@ export function RowsPanel({
   const removable = bcf.timeline.actors.length > 1;
 
   const press = (e: React.PointerEvent, source: number) => {
-    if (e.button !== 0 || e.ctrlKey) {
+    // Drags assume all rows are the same height, which isn't true while a
+    // reset form is open.
+    if (
+      e.button !== 0 ||
+      e.ctrlKey ||
+      npcTemplateForm?.target.type === 'existing'
+    ) {
       return;
     }
 
@@ -143,6 +178,33 @@ export function RowsPanel({
     window.addEventListener('keydown', onKeyDown, true);
   };
 
+  let paramsForm: React.ReactNode = null;
+  if (npcTemplateForm !== null) {
+    const template = npcTemplateForm.template;
+    const target = npcTemplateForm.target;
+    let heading = `Add ${template.label}`;
+    let submitLabel = 'Add';
+    if (target.type === 'existing') {
+      const actor = bcf.timeline.actors.find((a) => a.id === target.actorId);
+      const resetting =
+        actor?.type === 'npc' && npcTemplate(actor.npcId) === template;
+      heading = resetting
+        ? 'Reset attack cycle'
+        : `Change to ${template.label}`;
+      submitLabel = resetting ? 'Reset' : 'Change';
+    }
+    paramsForm = (
+      <ParamsForm
+        heading={heading}
+        key={npcTemplateForm.at}
+        onCancel={onCloseNpcTemplateForm}
+        onSubmit={(params) => onApplyNpcTemplate(template, target, params)}
+        params={template.params}
+        submitLabel={submitLabel}
+      />
+    );
+  }
+
   return (
     <div className={styles.panel}>
       <div className={styles.content}>
@@ -183,89 +245,116 @@ export function RowsPanel({
             );
 
             return (
-              <li
-                className={className}
-                key={actor.id}
-                onContextMenu={(e) => onRowContextMenu(actor.id, e)}
-                ref={(row) => {
-                  if (row !== null) {
-                    rowRefs.current.set(actor.id, row);
-                  }
-                }}
-                style={style}
-              >
-                {actor.id === renamingActorId ? (
-                  <div className={styles.editing}>
-                    {swatch}
-                    <NameInput
-                      name={actor.name}
-                      onCancel={() => onRenamingChange(null)}
-                      onCommit={(name) => onRenameActor(actor.id, name)}
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <button
-                      className={styles.select}
-                      onClick={() => onFocusActor(actor.id)}
-                      onDoubleClick={() => onRenamingChange(actor.id)}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onPointerDown={(e) => press(e, index)}
-                      type="button"
-                    >
-                      <i
-                        className={`fa-solid fa-grip-vertical ${styles.grip}`}
-                      />
+              <Fragment key={actor.id}>
+                <li
+                  className={className}
+                  onContextMenu={(e) => {
+                    onFocusActor(actor.id);
+                    controls.openMenu({ type: 'row', actorId: actor.id }, e);
+                  }}
+                  ref={(row) => {
+                    if (row !== null) {
+                      rowRefs.current.set(actor.id, row);
+                    }
+                  }}
+                  style={style}
+                >
+                  {actor.id === renamingActorId ? (
+                    <div className={styles.editing}>
                       {swatch}
-                      <span className={styles.name}>{actor.name}</span>
-                      <span className={styles.meta}>
-                        {count} {count === 1 ? 'action' : 'actions'}
-                      </span>
-                    </button>
-                    <div className={styles.actions}>
-                      <IconButton
-                        icon="fa-pen"
-                        label="Rename"
-                        onClick={() => onRenamingChange(actor.id)}
-                        tooltip="Rename (F2)"
-                      />
-                      <IconButton
-                        icon="fa-clone"
-                        label="Duplicate row"
-                        onClick={() => onDuplicateActor(actor)}
-                        tooltip="Duplicate row"
-                      />
-                      <IconButton
-                        className={styles.remove}
-                        disabled={!removable}
-                        icon="fa-trash-can"
-                        label="Remove row"
-                        onClick={() => onRemoveActor(actor.id)}
-                        tooltip="Remove row"
+                      <NameInput
+                        name={actor.name}
+                        onCancel={() => onRenamingChange(null)}
+                        onCommit={(name) => onRenameActor(actor.id, name)}
                       />
                     </div>
-                  </>
-                )}
-              </li>
+                  ) : (
+                    <>
+                      <button
+                        className={styles.select}
+                        onClick={() => onFocusActor(actor.id)}
+                        onDoubleClick={() => onRenamingChange(actor.id)}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onPointerDown={(e) => press(e, index)}
+                        type="button"
+                      >
+                        <i
+                          className={`fa-solid fa-grip-vertical ${styles.grip}`}
+                        />
+                        {swatch}
+                        <span className={styles.name}>{actor.name}</span>
+                        <span className={styles.meta}>
+                          {count} {count === 1 ? 'action' : 'actions'}
+                        </span>
+                      </button>
+                      <div className={styles.actions}>
+                        <IconButton
+                          icon="fa-pen"
+                          label="Rename"
+                          onClick={() => onRenamingChange(actor.id)}
+                          tooltip="Rename (F2)"
+                        />
+                        <IconButton
+                          icon="fa-clone"
+                          label="Duplicate row"
+                          onClick={() => onDuplicateActor(actor)}
+                          tooltip="Duplicate row"
+                        />
+                        <IconButton
+                          className={styles.remove}
+                          disabled={!removable}
+                          icon="fa-trash-can"
+                          label="Remove row"
+                          onClick={() => onRemoveActor(actor.id)}
+                          tooltip="Remove row"
+                        />
+                      </div>
+                    </>
+                  )}
+                </li>
+                {npcTemplateForm?.target.type === 'existing' &&
+                  npcTemplateForm.target.actorId === actor.id && (
+                    <li className={styles.attached}>{paramsForm}</li>
+                  )}
+              </Fragment>
             );
           })}
         </ul>
-        <button
-          className={styles.add}
-          onClick={onAddPlayer}
-          onMouseDown={(e) => e.preventDefault()}
-          type="button"
-        >
-          <span className={styles.skeleton}>
-            <span className={styles.skeletonSwatch} />
-            <span className={styles.skeletonName} />
-            <span className={styles.skeletonMeta} />
-          </span>
-          <span className={styles.addLabel}>
-            <i className="fa-solid fa-plus" />
-            Add player
-          </span>
-        </button>
+        {npcTemplateForm?.target.type === 'new' ? (
+          paramsForm
+        ) : (
+          <div className={styles.add}>
+            <Button onClick={onAddPlayer} simple>
+              <i className="fa-solid fa-plus" />
+              Player
+            </Button>
+            <Dropdown
+              items={TEMPLATES.map((template) => ({
+                label: template.label,
+                customAction: () => {
+                  const at = Date.now();
+                  controls.runIntents(
+                    npcTemplateIntents(bcf, template, { type: 'new' }, at),
+                    at,
+                  );
+                },
+              }))}
+              onClose={() => setNpcMenuOpen(false)}
+              open={npcMenuOpen}
+              targetId={npcButtonId}
+            >
+              <Button
+                className={DROPDOWN_FIELD}
+                id={npcButtonId}
+                onClick={() => setNpcMenuOpen(!npcMenuOpen)}
+                simple
+              >
+                <i className="fa-solid fa-plus" />
+                NPC
+              </Button>
+            </Dropdown>
+          </div>
+        )}
       </div>
       <p className={styles.hint}>
         Drag to reorder · Double-click a name to rename
@@ -347,5 +436,72 @@ function NameInput({ name, onCancel, onCommit }: NameInputProps) {
       type="text"
       value={text}
     />
+  );
+}
+
+type ParamsFormProps = {
+  heading: string;
+  onCancel: () => void;
+  onSubmit: (params: Record<string, number>) => void;
+  params: NpcTemplate['params'];
+  submitLabel: string;
+};
+
+function ParamsForm({
+  heading,
+  onCancel,
+  onSubmit,
+  params,
+  submitLabel,
+}: ParamsFormProps) {
+  const [values, setValues] = useState(() =>
+    params.map((param) => String(param.default ?? '')),
+  );
+  const valid = values.every(
+    (value) => value.trim() !== '' && Number.isInteger(Number(value)),
+  );
+
+  return (
+    <form
+      className={styles.form}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          onCancel();
+        }
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(
+          Object.fromEntries(
+            params.map((param, i) => [param.name, Number(values[i])]),
+          ),
+        );
+      }}
+    >
+      <div className={styles.formHeader}>
+        <span className={styles.formHeading}>{heading}</span>
+        <DismissButton label="Cancel" onClick={onCancel} />
+      </div>
+      {params.map((param, i) => (
+        <label className={styles.param} key={param.name}>
+          {param.label}
+          <input
+            autoFocus={i === 0}
+            className={styles.paramInput}
+            onChange={(e) =>
+              setValues(
+                values.map((value, j) => (j === i ? e.target.value : value)),
+              )
+            }
+            onFocus={(e) => e.currentTarget.select()}
+            type="number"
+            value={values[i]}
+          />
+        </label>
+      ))}
+      <Button className={styles.submit} disabled={!valid} type="submit">
+        {submitLabel}
+      </Button>
+    </form>
   );
 }
