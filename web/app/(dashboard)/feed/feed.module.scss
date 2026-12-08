@@ -227,7 +227,7 @@
   color: var(--blert-font-color-secondary);
   text-decoration: none;
 
-  &:hover {
+  &:any-link:hover {
     color: var(--blert-purple);
     text-decoration: underline;
   }

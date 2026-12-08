@@ -26,6 +26,17 @@ export function isValidRsn(name: string): boolean {
   return RSN_REGEX.test(name);
 }
 
+// `#` is not a valid RSN character, so an anonymous name is never valid.
+const ANONYMOUS_PLAYER_REGEX = /^Player#\d+$/;
+
+export function anonymousPlayerName(orb: number): string {
+  return `Player#${orb + 1}`;
+}
+
+export function isAnonymousPlayerName(name: string): boolean {
+  return ANONYMOUS_PLAYER_REGEX.test(name);
+}
+
 export type Player = {
   username: string;
   normalizedUsername: string;

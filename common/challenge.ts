@@ -202,6 +202,44 @@ export interface TfaBoss extends StageData {
   deaths: string[];
 }
 
+/**
+ * Replaces every player name in a challenge's stage data, in place.
+ *
+ * @param challenge The challenge to modify.
+ * @param rename Returns the replacement for a player name.
+ */
+export function renameStageDataPlayers(
+  challenge: Challenge,
+  rename: (name: string) => string,
+): void {
+  switch (challenge.type) {
+    case ChallengeType.TOB: {
+      const rooms = (challenge as TobRaid).tobRooms;
+      for (const room of Object.values(rooms)) {
+        if (room !== null) {
+          room.deaths = room.deaths.map(rename);
+        }
+      }
+      if (rooms.sotetseg !== null) {
+        const { maze1Chosen, maze2Chosen } = rooms.sotetseg;
+        if (maze1Chosen !== null) {
+          rooms.sotetseg.maze1Chosen = rename(maze1Chosen);
+        }
+        if (maze2Chosen !== null) {
+          rooms.sotetseg.maze2Chosen = rename(maze2Chosen);
+        }
+      }
+      break;
+    }
+
+    case ChallengeType.TFA:
+      for (const boss of (challenge as TfaRaid).tfa.bosses) {
+        boss.deaths = boss.deaths.map(rename);
+      }
+      break;
+  }
+}
+
 export type ColosseumData = {
   handicaps: Handicap[];
   waves: ColosseumWave[];

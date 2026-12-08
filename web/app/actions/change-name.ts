@@ -42,7 +42,7 @@ export async function submitNameChangeForm(
   const [player] = await sql<[{ id: number; username: string }?]>`
     SELECT id, username
     FROM players
-    WHERE normalized_username = ${normalizeRsn(oldName)}
+    WHERE normalized_username = ${normalizeRsn(oldName)} AND NOT anonymized
   `;
 
   if (!player) {
@@ -130,6 +130,12 @@ export async function getNameChanges(
   const searchClause = hasQuery
     ? sql`AND (old_name ILIKE ${`%${escaped}%`} OR new_name ILIKE ${`%${escaped}%`})`
     : sql``;
+  const anonymizedClause = sql`
+    AND NOT EXISTS (
+      SELECT 1 FROM players
+      WHERE players.id = name_changes.player_id AND players.anonymized
+    )
+  `;
 
   pageSize = Number.isFinite(pageSize)
     ? clamp(Math.trunc(pageSize), 1, MAX_PAGE_SIZE)
@@ -164,6 +170,7 @@ export async function getNameChanges(
       FROM name_changes
       WHERE hidden_from_feed = FALSE
         ${searchClause}
+        ${anonymizedClause}
         ${
           cursorAt !== null
             ? sql`AND (
@@ -181,6 +188,7 @@ export async function getNameChanges(
           FROM name_changes
           WHERE hidden_from_feed = FALSE
             ${searchClause}
+            ${anonymizedClause}
         `.then(([row]) => row.total)
       : Promise.resolve(0),
   ]);
@@ -222,6 +230,7 @@ export async function getNameChangesForPlayer(
     FROM name_changes nc
     JOIN players p ON nc.player_id = p.id
     WHERE p.normalized_username = ${normalizeRsn(username)}
+      AND NOT p.anonymized
       AND nc.status = ${NameChangeStatus.ACCEPTED}
       AND nc.hidden_from_profile = FALSE
     ORDER BY nc.effective_from DESC

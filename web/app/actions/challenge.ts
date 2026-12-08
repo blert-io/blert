@@ -35,6 +35,7 @@ import {
   TobRaid,
   WaveSpawn,
   allSplitModes,
+  anonymousPlayerName,
   camelToSnake,
   generalizeSplit,
   handicapBase,
@@ -43,6 +44,8 @@ import {
   isTfaStage,
   normalizeRsn,
   protoToJsonEvent,
+  renameEventPlayers,
+  renameStageDataPlayers,
   snakeToCamel,
   snakeToCamelObject,
   stagesForChallenge,
@@ -88,6 +91,43 @@ import {
 
 type ChallengeRowWithSessionUuid = ChallengeRow & { session_uuid: string };
 
+type ChallengePlayerNameRow = {
+  username: string;
+  current_username: string;
+  orb: number;
+  anonymized: boolean;
+};
+
+function rowToPlayerNames(
+  row: ChallengePlayerNameRow,
+): PlayerWithCurrentUsername {
+  if (row.anonymized) {
+    const name = anonymousPlayerName(row.orb);
+    return { username: name, currentUsername: name };
+  }
+  return { username: row.username, currentUsername: row.current_username };
+}
+
+/**
+ * Returns a map of normalized to anonymized names for a list of players.
+ * Only players who are anonymized are in the map.
+ */
+function rowsToAnonymousNames(
+  rows: Omit<ChallengePlayerNameRow, 'current_username'>[],
+): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    if (row.anonymized) {
+      names.set(normalizeRsn(row.username), anonymousPlayerName(row.orb));
+    }
+  }
+  return names;
+}
+
+function anonymizeName(names: Map<string, string>, name: string): string {
+  return names.get(normalizeRsn(name)) ?? name;
+}
+
 /**
  * Fetches the challenge with the specific ID from the database.
  *
@@ -116,18 +156,18 @@ export async function loadChallenge(
   }
 
   const playersQuery = sql<
-    {
-      username: string;
+    (ChallengePlayerNameRow & {
       primary_gear: PrimaryMeleeGear;
       stage_deaths: Stage[];
-      current_username: string;
-    }[]
+    })[]
   >`
     SELECT
       challenge_players.username,
+      challenge_players.orb,
       challenge_players.primary_gear,
       challenge_players.stage_deaths,
-      players.username as current_username
+      players.username as current_username,
+      players.anonymized
     FROM
       challenge_players JOIN players ON challenge_players.player_id = players.id
     WHERE challenge_id = ${rawChallenge.id}
@@ -161,8 +201,7 @@ export async function loadChallenge(
     overallTicks: rawChallenge.overall_ticks,
     totalDeaths: rawChallenge.total_deaths,
     party: players.map((p) => ({
-      username: p.username,
-      currentUsername: p.current_username,
+      ...rowToPlayerNames(p),
       primaryGear: p.primary_gear,
       deaths: p.stage_deaths,
     })),
@@ -271,6 +310,13 @@ export async function loadChallenge(
         }
       });
       break;
+  }
+
+  const anonymousNames = rowsToAnonymousNames(players);
+  if (anonymousNames.size > 0) {
+    renameStageDataPlayers(challenge, (name) =>
+      anonymizeName(anonymousNames, name),
+    );
   }
 
   return challenge;
@@ -1073,6 +1119,7 @@ function applyFilters(
           JOIN players ON challenge_players.player_id = players.id
           WHERE challenge_players.challenge_id = challenges.id
           AND players.normalized_username = ${normalizeRsn(username)}
+          AND NOT players.anonymized
         )`,
       );
     } else {
@@ -1084,6 +1131,7 @@ function applyFilters(
           JOIN challenge_players ON challenges.id = challenge_players.challenge_id
           JOIN players ON challenge_players.player_id = players.id
           WHERE players.normalized_username = ANY(${query.party.map(normalizeRsn)})
+            AND NOT players.anonymized
           GROUP BY challenges.id
           HAVING COUNT(*) = ${query.party.length}
         ) challenges`;
@@ -1094,6 +1142,7 @@ function applyFilters(
           JOIN challenge_players ON challenges.id = challenge_players.challenge_id
           JOIN players ON challenge_players.player_id = players.id
           WHERE players.normalized_username = ANY(${query.party.map(normalizeRsn)})
+            AND NOT players.anonymized
         ) challenges`;
       }
       baseTableIsSubquery = true;
@@ -1403,20 +1452,18 @@ export async function findChallenges(
 
   loadPromises.push(
     sql<
-      {
+      (ChallengePlayerNameRow & {
         challenge_id: number;
-        username: string;
         stage_deaths: Stage[];
-        current_username: string;
         primary_gear: PrimaryMeleeGear;
-        orb: number;
-      }[]
+      })[]
     >`
       SELECT
         challenge_id,
         challenge_players.username AS username,
         challenge_players.stage_deaths,
         players.username AS current_username,
+        players.anonymized,
         primary_gear,
         orb
       FROM challenge_players
@@ -1427,8 +1474,7 @@ export async function findChallenges(
       players.forEach((p) => {
         extra[p.challenge_id].party ??= [];
         extra[p.challenge_id].party!.push({
-          username: p.username,
-          currentUsername: p.current_username,
+          ...rowToPlayerNames(p),
           primaryGear: p.primary_gear,
           deaths: p.stage_deaths,
         });
@@ -1764,6 +1810,13 @@ export async function aggregateChallenges<
             name: 'username',
           },
         });
+        conditions.push(sql`
+          NOT EXISTS (
+            SELECT 1 FROM players anonymized_players
+            WHERE anonymized_players.id = ${sqlTable}.player_id
+              AND anonymized_players.anonymized
+          )
+        `);
       } else {
         groupFields.push({ renamed: f, expression: column });
       }
@@ -2091,6 +2144,7 @@ function sessionFilters(query: SessionQuery): {
             JOIN players p ON p.id = cp.player_id
             JOIN challenges c ON c.id = cp.challenge_id
             WHERE p.normalized_username = ${normalizeRsn(query.party[0])}
+              AND NOT p.anonymized
           )
         `,
       );
@@ -2103,6 +2157,7 @@ function sessionFilters(query: SessionQuery): {
             JOIN players p ON p.id = cp.player_id
             JOIN challenges c ON c.id = cp.challenge_id
             WHERE p.normalized_username = ANY(${query.party.map(normalizeRsn)})
+              AND NOT p.anonymized
             GROUP BY c.id
             HAVING COUNT(*) = ${query.party.length}
           )
@@ -2290,20 +2345,22 @@ export async function loadSessionWithStats(
   }, {});
 
   const challengePlayersQuery = sql<
-    {
+    (ChallengePlayerNameRow & {
       challenge_id: number;
-      username: string;
+      player_id: number;
       stage_deaths: Stage[];
       primary_gear: PrimaryMeleeGear;
-      current_username: string;
-    }[]
+    })[]
   >`
     SELECT
       cp.challenge_id,
+      cp.player_id,
       cp.username,
+      cp.orb,
       cp.stage_deaths,
       cp.primary_gear,
-      p.username AS current_username
+      p.username AS current_username,
+      p.anonymized
     FROM challenge_players cp
     JOIN players p ON p.id = cp.player_id
     WHERE cp.challenge_id = ANY(${challengeIds})
@@ -2323,14 +2380,20 @@ export async function loadSessionWithStats(
   `;
 
   const personalBestsQuery = sql<
-    { username: string; challenge_id: number; type: SplitType; ticks: number }[]
+    {
+      player_id: number;
+      challenge_id: number;
+      type: SplitType;
+      ticks: number;
+    }[]
   >`
-    SELECT p.username, cs.challenge_id, cs.type, cs.ticks
+    SELECT pbh.player_id, cs.challenge_id, cs.type, cs.ticks
     FROM personal_best_history pbh
     JOIN challenge_splits cs ON pbh.challenge_split_id = cs.id
     JOIN players p ON p.id = pbh.player_id
     WHERE cs.challenge_id = ANY(${challengeIds})
       AND cs.type = ANY(${RELEVANT_PB_SPLITS})
+      AND NOT p.anonymized
     ORDER BY pbh.created_at ASC
   `;
 
@@ -2349,19 +2412,30 @@ export async function loadSessionWithStats(
     challengeStatsAttach,
   ]);
 
+  // Names each player has in the party of each challenge, by player ID.
+  const partyNamesByChallenge = new Map<number, Map<number, string>>();
+
   for (const player of challengePlayers) {
+    const names = rowToPlayerNames(player);
     extraChallengeData[player.challenge_id].party.push({
-      username: player.username,
-      currentUsername: player.current_username,
+      ...names,
       primaryGear: player.primary_gear,
       deaths: player.stage_deaths,
     });
+
+    let partyNames = partyNamesByChallenge.get(player.challenge_id);
+    if (partyNames === undefined) {
+      partyNames = new Map();
+      partyNamesByChallenge.set(player.challenge_id, partyNames);
+    }
+    partyNames.set(player.player_id, names.username);
   }
 
   // Use the first challenge's party as the canonical session party.
-  const party = extraChallengeData[rawChallenges[0].id].party.map(
-    (p) => p.username,
+  const partyPlayers = challengePlayers.filter(
+    (cp) => cp.challenge_id === rawChallenges[0].id,
   );
+  const party = partyPlayers.map((cp) => rowToPlayerNames(cp).username);
 
   for (const split of challengeSplits) {
     extraChallengeData[split.challenge_id].splits[split.type] = {
@@ -2370,19 +2444,26 @@ export async function loadSessionWithStats(
     };
   }
 
-  const pbsByPlayer = new Map<string, Map<SplitType, number>>(
-    party.map((p) => [p, new Map()]),
+  const pbsByPlayerId = new Map<number, Map<SplitType, number>>(
+    partyPlayers.map((cp) => [cp.player_id, new Map()]),
   );
 
   for (const pb of personalBests) {
+    const player = partyNamesByChallenge
+      .get(pb.challenge_id)
+      ?.get(pb.player_id);
+    if (player === undefined) {
+      continue;
+    }
+
     extraChallengeData[pb.challenge_id].personalBests.push({
-      player: pb.username,
+      player,
       type: pb.type,
       ticks: pb.ticks,
     });
 
     // PB rows are sorted by creation date, so the latest row is the fastest.
-    pbsByPlayer.get(pb.username)?.set(pb.type, pb.ticks);
+    pbsByPlayerId.get(pb.player_id)?.set(pb.type, pb.ticks);
   }
 
   const challenges: SessionChallenge[] = rawChallenges.map((c) => ({
@@ -2400,28 +2481,33 @@ export async function loadSessionWithStats(
     ...extraChallengeData[c.id],
   }));
 
-  const statsForPlayer: Record<string, SessionPlayerStats> = {};
-  for (const cp of challengePlayers) {
-    if (!statsForPlayer[cp.username]) {
-      statsForPlayer[cp.username] = {
-        username: cp.username,
+  const statsByPlayerId = new Map<number, SessionPlayerStats>(
+    partyPlayers.map((cp, i) => [
+      cp.player_id,
+      {
+        username: party[i],
         deaths: 0,
         deathsByStage: {},
         personalBests: Array.from(
-          pbsByPlayer.get(cp.username)?.entries() ?? [],
+          pbsByPlayerId.get(cp.player_id)?.entries() ?? [],
         ).map(([type, ticks]) => ({
           type,
           ticks,
         })),
-      };
+      },
+    ]),
+  );
+
+  for (const cp of challengePlayers) {
+    const playerStats = statsByPlayerId.get(cp.player_id);
+    if (playerStats === undefined) {
+      continue;
     }
 
-    statsForPlayer[cp.username].deaths += cp.stage_deaths.length;
+    playerStats.deaths += cp.stage_deaths.length;
     for (const stage of cp.stage_deaths) {
-      if (!statsForPlayer[cp.username].deathsByStage[stage]) {
-        statsForPlayer[cp.username].deathsByStage[stage] = 0;
-      }
-      statsForPlayer[cp.username].deathsByStage[stage]++;
+      playerStats.deathsByStage[stage] =
+        (playerStats.deathsByStage[stage] ?? 0) + 1;
     }
   }
 
@@ -2438,10 +2524,9 @@ export async function loadSessionWithStats(
     maxCompletionTicks: 0,
     avgCompletionTicks: 0,
     // The number of unique personal bests across the team.
-    personalBests: Object.values(statsForPlayer).reduce(
-      (acc, player) => acc + player.personalBests.length,
-      0,
-    ),
+    personalBests: statsByPlayerId
+      .values()
+      .reduce((acc, player) => acc + player.personalBests.length, 0),
   };
   let totalCompletionTicks = 0;
   let completionsWithTime = 0;
@@ -2497,7 +2582,7 @@ export async function loadSessionWithStats(
     party,
     challenges,
     stats,
-    playerStats: party.map((username) => statsForPlayer[username]),
+    playerStats: partyPlayers.map((cp) => statsByPlayerId.get(cp.player_id)!),
   };
 
   return session;
@@ -2721,7 +2806,10 @@ function sessionGroupingFieldToDb(field: string): GroupField {
             )
           ) party`,
           // Sessions with no challenges aggregate to NULL; ignore them.
-          on: sql`party.ids IS NOT NULL`,
+          on: sql`
+            party.ids IS NOT NULL
+            AND NOT (party.ids && ARRAY(SELECT id FROM players WHERE anonymized))
+          `,
           tableName: 'party',
         },
         label: {
@@ -2929,12 +3017,14 @@ async function loadChallengeParties(
   challengeIds: number[],
 ): Promise<Record<number, PlayerWithCurrentUsername[]>> {
   const players = await sql<
-    { challenge_id: number; username: string; current_username: string }[]
+    (ChallengePlayerNameRow & { challenge_id: number })[]
   >`
     SELECT
       challenge_players.challenge_id,
       challenge_players.username,
-      players.username AS current_username
+      challenge_players.orb,
+      players.username AS current_username,
+      players.anonymized
     FROM challenge_players
     JOIN players ON challenge_players.player_id = players.id
     WHERE challenge_players.challenge_id = ANY(${challengeIds})
@@ -2944,10 +3034,7 @@ async function loadChallengeParties(
   return players.reduce<Record<number, PlayerWithCurrentUsername[]>>(
     (acc, player) => {
       acc[player.challenge_id] ??= [];
-      acc[player.challenge_id].push({
-        username: player.username,
-        currentUsername: player.current_username,
-      });
+      acc[player.challenge_id].push(rowToPlayerNames(player));
       return acc;
     },
     {},
@@ -2976,15 +3063,34 @@ export async function loadEventsForStage(
   }
 
   try {
-    const protos = await dataRepository.loadStageEvents(
-      challengeId,
-      stage,
-      attempt,
-    );
-    const events = protos.map(protoToJsonEvent);
+    const [protos, anonymizedPlayers] = await Promise.all([
+      dataRepository.loadStageEvents(challengeId, stage, attempt),
+      sql<Omit<ChallengePlayerNameRow, 'current_username'>[]>`
+        SELECT
+          challenge_players.username,
+          challenge_players.orb,
+          players.anonymized
+        FROM challenges
+        JOIN challenge_players ON challenge_players.challenge_id = challenges.id
+        JOIN players ON players.id = challenge_players.player_id
+        WHERE challenges.uuid = ${challengeId} AND players.anonymized
+      `,
+    ]);
+
+    let events = protos.map(protoToJsonEvent);
     if (type !== undefined) {
-      return events.filter((e) => e.type === type);
+      events = events.filter((e) => e.type === type);
     }
+
+    const anonymousNames = rowsToAnonymousNames(anonymizedPlayers);
+    if (anonymousNames.size > 0) {
+      for (const event of events) {
+        renameEventPlayers(event, (name) =>
+          anonymizeName(anonymousNames, name),
+        );
+      }
+    }
+
     return events;
   } catch (e) {
     if (e instanceof DataRepository.NotFound) {
@@ -3028,6 +3134,7 @@ export const loadPlayerWithStats = cache(
       FROM players
       LEFT JOIN player_stats ON players.id = player_stats.player_id
       WHERE players.normalized_username = ${normalizeRsn(username)}
+        AND NOT players.anonymized
       ORDER BY player_stats.date DESC
       LIMIT 1
     `;
@@ -3136,6 +3243,7 @@ export const loadPbsForPlayer = cache(
         SELECT id
         FROM players
         WHERE normalized_username = ${normalizeRsn(username)}
+          AND NOT anonymized
         LIMIT 1
       ),
       latest_pbs AS (
@@ -3569,6 +3677,7 @@ export async function getPlayerStatsHistory(
 ): Promise<Partial<PlayerStats>[]> {
   const conditions: postgres.Fragment[] = [
     sql`players.normalized_username = ${normalizeRsn(username)}`,
+    sql`NOT players.anonymized`,
   ];
   const fields: postgres.Fragment[] = [];
 
@@ -3646,7 +3755,12 @@ export async function loadPlayerNetwork(options: PlayerNetworkOptions) {
     minChallengesTogether = 5,
   } = options;
 
-  const conditions: postgres.Fragment[] = [];
+  const conditions: postgres.Fragment[] = [
+    sql`NOT (
+      ARRAY[player_id_1, player_id_2]
+      && ARRAY(SELECT id FROM players WHERE anonymized)
+    )`,
+  ];
   if (type) {
     conditions.push(sql`challenge_type = ${type}`);
   }
@@ -3732,7 +3846,9 @@ export async function topPartnersForPlayer(
   } = options;
 
   const playerId = await sql<{ id: number }[]>`
-    SELECT id FROM players WHERE normalized_username = ${normalizeRsn(username)}
+    SELECT id
+    FROM players
+    WHERE normalized_username = ${normalizeRsn(username)} AND NOT anonymized
   `.then((rows) => rows[0]?.id);
 
   if (!playerId) {
@@ -3755,6 +3871,10 @@ export async function topPartnersForPlayer(
     FROM mv_daily_player_pairs
     WHERE
       (${playerId} IN (player_id_1, player_id_2))
+      AND NOT (
+        ARRAY[player_id_1, player_id_2]
+        && ARRAY(SELECT id FROM players WHERE anonymized)
+      )
       ${type ? sql`AND challenge_type = ${type}` : sql``}
       ${mode ? sql`AND challenge_mode = ${mode}` : sql``}
       ${scale ? sql`AND challenge_scale = ANY(${scale})` : sql``}

@@ -246,7 +246,7 @@
     color: inherit;
     transition: all 0.2s ease;
 
-    &:hover {
+    &:any-link:hover {
       background: var(--blert-surface-light);
       border-color: rgba(var(--blert-purple-base), 0.8);
     }
@@ -254,7 +254,7 @@
     :global([data-theme='aero']) & {
       @include aeroWell;
 
-      &:hover {
+      &:any-link:hover {
         background: rgba(255, 255, 255, 0.9);
         border-color: rgba(var(--blert-purple-base), 0.5);
       }

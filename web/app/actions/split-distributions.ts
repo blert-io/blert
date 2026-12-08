@@ -113,7 +113,7 @@ export async function getFilteredSplitDistributions(
     SELECT cp.challenge_id AS id
     FROM challenge_players cp
     JOIN players p ON p.id = cp.player_id
-    WHERE p.normalized_username = ANY(${normalizedParty})
+    WHERE p.normalized_username = ANY(${normalizedParty}) AND NOT p.anonymized
     GROUP BY cp.challenge_id
     HAVING COUNT(DISTINCT cp.player_id) = ${party.length}
   `;

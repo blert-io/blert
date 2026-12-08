@@ -138,6 +138,7 @@ export async function playerActivityByHour(username: string, startTime: Date) {
     JOIN challenge_players cp ON c.id = cp.challenge_id
     JOIN players p ON cp.player_id = p.id
     WHERE p.normalized_username = ${normalizeRsn(username)}
+      AND NOT p.anonymized
       AND c.start_time >= ${startTime}
   `;
 

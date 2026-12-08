@@ -4,6 +4,7 @@ import {
   Challenge,
   ChallengeStatus,
   Event,
+  isAnonymousPlayerName,
   protoToJsonEvent,
   Stage,
 } from '@blert/common';
@@ -80,6 +81,10 @@ export default function LiveChallengeProvider({
 
   const challengeId = challenge?.uuid;
   const challengeStatus = challenge?.status;
+
+  // Skip requesting live streams for anonymized players.
+  const hasAnonymousPlayer =
+    challenge?.party.some((p) => isAnonymousPlayerName(p.username)) ?? false;
 
   const connect = useCallback(
     (id: string, stage: Stage | null) => {
@@ -344,7 +349,8 @@ export default function LiveChallengeProvider({
     if (
       !LIVE_SERVER_URL ||
       challengeId === undefined ||
-      challengeStatus !== ChallengeStatus.IN_PROGRESS
+      challengeStatus !== ChallengeStatus.IN_PROGRESS ||
+      hasAnonymousPlayer
     ) {
       setState(DEFAULT_LIVE_STATE);
       return;
@@ -356,7 +362,14 @@ export default function LiveChallengeProvider({
       source.close();
       clearTimeout(shutdownTimerRef.current);
     };
-  }, [challengeId, challengeStatus, connect, requestedStage, reconnectTrigger]);
+  }, [
+    challengeId,
+    challengeStatus,
+    connect,
+    hasAnonymousPlayer,
+    requestedStage,
+    reconnectTrigger,
+  ]);
 
   const pendingRefreshRef = useRef(pendingRefresh);
   pendingRefreshRef.current = pendingRefresh;

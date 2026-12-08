@@ -1,3 +1,4 @@
+import { isAnonymousPlayerName } from '@blert/common';
 import Link from 'next/link';
 import { MouseEventHandler } from 'react';
 
@@ -20,6 +21,10 @@ export function PlayerLink({
   children,
   onClick,
 }: PlayerLinkProps) {
+  if (isAnonymousPlayerName(username)) {
+    return <span className={className}>{children ?? username}</span>;
+  }
+
   return (
     <Link
       href={playerUrl(username)}
@@ -44,6 +49,10 @@ export function PlayerTooltipWrapper({
   className,
   children,
 }: PlayerTooltipWrapperProps) {
+  if (isAnonymousPlayerName(username)) {
+    return <span className={className}>{children}</span>;
+  }
+
   return (
     <span
       className={className}
