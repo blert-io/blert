@@ -115,11 +115,11 @@ export default function RootLayout({
             <EmailVerificationBanner />
             <div className={styles.pageParentContent}>{children}</div>
           </LayoutContent>
+          <PlayerLinkTooltip />
         </Providers>
         <Tooltip maxWidth={360} tooltipId={GLOBAL_TOOLTIP_ID}>
           <div />
         </Tooltip>
-        <PlayerLinkTooltip />
         {process.env.NODE_ENV === 'production' &&
           process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID &&
           process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL && (
