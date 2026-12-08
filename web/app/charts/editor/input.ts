@@ -1,9 +1,11 @@
 import {
   BCFAction,
+  BCFNpcActor,
   BCFResolver,
   BlertChartFormat,
   actorTypeSupportsAction,
 } from '@blert/bcf';
+import { getNpcDefinition } from '@blert/common';
 
 import { PointerHit } from '@/components/attack-timeline';
 import { clamp } from '@/utils/math';
@@ -28,6 +30,7 @@ import {
   rowRange,
   tickRange,
 } from './editor-state';
+import { NpcTemplate, evaluateNpcTemplate, npcTemplate } from './npcs';
 
 export type Keypress = {
   altKey: boolean;
@@ -96,9 +99,17 @@ export type PressContext = {
   selection: CellRange | null;
 };
 
+export type NpcTemplateTarget =
+  { type: 'new' } | { type: 'existing'; actorId: string };
+
 /** A request to modify the editor's UI rather than the document. */
 type ChromeIntent =
   | { type: 'open-menu'; target: MenuTarget }
+  | {
+      type: 'open-npc-template';
+      template: NpcTemplate;
+      target: NpcTemplateTarget;
+    }
   | { type: 'open-search' }
   | { type: 'reject-move'; range: CellRange; delta: CellDelta }
   | { type: 'reject-slot'; focus: CellCoord; invalid: boolean; slot: number }
@@ -638,6 +649,50 @@ export function hitToMenuTarget(
     range: { start: cell, end: cell },
     actorId: cell.actorId,
   };
+}
+
+/** Returns the action that applies `template` to `target`. */
+export function npcTemplateAction(
+  bcf: BlertChartFormat,
+  template: NpcTemplate,
+  target: NpcTemplateTarget,
+  params: Record<string, number>,
+  at: number,
+): EditorAction {
+  const cells = evaluateNpcTemplate(template, params, bcf.config.totalTicks);
+  const actor: Omit<BCFNpcActor, 'id'> = {
+    type: 'npc',
+    npcId: template.npcId,
+    name: getNpcDefinition(template.npcId)?.shortName ?? template.label,
+  };
+  if (target.type === 'new') {
+    return { type: 'add-actor', actor, cells, at };
+  }
+
+  const existing = bcf.timeline.actors.find((a) => a.id === target.actorId);
+  if (existing?.type === 'npc' && npcTemplate(existing.npcId) === template) {
+    return {
+      type: 'paste-cells',
+      anchor: { actorId: target.actorId, tick: 0 },
+      cells,
+      at,
+    };
+  }
+  return { type: 'replace-actor', actorId: target.actorId, actor, cells, at };
+}
+
+/** Returns the editor intents required to apply `template` to `target`. */
+export function npcTemplateIntents(
+  bcf: BlertChartFormat,
+  template: NpcTemplate,
+  target: NpcTemplateTarget,
+  at: number,
+): Intent[] {
+  if (template.params.length > 0) {
+    // User needs to enter params.
+    return [{ type: 'open-npc-template', template, target }];
+  }
+  return [npcTemplateAction(bcf, template, target, {}, at)];
 }
 
 /**

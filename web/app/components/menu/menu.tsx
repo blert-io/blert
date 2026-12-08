@@ -548,6 +548,10 @@ export default function Menu(props: MenuProps) {
           }
           break;
         }
+
+        case 'Escape':
+          onClose?.();
+          break;
       }
     };
 

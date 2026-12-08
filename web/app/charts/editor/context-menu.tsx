@@ -1,13 +1,14 @@
 'use client';
 
 import { BCFAction } from '@blert/bcf';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import Menu, { MENU_DIVIDER, MenuItem } from '@/components/menu';
 import { useIsApple } from '@/display';
 
 import { actionName } from './action-registry';
 import { MAX_TICKS } from './constants';
+import { EditorControls, useEditorControls } from './editor-controls';
 import {
   CellCoord,
   CellRange,
@@ -20,11 +21,11 @@ import {
   tickRange,
   unusedPlayerName,
 } from './editor-state';
-import { Intent, MenuTarget } from './input';
+import { Intent, MenuTarget, npcTemplateIntents } from './input';
+import { TEMPLATES, npcTemplate } from './npcs';
 
 type ContextMenuProps = {
   onClose: () => void;
-  onRun: (intents: Intent[], at: number) => void;
   position: { x: number; y: number };
   state: EditorState;
   target: MenuTarget;
@@ -32,15 +33,21 @@ type ContextMenuProps = {
 
 export function ContextMenu({
   onClose,
-  onRun,
   position,
   state,
   target,
 }: ContextMenuProps) {
+  const controls = useEditorControls();
   const isApple = useIsApple();
+
+  useEffect(() => {
+    controls.enableShortcuts(false);
+    return () => controls.enableShortcuts(true);
+  }, [controls]);
+
   const items = useMemo(
-    () => menuItems(state, target, isApple, onRun),
-    [isApple, onRun, state, target],
+    () => menuItems(state, target, isApple, controls.runIntents),
+    [controls, isApple, state, target],
   );
   return <Menu items={items} onClose={onClose} open position={position} />;
 }
@@ -49,7 +56,7 @@ function menuItems(
   state: EditorState,
   target: MenuTarget,
   isApple: boolean,
-  onRun: ContextMenuProps['onRun'],
+  runIntents: EditorControls['runIntents'],
 ): MenuItem[] {
   const modifier = isApple ? '⌘' : 'Ctrl+';
   const bcf = currentDocument(state);
@@ -69,7 +76,7 @@ function menuItems(
       secondary: shortcut,
       customAction: () => {
         const at = Date.now();
-        onRun(intents(at), at);
+        runIntents(intents(at), at);
       },
     };
   };
@@ -135,6 +142,8 @@ function menuItems(
   const rowItems = (actorId: string): MenuItem[] => {
     const row = rowOrder.indexOf(actorId);
     const range = rowRange(bcf, actorId, actorId);
+    const actor = bcf.timeline.actors.find((a) => a.id === actorId);
+    const template = actor?.type === 'npc' ? npcTemplate(actor.npcId) : null;
     return [
       menuItem('Rename', () => [{ type: 'rename-row', actorId }], 'F2'),
       menuItem('Select row', () => [
@@ -153,6 +162,36 @@ function menuItems(
           ? (at) => [{ type: 'move-row', actorId, rows: 1, at }]
           : null,
       ),
+      ...(actor?.type === 'npc'
+        ? [
+            {
+              label: 'Change NPC',
+              subMenu: TEMPLATES.map((choice) => ({
+                ...menuItem(choice.label, (at) =>
+                  npcTemplateIntents(
+                    bcf,
+                    choice,
+                    { type: 'existing', actorId },
+                    at,
+                  ),
+                ),
+                checked: choice === template,
+              })),
+            },
+          ]
+        : []),
+      ...(template === null
+        ? []
+        : [
+            menuItem('Reset attack cycle', (at) =>
+              npcTemplateIntents(
+                bcf,
+                template,
+                { type: 'existing', actorId },
+                at,
+              ),
+            ),
+          ]),
       menuItem(
         'Clear row',
         hasCells(bcf, range)
@@ -183,6 +222,15 @@ function menuItems(
       at,
     },
   ]);
+
+  const addNpcItem: MenuItem = {
+    label: 'Add NPC',
+    subMenu: TEMPLATES.map((template) =>
+      menuItem(template.label, (at) =>
+        npcTemplateIntents(bcf, template, { type: 'new' }, at),
+      ),
+    ),
+  };
 
   const zoomItems: MenuItem[] = [
     menuItem('Zoom in', () => [{ type: 'zoom', delta: 2 }], `${modifier}=`),
@@ -244,6 +292,7 @@ function menuItems(
             `${modifier}A`,
           ),
           addPlayerItem,
+          addNpcItem,
         ],
         zoomItems,
       ];
@@ -305,6 +354,7 @@ function menuItems(
           ? [
               [
                 addPlayerItem,
+                addNpcItem,
                 menuItem('Reset row order', (at) => [
                   { type: 'reset-row-order', at },
                 ]),

@@ -17,6 +17,7 @@ import {
   filterEntries,
 } from './action-registry';
 import { specCost } from './attack-cycle';
+import { useEditorControls } from './editor-controls';
 
 import styles from './palette.module.scss';
 
@@ -64,7 +65,6 @@ function boxOf(tile: HTMLElement): Box {
 
 type PaletteProps = {
   brush: BCFAction | null;
-  onActionContextMenu: (action: BCFAction, e: React.MouseEvent) => void;
   onAddToHotbar: (action: BCFAction) => void;
   onSelect: (action: BCFAction | null) => void;
   searchRef: React.Ref<HTMLInputElement>;
@@ -72,11 +72,11 @@ type PaletteProps = {
 
 export function Palette({
   brush,
-  onActionContextMenu,
   onAddToHotbar,
   onSelect,
   searchRef,
 }: PaletteProps) {
+  const controls = useEditorControls();
   const [tab, setTab] = useState<ActionTab>('attack');
   const [query, setQuery] = useState('');
   const [order, setOrder] = useSetting<PaletteOrder>({
@@ -316,7 +316,12 @@ export function Palette({
               key={entry.key}
               offset={offset}
               onAddToHotbar={onAddToHotbar}
-              onContextMenu={(e) => onActionContextMenu(entry.action, e)}
+              onContextMenu={(e) =>
+                controls.openMenu(
+                  { type: 'palette-action', action: entry.action },
+                  e,
+                )
+              }
               onSelect={onSelect}
               ref={(tile) => {
                 if (tile !== null) {

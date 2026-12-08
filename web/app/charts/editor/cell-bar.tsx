@@ -6,6 +6,7 @@ import { ActionIcon } from './action-icon';
 import { actionName } from './action-registry';
 import { attackCooldown, CooldownConflict } from './attack-cycle';
 import { DismissButton } from './dismiss-button';
+import { useEditorControls } from './editor-controls';
 import { CellCoord } from './editor-state';
 
 import styles from './cell-bar.module.scss';
@@ -13,7 +14,6 @@ import styles from './cell-bar.module.scss';
 type CellBarProps = {
   conflicts: CooldownConflict[];
   focus: CellCoord | null;
-  onActionContextMenu: (index: number, e: React.MouseEvent) => void;
   onRemoveAction: (index: number) => void;
   resolver: BCFResolver;
 };
@@ -21,10 +21,11 @@ type CellBarProps = {
 export function CellBar({
   conflicts,
   focus,
-  onActionContextMenu,
   onRemoveAction,
   resolver,
 }: CellBarProps) {
+  const controls = useEditorControls();
+
   if (focus === null) {
     return (
       <span className={`${styles.cell} ${styles.none}`}>
@@ -56,7 +57,9 @@ export function CellBar({
             action={action}
             conflict={action.type === 'attack' ? conflict : null}
             key={action.type}
-            onContextMenu={(e) => onActionContextMenu(index, e)}
+            onContextMenu={(e) =>
+              controls.openMenu({ type: 'cell-action', cell: focus, index }, e)
+            }
             onRemove={() => onRemoveAction(index)}
           />
         ))
