@@ -16,8 +16,9 @@ use crate::prayer::{PrayerBook, PrayerSet};
 use crate::proto::event::{Type, object_update};
 use crate::skill::SkillLevel;
 use crate::tick::{Tick, Ticks};
+use crate::world::SOTETSEG_OVERWORLD_MAZE;
 use crate::{
-    ChallengeMode, ClientId, ColosseumHandicap, CombatStyle, NpcAttack, PlayerAttack,
+    ChallengeMode, ClientId, ColosseumHandicap, CombatStyle, Coords, NpcAttack, PlayerAttack,
     PluginVersion, Point, Rect, Source, Stage, npc, proto,
 };
 
@@ -756,14 +757,18 @@ impl<'a> TickBuilder<'a> {
                     .required("sote_maze")
                     .and_then(|sote_maze| {
                         if !sote_maze.overworld_tiles.is_empty() {
-                            let tiles = parse_points(
+                            let Point(maze_x, maze_y) = SOTETSEG_OVERWORLD_MAZE.point;
+                            let maze_tiles: Vec<Coords> = parse_points(
                                 "sote_maze.overworld_tiles",
                                 &sote_maze.overworld_tiles,
                             )?;
+                            let world_tiles = maze_tiles.into_iter().map(|Coords(x, y)| {
+                                Point(maze_x + u16::from(x), maze_y + u16::from(y))
+                            });
                             self.state.objects.insert(
                                 ObjectKind::SoteMazeTiles,
                                 Source::Client(self.client_id),
-                                tiles,
+                                world_tiles,
                             );
                             return Ok(());
                         }
@@ -1958,14 +1963,14 @@ fn parse_coords(
     parse_points(field, coords)
 }
 
-fn parse_points(
+fn parse_points<T: TryFrom<proto::Coords>>(
     field: &'static str,
     coords: &[proto::Coords],
-) -> Result<Vec<Point>, RejectionReason> {
+) -> Result<Vec<T>, RejectionReason> {
     coords
         .iter()
         .map(|coords| {
-            Point::try_from(*coords).map_err(|_| RejectionReason::InvalidField {
+            T::try_from(*coords).map_err(|_| RejectionReason::InvalidField {
                 field,
                 error: FieldError::OutOfDomain(format!("({},{})", coords.x, coords.y)),
             })

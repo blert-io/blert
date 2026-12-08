@@ -2539,7 +2539,7 @@ fn builder_ingest_sote_maze_tiles() {
         state.objects.iter().collect::<Vec<_>>(),
         [(
             ObjectKind::SoteMazeTiles,
-            Point(11, 0),
+            Point(3284, 4310),
             Source::Client(ClientId(6))
         )]
     );
@@ -2549,7 +2549,7 @@ fn builder_ingest_sote_maze_tiles() {
         state.objects.iter().collect::<Vec<_>>(),
         [(
             ObjectKind::SoteMazeTiles,
-            Point(10, 1),
+            Point(3283, 4311),
             Source::Client(ClientId(6))
         )]
     );
@@ -2632,14 +2632,14 @@ fn builder_ingest_sote_maze_pivots() {
                 Maze::Maze66,
                 SoteMazePivots {
                     overworld: vec![
-                        Point(11, 0),
-                        Point(7, 2),
-                        Point(12, 4),
-                        Point(11, 6),
-                        Point(11, 8),
-                        Point(9, 10),
-                        Point(6, 12),
-                        Point(6, 14),
+                        Coords(11, 0),
+                        Coords(7, 2),
+                        Coords(12, 4),
+                        Coords(11, 6),
+                        Coords(11, 8),
+                        Coords(9, 10),
+                        Coords(6, 12),
+                        Coords(6, 14),
                     ],
                     underworld: vec![],
                 }
@@ -2700,14 +2700,14 @@ fn builder_ingest_sote_maze_pivots() {
                 SoteMazePivots {
                     overworld: vec![],
                     underworld: vec![
-                        Point(11, 0),
-                        Point(11, 8),
-                        Point(11, 6),
-                        Point(12, 4),
-                        Point(7, 2),
-                        Point(6, 14),
-                        Point(6, 12),
-                        Point(9, 10),
+                        Coords(11, 0),
+                        Coords(11, 8),
+                        Coords(11, 6),
+                        Coords(12, 4),
+                        Coords(7, 2),
+                        Coords(6, 14),
+                        Coords(6, 12),
+                        Coords(9, 10),
                     ],
                 }
             )])
@@ -2774,23 +2774,23 @@ fn builder_ingest_sote_maze_pivots() {
                 Maze::Maze66,
                 SoteMazePivots {
                     overworld: vec![
-                        Point(8, 0),
-                        Point(8, 2),
-                        Point(11, 4),
-                        Point(7, 6),
-                        Point(2, 8),
-                        Point(7, 10),
-                        Point(7, 12),
+                        Coords(8, 0),
+                        Coords(8, 2),
+                        Coords(11, 4),
+                        Coords(7, 6),
+                        Coords(2, 8),
+                        Coords(7, 10),
+                        Coords(7, 12),
                     ],
                     underworld: vec![
-                        Point(8, 0),
-                        Point(8, 2),
-                        Point(11, 4),
-                        Point(7, 6),
-                        Point(2, 8),
-                        Point(7, 10),
-                        Point(7, 12),
-                        Point(3, 14),
+                        Coords(8, 0),
+                        Coords(8, 2),
+                        Coords(11, 4),
+                        Coords(7, 6),
+                        Coords(2, 8),
+                        Coords(7, 10),
+                        Coords(7, 12),
+                        Coords(3, 14),
                     ],
                 }
             )])

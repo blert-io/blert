@@ -6,7 +6,7 @@ use std::time::Instant;
 use blert::proto::event;
 use blert::{
     Actor, DataSource, EventKind, NpcAttacked, NpcState, ObjectKind, PartyIndex, PlayerAttacked,
-    PlayerState, Point, Recording, RoomId, Source, Tick, TickObjects, TickState, Ticks,
+    PlayerState, Recording, RoomId, Source, Tick, TickObjects, TickState, Ticks,
 };
 use serde::Serialize;
 
@@ -87,11 +87,11 @@ struct Coords {
     y: u16,
 }
 
-impl From<Point> for Coords {
-    fn from(point: Point) -> Self {
+impl From<blert::Coords> for Coords {
+    fn from(coords: blert::Coords) -> Self {
         Self {
-            x: point.0,
-            y: point.1,
+            x: u16::from(coords.0),
+            y: u16::from(coords.1),
         }
     }
 }

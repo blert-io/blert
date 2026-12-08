@@ -6,7 +6,7 @@ use crate::actor::{Actor, NpcProperties, NpcState, PartyIndex, Players, RoomId, 
 use crate::event::{Event, EventKind, Maze, PlayerAttacked};
 use crate::objects::TickObjects;
 use crate::tick::{Tick, Ticks};
-use crate::{ChallengeMode, PlayerAttack, Point, Stage, item, npc, proto};
+use crate::{ChallengeMode, Coords, PlayerAttack, Point, Stage, item, npc, proto};
 
 mod builder;
 mod config;
@@ -85,8 +85,8 @@ pub struct StageNpc {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SoteMazePivots {
-    pub overworld: Vec<Point>,
-    pub underworld: Vec<Point>,
+    pub overworld: Vec<Coords>,
+    pub underworld: Vec<Coords>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -848,23 +848,23 @@ mod tests {
                 Maze::Maze66,
                 SoteMazePivots {
                     overworld: vec![
-                        Point(7, 10),
-                        Point(8, 0),
-                        Point(2, 8),
-                        Point(11, 4),
-                        Point(7, 12),
-                        Point(8, 2),
-                        Point(7, 6),
+                        Coords(7, 10),
+                        Coords(8, 0),
+                        Coords(2, 8),
+                        Coords(11, 4),
+                        Coords(7, 12),
+                        Coords(8, 2),
+                        Coords(7, 6),
                     ],
                     underworld: vec![
-                        Point(3, 14),
-                        Point(8, 2),
-                        Point(7, 6),
-                        Point(8, 0),
-                        Point(7, 12),
-                        Point(11, 4),
-                        Point(7, 10),
-                        Point(2, 8),
+                        Coords(3, 14),
+                        Coords(8, 2),
+                        Coords(7, 6),
+                        Coords(8, 0),
+                        Coords(7, 12),
+                        Coords(11, 4),
+                        Coords(7, 10),
+                        Coords(2, 8),
                     ],
                 },
             )]),
@@ -879,23 +879,23 @@ mod tests {
                     Maze::Maze66,
                     SoteMazePivots {
                         overworld: vec![
-                            Point(8, 0),
-                            Point(8, 2),
-                            Point(11, 4),
-                            Point(7, 6),
-                            Point(2, 8),
-                            Point(7, 10),
-                            Point(7, 12),
+                            Coords(8, 0),
+                            Coords(8, 2),
+                            Coords(11, 4),
+                            Coords(7, 6),
+                            Coords(2, 8),
+                            Coords(7, 10),
+                            Coords(7, 12),
                         ],
                         underworld: vec![
-                            Point(8, 0),
-                            Point(8, 2),
-                            Point(11, 4),
-                            Point(7, 6),
-                            Point(2, 8),
-                            Point(7, 10),
-                            Point(7, 12),
-                            Point(3, 14),
+                            Coords(8, 0),
+                            Coords(8, 2),
+                            Coords(11, 4),
+                            Coords(7, 6),
+                            Coords(2, 8),
+                            Coords(7, 10),
+                            Coords(7, 12),
+                            Coords(3, 14),
                         ],
                     },
                 )]),
