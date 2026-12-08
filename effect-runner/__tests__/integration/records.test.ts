@@ -17,7 +17,15 @@ import { sql, truncateTables } from './setup';
 async function insertRun(
   type: SplitType,
   ticks: number,
-  { accurate = true, scale = 4 } = {},
+  {
+    accurate = true,
+    scale = 4,
+    anonymizedPlayerOrb = null,
+  }: {
+    accurate?: boolean;
+    scale?: number;
+    anonymizedPlayerOrb?: number | null;
+  } = {},
 ): Promise<string> {
   const uuid = randomUUID();
   const [challenge] = await sql<{ id: number }[]>`
@@ -40,8 +48,12 @@ async function insertRun(
   for (let orb = 0; orb < scale; orb++) {
     const username = `${uuid.slice(0, 6)}-${orb}`;
     const [player] = await sql<{ id: number }[]>`
-      INSERT INTO players (username, normalized_username)
-      VALUES (${username}, ${username.toLowerCase()})
+      INSERT INTO players (username, normalized_username, anonymized)
+      VALUES (
+        ${username},
+        ${username.toLowerCase()},
+        ${orb === anonymizedPlayerOrb}
+      )
       RETURNING id
     `;
     await sql`
@@ -52,14 +64,6 @@ async function insertRun(
   }
 
   return uuid;
-}
-
-function expectedPartyOf(uuid: string, scale: number): string {
-  const names = Array.from(
-    { length: scale },
-    (_, orb) => `${uuid.slice(0, 6)}-${orb}`,
-  );
-  return `${names.slice(0, -1).join(', ')}, and ${names[scale - 1]}`;
 }
 
 function challengeFinished(uuid: string): EffectEvent {
@@ -222,7 +226,9 @@ describe('RecordsHandler', () => {
     });
 
     it('announces a record set before a slower later time', async () => {
-      const uuid = await insertRun(SplitType.TOB_REG_MAIDEN, 120);
+      const uuid = await insertRun(SplitType.TOB_REG_MAIDEN, 120, {
+        anonymizedPlayerOrb: 2,
+      });
       await insertRun(SplitType.TOB_REG_MAIDEN, 130);
       const { handler, post } = makeHandler();
 
@@ -231,13 +237,17 @@ describe('RecordsHandler', () => {
         `split:${SplitType.TOB_REG_MAIDEN}`,
       );
 
-      const party = expectedPartyOf(uuid, 4);
+      const prefix = uuid.slice(0, 6);
 
       expect(outcome).toEqual({ status: 'delivered' });
       expect(post.mock.calls[0][0].embeds?.[0].fields).toEqual([
         { name: 'Time', value: '`1:12.0`', inline: true },
         { name: 'Scale', value: '4-player', inline: true },
-        { name: 'Party', value: party, inline: false },
+        {
+          name: 'Party',
+          value: `${prefix}-0, ${prefix}-1, Player#3, and ${prefix}-3`,
+          inline: false,
+        },
       ]);
     });
 

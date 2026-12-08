@@ -202,6 +202,28 @@ describe('PlayerTooltipWrapper', () => {
   });
 });
 
+describe('anonymous player names', () => {
+  it('renders as plain text with no link or tooltip', () => {
+    const { container } = render(
+      <>
+        <PlayerLink username="Player#2" className="party-member" />
+        <PlayerLink username="Player#3">
+          <div>Player#3 card</div>
+        </PlayerLink>
+        <PlayerTooltipWrapper username="Player#4" className="wrapped">
+          <div>Player#4 card</div>
+        </PlayerTooltipWrapper>
+      </>,
+    );
+
+    expect(container.innerHTML).toBe(
+      '<span class="party-member">Player#2</span>' +
+        '<span><div>Player#3 card</div></span>' +
+        '<span class="wrapped"><div>Player#4 card</div></span>',
+    );
+  });
+});
+
 describe('PLAYER_LINK_TOOLTIP_ID', () => {
   it('exports a non-empty string constant', () => {
     expect(typeof PLAYER_LINK_TOOLTIP_ID).toBe('string');

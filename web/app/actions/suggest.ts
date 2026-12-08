@@ -31,6 +31,7 @@ export async function suggestPlayers(
       set_config('pg_trgm.word_similarity_threshold', 0.4::text, true)
     WHERE normalized_username %> ${normalizedQuery}
       AND NOT starts_with(normalized_username, '*')
+      AND NOT anonymized
     ORDER BY similarity DESC
     LIMIT ${limit}
   `;

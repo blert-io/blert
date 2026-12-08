@@ -1,6 +1,6 @@
 'use client';
 
-import { SplitType } from '@blert/common';
+import { isAnonymousPlayerName, SplitType } from '@blert/common';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -1587,7 +1587,9 @@ function ContextMenu({
           ...prev,
           filters: {
             ...prev.filters,
-            party: challenge.party.map((p) => p.currentUsername),
+            party: challenge.party
+              .map((p) => p.currentUsername)
+              .filter((username) => !isAnonymousPlayerName(username)),
             scale: [challenge.party.length],
             type: [challenge.type],
           },

@@ -1,4 +1,9 @@
-import { Challenge, SplitType, splitName } from '@blert/common';
+import {
+  Challenge,
+  SplitType,
+  anonymousPlayerName,
+  splitName,
+} from '@blert/common';
 
 import { Sql } from '../../db';
 import { DiscordWebhook } from '../../delivery/discord';
@@ -24,7 +29,7 @@ type AnnouncementRow = Pick<
   ticks: number | null;
   previousRecord: number | null;
   currentRecord: number | null;
-  party: string[] | null;
+  party: { username: string; anonymized: boolean }[] | null;
 };
 
 /** A challenge split with the record it would beat or tie. */
@@ -142,7 +147,10 @@ export class RecordsHandler implements EffectHandler {
         baseline.previous AS "previousRecord",
         baseline.current AS "currentRecord",
         (
-          SELECT array_agg(p.username ORDER BY cp.orb)
+          SELECT json_agg(
+            json_build_object('username', p.username, 'anonymized', p.anonymized)
+            ORDER BY cp.orb
+          )
           FROM challenge_players cp
           JOIN players p ON p.id = cp.player_id
           WHERE cp.challenge_id = c.id
@@ -197,7 +205,9 @@ export class RecordsHandler implements EffectHandler {
     }
 
     const challenge = row;
-    const party = row.party ?? [];
+    const party = (row.party ?? []).map((player, orb) =>
+      player.anonymized ? anonymousPlayerName(orb) : player.username,
+    );
     const timestamp =
       event.kind === EffectEventKind.CHALLENGE_FINISHED &&
       challenge.finishTime !== null

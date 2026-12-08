@@ -8,7 +8,9 @@ export {
   type PlayerStats,
   type PlayerExperience,
   HiscoresRateLimitError,
+  anonymousPlayerName,
   hiscoreLookup,
+  isAnonymousPlayerName,
   isValidRsn,
   normalizeRsn,
 } from './player';
@@ -114,6 +116,7 @@ export {
   XarpusSplatSource,
   isNpcEvent,
   isPlayerEvent,
+  renameEventPlayers,
 } from './event';
 
 export type {
@@ -176,6 +179,7 @@ export {
   PlayerAttack,
   PlayerSpell,
   PrimaryMeleeGear,
+  renameStageDataPlayers,
   RoomNpcType,
   SESSION_ACTIVITY_DURATION_MS,
   SessionStatus,

@@ -96,7 +96,7 @@ export async function followPlayer(
   const [player] = await sql<{ id: number; username: string }[]>`
     SELECT id, username
     FROM players
-    WHERE normalized_username = ${normalizeRsn(username)}
+    WHERE normalized_username = ${normalizeRsn(username)} AND NOT anonymized
   `;
 
   if (!player) {
@@ -243,9 +243,6 @@ export async function isFollowing(playerId: number): Promise<boolean> {
 }
 
 type SessionWithPlayers = SessionRow & {
-  player_ids: number[];
-  player_usernames: string[];
-  player_current_usernames: string[];
   followed_player_usernames: string[];
 };
 
@@ -435,16 +432,12 @@ async function fetchSessionFeedItems(
     session_players AS (
       SELECT
         session_id,
-        array_agg(player_id ORDER BY player_id) as player_ids,
-        array_agg(username ORDER BY player_id) as player_usernames,
-        array_agg(current_username ORDER BY player_id) as player_current_usernames,
         array_agg(current_username ORDER BY player_id)
           FILTER (WHERE is_followed) as followed_player_usernames
       FROM (
         SELECT DISTINCT
           c.session_id,
           cp.player_id,
-          cp.username,
           p.username as current_username,
           uf.user_id IS NOT NULL as is_followed
         FROM challenges c
@@ -458,9 +451,6 @@ async function fetchSessionFeedItems(
     )
     SELECT
       cs.*,
-      sp.player_ids,
-      sp.player_usernames,
-      sp.player_current_usernames,
       sp.followed_player_usernames
     FROM challenge_sessions cs
     JOIN followed_sessions fs ON cs.id = fs.session_id
@@ -478,7 +468,6 @@ async function fetchSessionFeedItems(
       {
         ...s,
         challenges: [] as ChallengeOverview[],
-        party: s.player_usernames,
       },
     ]),
   );
@@ -498,6 +487,11 @@ async function fetchSessionFeedItems(
       continue;
     }
 
+    const challenges = sessionData.challenges.toSorted(
+      (a, b) => b.startTime.getTime() - a.startTime.getTime(),
+    );
+    const party = challenges[0].party;
+
     const sessionWithChallenges: SessionWithChallenges = {
       uuid: session.uuid,
       challengeType: session.challenge_type,
@@ -506,10 +500,8 @@ async function fetchSessionFeedItems(
       startTime: session.start_time,
       endTime: session.end_time,
       status: session.status,
-      party: session.player_usernames,
-      challenges: sessionData.challenges.toSorted(
-        (a, b) => b.startTime.getTime() - a.startTime.getTime(),
-      ),
+      party: party.map((p) => p.username),
+      challenges,
     };
 
     items.push({
@@ -518,7 +510,7 @@ async function fetchSessionFeedItems(
       timestamp: session.end_time ?? session.start_time,
       session: sessionWithChallenges,
       followedPlayers: session.followed_player_usernames ?? [],
-      partyCurrentNames: session.player_current_usernames,
+      partyCurrentNames: party.map((p) => p.currentUsername),
     });
   }
 
@@ -793,6 +785,7 @@ export async function getSuggestedPlayers(
       FROM partner_stats ps
       JOIN players p ON ps.partner_id = p.id
       WHERE ps.partner_id != ALL(${allExcludeIds})
+        AND NOT p.anonymized
         AND p.total_recordings >= ${MIN_RECORDINGS_FOR_SUGGESTION}
         AND NOT EXISTS (
           SELECT 1 FROM user_follows uf
@@ -838,6 +831,7 @@ async function suggestActivePlayers(
     JOIN challenges c ON c.id = cp.challenge_id
     JOIN players p ON p.id = cp.player_id
     WHERE c.start_time > NOW() - INTERVAL '6 months'
+      AND NOT p.anonymized
       ${excludeIds.length > 0 ? sql`AND cp.player_id != ALL(${excludeIds})` : sql``}
       AND NOT EXISTS (
         SELECT 1 FROM user_follows uf
@@ -867,6 +861,7 @@ async function suggestActivePlayers(
     JOIN challenges c ON c.id = cp.challenge_id
     JOIN players p ON p.id = cp.player_id
     WHERE c.start_time > NOW() - INTERVAL '7 days'
+      AND NOT p.anonymized
       ${excludeFromRecent.length > 0 ? sql`AND cp.player_id != ALL(${excludeFromRecent})` : sql``}
       AND NOT EXISTS (
         SELECT 1 FROM user_follows uf

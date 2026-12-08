@@ -103,6 +103,61 @@ export const isNpcEvent = (event: BaseEvent): event is NpcEvent => {
   );
 };
 
+/**
+ * Replaces every player name in an event, in place.
+ *
+ * @param event The event to modify.
+ * @param rename Returns the replacement for a player name.
+ */
+export function renameEventPlayers(
+  event: Event,
+  rename: (name: string) => string,
+): void {
+  if (isPlayerEvent(event)) {
+    event.player.name = rename(event.player.name);
+  }
+
+  switch (event.type) {
+    case EventType.PLAYER_SPELL:
+      if (event.spell.target.type === SpellTarget.PLAYER) {
+        event.spell.target.player = rename(event.spell.target.player);
+      }
+      break;
+
+    case EventType.NPC_ATTACK:
+      if (event.npcAttack.target !== undefined) {
+        event.npcAttack.target = rename(event.npcAttack.target);
+      }
+      break;
+
+    case EventType.TOB_VERZIK_DAWN:
+      event.verzikDawn.player = rename(event.verzikDawn.player);
+      break;
+
+    case EventType.TOB_VERZIK_BOUNCE:
+      if (event.verzikBounce.bouncedPlayer !== undefined) {
+        event.verzikBounce.bouncedPlayer = rename(
+          event.verzikBounce.bouncedPlayer,
+        );
+      }
+      break;
+
+    case EventType.TOB_VERZIK_HEAL:
+      event.verzikHeal.player = rename(event.verzikHeal.player);
+      break;
+
+    case EventType.TFA_GUARDIAN_ROCKS:
+      event.tfaGuardianRocks.targets =
+        event.tfaGuardianRocks.targets.map(rename);
+      break;
+
+    case EventType.TFA_BORK_CANNON_AUTO:
+      event.tfaBorkCannonAuto.targets =
+        event.tfaBorkCannonAuto.targets.map(rename);
+      break;
+  }
+}
+
 export interface BaseEvent {
   type: EventType;
   stage: Stage;
