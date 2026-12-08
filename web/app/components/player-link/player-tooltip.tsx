@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { PlayerWithStats } from '@/actions/challenge';
 import Tooltip from '@/components/tooltip';
+import { useDisplay } from '@/display';
 import { challengeLogo } from '@/logo';
 import { ApiResponse } from '@/utils/api';
 
@@ -191,6 +192,11 @@ function CompletionStat({ challengeType, count }: CompletionStatProps) {
 }
 
 export function PlayerLinkTooltip() {
+  const display = useDisplay();
+  if (display.isCompact()) {
+    return null;
+  }
+
   return (
     <Tooltip
       tooltipId={PLAYER_LINK_TOOLTIP_ID}
