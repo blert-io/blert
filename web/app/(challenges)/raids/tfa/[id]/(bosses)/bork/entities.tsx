@@ -26,12 +26,8 @@ import {
   SpriteSheetAnimation,
   useSheetTexture,
 } from '@/components/map-renderer';
-import {
-  EnhancedRoomNpc,
-  NpcState,
-  PlayerStateMap,
-} from '@/utils/boss-room-state';
-import { hash } from '@/utils/math';
+import { EnhancedRoomNpc, PlayerStateMap } from '@/utils/boss-room-state';
+import { centerOf, pseudoRandomQuarterTurns } from '@/utils/coords';
 
 const DUST_SHEET: SpriteSheet = {
   url: '/images/objects/bork-dust.webp',
@@ -264,7 +260,7 @@ export function napalmByTick(
             NAPALM_DESPAWN,
             startCycle,
             `napalm-despawn-${tick}-${key}`,
-            { quarterTurns: quarterTurnsAt(tile) },
+            { quarterTurns: pseudoRandomQuarterTurns(tile) },
           ),
         );
       }
@@ -288,15 +284,18 @@ export function napalmByTick(
             NAPALM_SPLAT,
             startCycle,
             `napalm-splat-${tick}-${key}`,
-            { quarterTurns: quarterTurnsAt(tile) },
+            { quarterTurns: pseudoRandomQuarterTurns(tile) },
           ),
         );
       }
     }
 
     const state = smorks?.stateByTick[tick] ?? null;
-    if (state?.attack?.attack === NpcAttack.TFA_SMORKS_NAPALM) {
-      const { target } = state.attack;
+    const napalm = state?.attacks.find(
+      (a) => a.attack === NpcAttack.TFA_SMORKS_NAPALM,
+    );
+    if (state !== null && napalm !== undefined) {
+      const { target } = napalm;
       const player =
         target === undefined
           ? null
@@ -304,7 +303,7 @@ export function napalmByTick(
       if (player !== null) {
         projectiles.push(
           new ProjectileEntity(
-            { kind: 'tile', tile: centerOf(state) },
+            { kind: 'tile', tile: centerOf(state.position, state.size) },
             { kind: 'tile', tile: { x: player.xCoord, y: player.yCoord } },
             SMORKS_NAPALM,
             startCycle,
@@ -354,8 +353,8 @@ export function cannonAutosByTick(
 
   for (const event of events) {
     const state = smorks.stateByTick[event.tick] ?? null;
-    const attack = state?.attack ?? null;
-    if (state === null || attack === null) {
+    const attack = state?.attacks.find((a) => CANNON_AUTOS.has(a.attack));
+    if (state === null || attack === undefined) {
       continue;
     }
     const definition = CANNON_AUTOS.get(attack.attack);
@@ -368,7 +367,7 @@ export function cannonAutosByTick(
     const endCycle = landingTick * CYCLES_PER_TICK;
     for (const target of targets) {
       const projectile = new ProjectileEntity(
-        { kind: 'tile', tile: centerOf(state) },
+        { kind: 'tile', tile: centerOf(state.position, state.size) },
         { kind: 'entity', id: PlayerEntity.uniqueId(target) },
         definition,
         startCycle,
@@ -421,7 +420,7 @@ export function bombsByTick(
     const startCycle = event.tick * CYCLES_PER_TICK + CANNONBALL_LAUNCH_CYCLE;
     const endCycle = landingTick * CYCLES_PER_TICK;
     const cannonball = new ProjectileEntity(
-      { kind: 'tile', tile: centerOf(state) },
+      { kind: 'tile', tile: centerOf(state.position, state.size) },
       { kind: 'tile', tile: target },
       CANNONBALL,
       startCycle,
@@ -440,15 +439,6 @@ export function bombsByTick(
   return byTick;
 }
 
-function centerOf(state: NpcState): Coords {
-  const offset = Math.floor(state.size / 2);
-  return { x: state.position.x + offset, y: state.position.y + offset };
-}
-
-function quarterTurnsAt(tile: Coords): number {
-  return Math.floor(hash(tile.x * 78.233 + tile.y * 37.719) * 4);
-}
-
 type BorkNapalmTileData = {
   tile: Coords;
   quarterTurns: number;
@@ -460,7 +450,7 @@ class BorkNapalmTile extends CustomEntity<BorkNapalmTileData> {
       'Napalm',
       1,
       BorkNapalmTileRenderer,
-      { tile, quarterTurns: quarterTurnsAt(tile) },
+      { tile, quarterTurns: pseudoRandomQuarterTurns(tile) },
       `napalm-tile-${addedTick}-${tile.x}-${tile.y}`,
     );
   }

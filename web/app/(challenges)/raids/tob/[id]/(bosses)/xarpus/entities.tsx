@@ -19,7 +19,7 @@ import {
   useReplayContext,
   useSheetTexture,
 } from '@/components/map-renderer';
-import { hash } from '@/utils/math';
+import { pseudoRandomQuarterTurns } from '@/utils/coords';
 
 export enum ExhumedState {
   RISING,
@@ -165,9 +165,7 @@ export class AcidPoolEntity extends CustomEntity<AcidPoolData> {
         position,
         formTick,
         despawnTick,
-        quarterTurns: Math.floor(
-          hash(position.x * 78.233 + position.y * 37.719) * 4,
-        ),
+        quarterTurns: pseudoRandomQuarterTurns(position),
       },
       `acid-pool-${position.x}-${position.y}`,
     );

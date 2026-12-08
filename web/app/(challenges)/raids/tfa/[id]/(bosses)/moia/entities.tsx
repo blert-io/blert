@@ -1,4 +1,4 @@
-import { Coords, Npc, NpcAttack, RoomNpcType } from '@blert/common';
+import { Npc, NpcAttack, RoomNpcType } from '@blert/common';
 
 import {
   CYCLES_PER_TICK,
@@ -15,10 +15,10 @@ import {
 } from '@/components/map-renderer';
 import {
   EnhancedRoomNpc,
-  NpcState,
   PlayerStateMap,
   RoomNpcMap,
 } from '@/utils/boss-room-state';
+import { centerOf } from '@/utils/coords';
 
 const BINDER_SPAWN_SHEET: SpriteSheet = {
   url: '/images/objects/moia-binder-spawn.webp',
@@ -95,70 +95,71 @@ export function projectilesByTick(
 
   for (let tick = 0; tick < totalTicks; tick++) {
     const state = moia.stateByTick[tick] ?? null;
-    const attack = state?.attack ?? null;
-    if (state === null || attack === null) {
+    if (state === null) {
       continue;
     }
 
     const attackCycle = tick * CYCLES_PER_TICK;
     const projectiles: ProjectileEntity[] = [];
 
-    let volley: Volley | null = null;
-    if (attack.attack === NpcAttack.TFA_MOIA_RANGE) {
-      const startCycle = attackCycle + RANGED_LAUNCH_CYCLE;
-      volley = {
-        definition: MOIA_RANGED,
-        startCycle,
-        endCycle: startCycle + RANGED_FLIGHT_CYCLES,
-      };
-    } else if (attack.attack === NpcAttack.TFA_MOIA_MAGE) {
-      const enraged =
-        state.properties.type === RoomNpcType.MOIA &&
-        state.properties.value.enraged;
-      const startCycle = attackCycle + MAGIC_LAUNCH_CYCLE;
-      volley = {
-        definition: MOIA_MAGIC,
-        startCycle,
-        endCycle:
-          startCycle +
-          (enraged ? ENRAGED_MAGIC_FLIGHT_CYCLES : MAGIC_FLIGHT_CYCLES),
-      };
-    }
+    for (const attack of state.attacks) {
+      let volley: Volley | null = null;
+      if (attack.attack === NpcAttack.TFA_MOIA_RANGE) {
+        const startCycle = attackCycle + RANGED_LAUNCH_CYCLE;
+        volley = {
+          definition: MOIA_RANGED,
+          startCycle,
+          endCycle: startCycle + RANGED_FLIGHT_CYCLES,
+        };
+      } else if (attack.attack === NpcAttack.TFA_MOIA_MAGE) {
+        const enraged =
+          state.properties.type === RoomNpcType.MOIA &&
+          state.properties.value.enraged;
+        const startCycle = attackCycle + MAGIC_LAUNCH_CYCLE;
+        volley = {
+          definition: MOIA_MAGIC,
+          startCycle,
+          endCycle:
+            startCycle +
+            (enraged ? ENRAGED_MAGIC_FLIGHT_CYCLES : MAGIC_FLIGHT_CYCLES),
+        };
+      }
 
-    if (volley !== null) {
-      for (const [username, player] of playerState) {
-        const playerTick = player.stateByTick[tick] ?? null;
-        if (playerTick === null || playerTick.isDead) {
-          continue;
+      if (volley !== null) {
+        for (const [username, player] of playerState) {
+          const playerTick = player.stateByTick[tick] ?? null;
+          if (playerTick === null || playerTick.isDead) {
+            continue;
+          }
+          projectiles.push(
+            new ProjectileEntity(
+              { kind: 'tile', tile: centerOf(state.position, state.size) },
+              { kind: 'entity', id: PlayerEntity.uniqueId(username) },
+              volley.definition,
+              volley.startCycle,
+              volley.endCycle,
+              `volley-${tick}-${username}`,
+            ),
+          );
         }
+      }
+
+      if (
+        attack.attack === NpcAttack.TFA_MOIA_INFECTION &&
+        attack.target !== undefined
+      ) {
+        const startCycle = attackCycle + INFECTION_LAUNCH_CYCLE;
         projectiles.push(
           new ProjectileEntity(
-            { kind: 'tile', tile: centerOf(state) },
-            { kind: 'entity', id: PlayerEntity.uniqueId(username) },
-            volley.definition,
-            volley.startCycle,
-            volley.endCycle,
-            `volley-${tick}-${username}`,
+            { kind: 'tile', tile: centerOf(state.position, state.size) },
+            { kind: 'entity', id: PlayerEntity.uniqueId(attack.target) },
+            MOIA_INFECTION,
+            startCycle,
+            startCycle + INFECTION_FLIGHT_CYCLES,
+            `infection-${tick}`,
           ),
         );
       }
-    }
-
-    if (
-      attack.attack === NpcAttack.TFA_MOIA_INFECTION &&
-      attack.target !== undefined
-    ) {
-      const startCycle = attackCycle + INFECTION_LAUNCH_CYCLE;
-      projectiles.push(
-        new ProjectileEntity(
-          { kind: 'tile', tile: centerOf(state) },
-          { kind: 'entity', id: PlayerEntity.uniqueId(attack.target) },
-          MOIA_INFECTION,
-          startCycle,
-          startCycle + INFECTION_FLIGHT_CYCLES,
-          `infection-${tick}`,
-        ),
-      );
     }
 
     for (const projectile of projectiles) {
@@ -208,9 +209,4 @@ export function binderSpawnsByTick(
   }
 
   return byTick;
-}
-
-function centerOf(state: NpcState): Coords {
-  const offset = Math.floor(state.size / 2);
-  return { x: state.position.x + offset, y: state.position.y + offset };
 }

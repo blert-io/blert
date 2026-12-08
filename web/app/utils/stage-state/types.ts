@@ -48,7 +48,7 @@ export type CustomPlayerState = {
 };
 
 export type NpcState = {
-  attack: Nullable<NpcAttackAction>;
+  attacks: NpcAttackAction[];
   position: Coords;
   hitpoints: SkillLevel;
   prayers: PrayerSet;

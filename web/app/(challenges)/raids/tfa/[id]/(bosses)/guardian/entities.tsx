@@ -155,7 +155,9 @@ export function leapInterpolation(
   tick: number,
 ): NpcEntity['options']['customInterpolation'] {
   const isLeap = (t: number) =>
-    npc.stateByTick[t]?.attack?.attack === NpcAttack.TFA_GUARDIAN_LEAP;
+    npc.stateByTick[t]?.attacks.some(
+      (a) => a.attack === NpcAttack.TFA_GUARDIAN_LEAP,
+    ) === true;
 
   let leapTick: number;
   if (isLeap(tick + 1)) {
@@ -351,21 +353,30 @@ export function guardianBreaths(
   let focusing: GuardianBreathAttack | null = null;
 
   for (const [tick, state] of guardian.stateByTick.entries()) {
-    if (state?.attack?.target === undefined) {
-      continue;
-    }
-
-    const { attack, target } = state.attack;
-    if (attack === NpcAttack.TFA_GUARDIAN_BREATH_FOCUS) {
-      focusing = { focusTick: tick, focusEndTick: endTick, target, tile: null };
-      breaths.push(focusing);
-    } else if (attack === NpcAttack.TFA_GUARDIAN_BREATH && focusing !== null) {
-      const player = playerState.get(target)?.stateByTick[tick] ?? null;
-      focusing.focusEndTick = tick;
-      if (player !== null) {
-        focusing.tile = { x: player.xCoord, y: player.yCoord };
+    for (const { attack, target } of state?.attacks ?? []) {
+      if (target === undefined) {
+        continue;
       }
-      focusing = null;
+
+      if (attack === NpcAttack.TFA_GUARDIAN_BREATH_FOCUS) {
+        focusing = {
+          focusTick: tick,
+          focusEndTick: endTick,
+          target,
+          tile: null,
+        };
+        breaths.push(focusing);
+      } else if (
+        attack === NpcAttack.TFA_GUARDIAN_BREATH &&
+        focusing !== null
+      ) {
+        const player = playerState.get(target)?.stateByTick[tick] ?? null;
+        focusing.focusEndTick = tick;
+        if (player !== null) {
+          focusing.tile = { x: player.xCoord, y: player.yCoord };
+        }
+        focusing = null;
+      }
     }
   }
 

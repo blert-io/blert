@@ -66,7 +66,7 @@ function processNpcTick(
     npc.stateByTick[tick] = {
       id: eventsForThisNpc[0].npc.id,
       size: getNpcDefinition(eventsForThisNpc[0].npc.id)?.size ?? 1,
-      attack: null,
+      attacks: [],
       position: {
         x: eventsForThisNpc[0].xCoord,
         y: eventsForThisNpc[0].yCoord,
@@ -83,15 +83,10 @@ function processNpcTick(
       e.type === EventType.NPC_ATTACK && e.npc.roomId === roomId,
   );
 
-  // The plugin sends an unidentified auto alongside every ball; show the ball.
-  const attackEvent =
-    attacks.find((e) => e.npcAttack.attack === NpcAttack.TOB_VERZIK_P3_BALL) ??
-    attacks[0];
-
   const state = npc.stateByTick[tick];
-  if (attackEvent !== undefined && state !== null) {
+  if (attacks.length > 0 && state !== null) {
     npc.relevant = true;
-    state.attack = attackEvent.npcAttack;
+    state.attacks = attacks.map((e) => e.npcAttack);
   }
 }
 
@@ -125,19 +120,18 @@ function postprocessNpc(
 
   if (Npc.isJalZek(npc.spawnNpcId)) {
     for (let tick = fromTick; tick < npc.stateByTick.length; tick++) {
-      const attack = npc.stateByTick[tick]?.attack;
-      if (!attack) {
-        continue;
-      }
-      if (attack.attack === NpcAttack.INFERNO_MAGER_RESURRECT) {
-        const target = (
-          eventsByType[EventType.NPC_SPAWN] as NpcSpawnEvent[]
-        )?.find((event) => {
-          const npcSpawn = event.npc;
-          return !Npc.isBloblet(npcSpawn.id) && event.tick === tick;
-        });
-        if (target) {
-          attack.target = getNpcDefinition(target.npc.id)?.fullName;
+      const attacks = npc.stateByTick[tick]?.attacks ?? [];
+      for (const attack of attacks) {
+        if (attack.attack === NpcAttack.INFERNO_MAGER_RESURRECT) {
+          const target = (
+            eventsByType[EventType.NPC_SPAWN] as NpcSpawnEvent[]
+          )?.find((event) => {
+            const npcSpawn = event.npc;
+            return !Npc.isBloblet(npcSpawn.id) && event.tick === tick;
+          });
+          if (target) {
+            attack.target = getNpcDefinition(target.npc.id)?.fullName;
+          }
         }
       }
     }

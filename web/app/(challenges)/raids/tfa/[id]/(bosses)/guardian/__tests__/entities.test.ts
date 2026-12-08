@@ -200,36 +200,46 @@ describe('guardianBreaths', () => {
       [
         341,
         {
-          attack: {
-            attack: NpcAttack.TFA_GUARDIAN_BREATH_FOCUS,
-            target: '715',
-          },
+          attacks: [
+            {
+              attack: NpcAttack.TFA_GUARDIAN_BREATH_FOCUS,
+              target: '715',
+            },
+          ],
         },
       ],
       [
         351,
-        { attack: { attack: NpcAttack.TFA_GUARDIAN_BREATH, target: '715' } },
+        {
+          attacks: [{ attack: NpcAttack.TFA_GUARDIAN_BREATH, target: '715' }],
+        },
       ],
       [
         361,
         {
-          attack: {
-            attack: NpcAttack.TFA_GUARDIAN_BREATH_FOCUS,
-            target: '1Ogp',
-          },
+          attacks: [
+            {
+              attack: NpcAttack.TFA_GUARDIAN_BREATH_FOCUS,
+              target: '1Ogp',
+            },
+          ],
         },
       ],
       [
         371,
-        { attack: { attack: NpcAttack.TFA_GUARDIAN_BREATH, target: '1Ogp' } },
+        {
+          attacks: [{ attack: NpcAttack.TFA_GUARDIAN_BREATH, target: '1Ogp' }],
+        },
       ],
       [
         381,
         {
-          attack: {
-            attack: NpcAttack.TFA_GUARDIAN_BREATH_FOCUS,
-            target: 'Sacolyn',
-          },
+          attacks: [
+            {
+              attack: NpcAttack.TFA_GUARDIAN_BREATH_FOCUS,
+              target: 'Sacolyn',
+            },
+          ],
         },
       ],
     ]);

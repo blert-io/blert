@@ -430,14 +430,18 @@ function buildNpcCell(
 
   const state = npc.stateByTick[tick];
   if (state !== null) {
-    if (state.attack) {
-      const attackType = NpcAttack[state.attack.attack] ?? 'UNKNOWN';
+    // The plugin sends an unidentified auto alongside every ball; show the ball.
+    const attack =
+      state.attacks.find((a) => a.attack === NpcAttack.TOB_VERZIK_P3_BALL) ??
+      state.attacks[0];
+    if (attack !== undefined) {
+      const attackType = NpcAttack[attack.attack] ?? 'UNKNOWN';
       let targetActorId =
-        state.attack.target !== undefined
-          ? toBcfNormalizedPlayerName(state.attack.target)
+        attack.target !== undefined
+          ? toBcfNormalizedPlayerName(attack.target)
           : undefined;
 
-      if (state.attack.attack === NpcAttack.INFERNO_MAGER_RESURRECT) {
+      if (attack.attack === NpcAttack.INFERNO_MAGER_RESURRECT) {
         const target = events.find(
           (event) =>
             event.type === EventType.NPC_SPAWN && !Npc.isBloblet(event.npc.id),

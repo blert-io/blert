@@ -1,5 +1,7 @@
 import { Coords } from '@blert/common';
 
+import { hash } from './math';
+
 type Rect = {
   x: number;
   y: number;
@@ -18,4 +20,13 @@ export function inRect(coords: Coords, rect: Rect): boolean {
     coords.y >= rect.y &&
     coords.y < rect.y + rect.height
   );
+}
+
+export function centerOf(position: Coords, size: number): Coords {
+  const offset = Math.floor(size / 2);
+  return { x: position.x + offset, y: position.y + offset };
+}
+
+export function pseudoRandomQuarterTurns(coords: Coords): number {
+  return Math.floor(hash(coords.x * 78.233 + coords.y * 37.719) * 4);
 }
