@@ -121,8 +121,25 @@ describe('computeNpcState', () => {
     const npc = result.get(1)!;
 
     expect(npc.relevant).toBe(true);
-    expect(npc.stateByTick[2]!.attack).not.toBeNull();
-    expect(npc.stateByTick[2]!.attack!.attack).toBe(NpcAttack.TOB_MAIDEN_AUTO);
+    expect(npc.stateByTick[2]!.attacks).toEqual([
+      { attack: NpcAttack.TOB_MAIDEN_AUTO },
+    ]);
+  });
+
+  it('keeps every attack on a tick', () => {
+    const npcMap = toNpcMap(makeNpc(1, 100, 0));
+    const events: Event[] = [
+      npcUpdate(1, 100, 0),
+      npcAttack(1, 100, 0, NpcAttack.TOB_VERZIK_P3_RANGE),
+      npcAttack(1, 100, 0, NpcAttack.TOB_VERZIK_P3_BALL),
+    ];
+    const [byTick, byType] = buildEventMaps(events);
+    const result = computeNpcState(npcMap, 1, byTick, byType);
+
+    expect(result.get(1)!.stateByTick[0]!.attacks).toEqual([
+      { attack: NpcAttack.TOB_VERZIK_P3_RANGE },
+      { attack: NpcAttack.TOB_VERZIK_P3_BALL },
+    ]);
   });
 
   it('handles multiple NPCs independently', () => {
@@ -214,11 +231,7 @@ describe('NpcStateBuilder', () => {
             fullState.hitpoints.getCurrent(),
           );
           expect(incState!.position).toEqual(fullState.position);
-          if (fullState.attack === null) {
-            expect(incState!.attack).toBeNull();
-          } else {
-            expect(incState!.attack!.attack).toBe(fullState.attack.attack);
-          }
+          expect(incState!.attacks).toEqual(fullState.attacks);
         }
       }
     }

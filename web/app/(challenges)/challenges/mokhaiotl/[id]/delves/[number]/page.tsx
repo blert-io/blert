@@ -153,9 +153,11 @@ export default function DelvePage({ params }: DelvePageProps) {
     const ballAttackTicks: [number, NpcAttack][] = [];
     for (const [, npc] of npcState) {
       for (let tick = 0; tick < totalTicks; tick++) {
-        const state = npc.stateByTick[tick];
-        if (state?.attack && ballAttacks.has(state.attack.attack)) {
-          ballAttackTicks.push([tick, state.attack.attack]);
+        const ballAttack = npc.stateByTick[tick]?.attacks.find((a) =>
+          ballAttacks.has(a.attack),
+        );
+        if (ballAttack !== undefined) {
+          ballAttackTicks.push([tick, ballAttack.attack]);
         }
       }
     }

@@ -334,8 +334,7 @@ export default function XarpusPage() {
         return null;
       }
 
-      const attack = state.attack?.attack;
-      if (attack !== undefined) {
+      for (const { attack } of state.attacks) {
         corner = DANGER_QUADRANT_CORNERS.get(attack) ?? corner;
       }
       return corner;
@@ -537,20 +536,21 @@ export default function XarpusPage() {
         return null;
       }
 
-      const attack = state?.attack?.attack;
-      if (state !== null && attack === NpcAttack.TOB_XARPUS_SPIT) {
-        const splat = xarpusSplats.find((evt) => evt.tick > tick);
-        if (splat !== undefined) {
-          const center = (state.size - 1) / 2;
-          const dx = splat.xCoord - (state.position.x + center);
-          const dy = splat.yCoord - (state.position.y + center);
-          target =
-            ((Math.atan2(-dx, -dy) * (MAX_ORIENTATION / 2)) / Math.PI +
-              MAX_ORIENTATION) %
-            MAX_ORIENTATION;
+      for (const { attack } of state?.attacks ?? []) {
+        if (state !== null && attack === NpcAttack.TOB_XARPUS_SPIT) {
+          const splat = xarpusSplats.find((evt) => evt.tick > tick);
+          if (splat !== undefined) {
+            const center = (state.size - 1) / 2;
+            const dx = splat.xCoord - (state.position.x + center);
+            const dy = splat.yCoord - (state.position.y + center);
+            target =
+              ((Math.atan2(-dx, -dy) * (MAX_ORIENTATION / 2)) / Math.PI +
+                MAX_ORIENTATION) %
+              MAX_ORIENTATION;
+          }
+        } else {
+          target = TURN_ORIENTATIONS.get(attack) ?? target;
         }
-      } else if (attack !== undefined) {
-        target = TURN_ORIENTATIONS.get(attack) ?? target;
       }
 
       const start = orientation;

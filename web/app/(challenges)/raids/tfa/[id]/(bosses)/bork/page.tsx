@@ -197,7 +197,9 @@ export default function BorkPage() {
     const texts = new Map<number, (string | null)[]>();
     if (smorksNpc !== null) {
       const bigBombs = smorksNpc.stateByTick.flatMap((state, tick) =>
-        state?.attack?.attack === NpcAttack.TFA_SMORKS_CANNONBALL
+        state?.attacks.some(
+          (a) => a.attack === NpcAttack.TFA_SMORKS_CANNONBALL,
+        ) === true
           ? [{ tick: tick - 2, text: 'Big bomb! Bork watch out!' }]
           : [],
       );

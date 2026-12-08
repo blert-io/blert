@@ -39,6 +39,7 @@ import {
   PlayerStateMap,
   RoomNpcMap,
 } from '@/utils/boss-room-state';
+import { centerOf } from '@/utils/coords';
 
 const BIND_CHAINS_SHEET: SpriteSheet = {
   url: '/images/objects/xarth-bind-chains.webp',
@@ -339,10 +340,11 @@ export function blastsOnTick(
   events: TfaXarthBlastEvent[],
 ): AnyEntity[] {
   return events.flatMap((event) => {
-    const center = centerOf(xarth, event.tick);
-    if (center === null) {
+    const state = xarth.stateByTick[event.tick] ?? null;
+    if (state === null) {
       return [];
     }
+    const center = centerOf(state.position, state.size);
 
     const entities: AnyEntity[] = [];
     const blastCycle = event.tick * CYCLES_PER_TICK;
@@ -425,7 +427,11 @@ export function corpseLeaksByTick(
     const leakCycle = event.tick * CYCLES_PER_TICK;
     const effects: SpriteAnimationEntity[] = [];
 
-    const xarthCenter = centerOf(xarth, event.tick);
+    const xarthState = xarth.stateByTick[event.tick] ?? null;
+    const xarthCenter =
+      xarthState === null
+        ? null
+        : centerOf(xarthState.position, xarthState.size);
     if (xarthCenter !== null) {
       effects.push(
         new SpriteAnimationEntity(
@@ -438,8 +444,11 @@ export function corpseLeaksByTick(
       );
     }
 
-    const corpse = npcs.get(roomId) ?? null;
-    const corpseCenter = corpse === null ? null : centerOf(corpse, event.tick);
+    const corpseState = npcs.get(roomId)?.stateByTick[event.tick] ?? null;
+    const corpseCenter =
+      corpseState === null
+        ? null
+        : centerOf(corpseState.position, corpseState.size);
     if (xarthCenter !== null && corpseCenter !== null) {
       const dx = xarthCenter.x - corpseCenter.x;
       const dy = xarthCenter.y - corpseCenter.y;
@@ -475,15 +484,6 @@ export function corpseLeaksByTick(
   }
 
   return byTick;
-}
-
-function centerOf(npc: EnhancedRoomNpc, tick: number): Coords | null {
-  const state = npc.stateByTick[tick] ?? null;
-  if (state === null) {
-    return null;
-  }
-  const offset = Math.floor(state.size / 2);
-  return { x: state.position.x + offset, y: state.position.y + offset };
 }
 
 type XarthFireData = {
