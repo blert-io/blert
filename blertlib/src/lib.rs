@@ -9,6 +9,7 @@ mod prayer;
 mod skill;
 mod tick;
 mod timeline;
+mod world;
 
 #[cfg(feature = "golden")]
 pub mod golden;
@@ -118,6 +119,10 @@ impl Rect {
         )
     }
 }
+
+/// A position in an arbitrary coordinate system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Coords(pub u8, pub u8);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CombatStyle {

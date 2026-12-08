@@ -33,6 +33,14 @@ impl TryFrom<Coords> for crate::Point {
     }
 }
 
+impl TryFrom<Coords> for crate::Coords {
+    type Error = std::num::TryFromIntError;
+
+    fn try_from(c: Coords) -> Result<crate::Coords, Self::Error> {
+        Ok(crate::Coords(u8::try_from(c.x)?, u8::try_from(c.y)?))
+    }
+}
+
 impl PlayerAttack {
     pub fn cooldown(self) -> crate::Ticks {
         // Every constructible `PlayerAttack` has a defined cooldown.

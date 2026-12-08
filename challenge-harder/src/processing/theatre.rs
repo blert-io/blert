@@ -5,9 +5,9 @@ use std::collections::hash_map::Entry;
 
 use async_trait::async_trait;
 use blert::{
-    Actor, CombatStyle, EventKind, MaidenCrabSpawn, Maze, NpcAttack, NpcProperties, NpcState,
-    NyloSpawn, PlayerAttack, PlayerAttacked, Point, SoteMazePivots, StageData, Tick, TickState,
-    Ticks, Timeline, VerzikPhase, XarpusExhumed, XarpusPhase, npc,
+    Actor, CombatStyle, Coords, EventKind, MaidenCrabSpawn, Maze, NpcAttack, NpcProperties,
+    NpcState, NyloSpawn, PlayerAttack, PlayerAttacked, Point, SoteMazePivots, StageData, Tick,
+    TickState, Ticks, Timeline, VerzikPhase, XarpusExhumed, XarpusPhase, npc,
 };
 use serde::{Deserialize, Serialize};
 
@@ -178,8 +178,8 @@ impl Pivots {
     }
 }
 
-fn full_pivots(points: &[Point]) -> Option<[u32; NUM_SOTETSEG_MAZE_PIVOTS]> {
-    let mut pivots: [Point; NUM_SOTETSEG_MAZE_PIVOTS] = points.try_into().ok()?;
+fn full_pivots(points: &[Coords]) -> Option<[u32; NUM_SOTETSEG_MAZE_PIVOTS]> {
+    let mut pivots: [Coords; NUM_SOTETSEG_MAZE_PIVOTS] = points.try_into().ok()?;
     pivots.sort_unstable_by_key(|pivot| pivot.1);
     Some(pivots.map(|pivot| u32::from(pivot.0)))
 }

@@ -8,6 +8,7 @@ use crate::event::{EventKind, Maze, SolDust, XarpusSplatSource};
 use crate::item::{EQUIPMENT_SLOTS, Item, ItemDelta, Slot};
 use crate::objects::{ObjectKind, TickObjects};
 use crate::tick::Tick;
+use crate::world::SOTETSEG_OVERWORLD_MAZE;
 use crate::{Point, Stage, npc, proto};
 
 use super::{PlayerCooldowns, StageData, TickState, Timeline, XarpusExhumed};
@@ -239,10 +240,19 @@ impl<'a> Encoder<'a> {
                     let StageContext::Sotetseg { maze: Some(maze) } = self.stage else {
                         continue;
                     };
+                    let Point(maze_x, maze_y) = SOTETSEG_OVERWORLD_MAZE.point;
+                    let maze_tiles = state
+                        .objects
+                        .iter_of(kind)
+                        .map(|Point(x, y)| proto::Coords {
+                            x: i32::from(x) - i32::from(maze_x),
+                            y: i32::from(y) - i32::from(maze_y),
+                        })
+                        .collect();
                     let mut event = self.event(proto::event::Type::TobSoteMazePath, tick, None);
                     event.sote_maze = Some(proto::event::SoteMaze {
                         maze: maze as i32,
-                        overworld_tiles: points(),
+                        overworld_tiles: maze_tiles,
                         ..Default::default()
                     });
                     events.push(event);
