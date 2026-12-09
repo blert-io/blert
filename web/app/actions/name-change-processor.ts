@@ -1601,9 +1601,6 @@ async function processStandardNameChange(
   `;
 
   if (newPlayer) {
-    let newPlayerPreviouslyExisted = false;
-    let challengesUpdated = 0;
-
     const [lastRecordedChallenge]: [{ start_time: Date }?] = await db`
       SELECT challenges.start_time
       FROM challenges
@@ -1612,57 +1609,60 @@ async function processStandardNameChange(
       ORDER BY challenges.start_time DESC
       LIMIT 1
     `;
-    if (lastRecordedChallenge !== undefined) {
-      const updateFrom = lastRecordedChallenge.start_time;
-      const challengesToUpdateRows = await db<{ id: number }[]>`
-        SELECT challenges.id
-        FROM challenges
-        JOIN challenge_players ON challenges.id = challenge_players.challenge_id
-        WHERE challenge_players.player_id = ${newPlayer.id}
-          AND challenges.start_time > ${updateFrom}
-      `;
-      const challengesToUpdate = challengesToUpdateRows.map((r) => r.id);
 
+    // If the target player has existing challenges predating the window, they
+    // belong to a previous owner of the name and are stored in a zombie record.
+    // Otherwise, everything is migrated over and the source record is deleted.
+    let migrateFrom: Date | null = null;
+    if (lastRecordedChallenge !== undefined) {
       const [challengesBefore] = await db`
         SELECT 1
         FROM challenges
         JOIN challenge_players ON challenges.id = challenge_players.challenge_id
         WHERE
           player_id = ${newPlayer.id}
-          AND start_time <= ${updateFrom}
-        `;
-      newPlayerPreviouslyExisted = challengesBefore !== undefined;
-      logger.info('name_change_challenges_to_migrate', {
-        changeId,
-        newName,
-        count: challengesToUpdate.length,
-      });
-
-      // Update players serially as the other migrations depend on
-      // player-challenge associations.
-      const updatedPlayerCount = await db`
-        UPDATE challenge_players
-        SET player_id = ${playerId}
-        WHERE
-          player_id = ${newPlayer.id}
-          AND challenge_id = ANY(${challengesToUpdate})
-      `.then((res) => res.count);
-      migratedDocuments += updatedPlayerCount;
-
-      const modifiedDocuments = await Promise.all([
-        updateApiKeys(playerId, newPlayer.id, updateFrom, null, db),
-        updatePersonalBestHistory(
-          playerId,
-          newPlayer.id,
-          challengesToUpdate,
-          db,
-        ),
-        updatePlayerStats(playerId, newPlayer.id, updateFrom, null, db),
-      ]);
-
-      challengesUpdated = challengesToUpdate.length;
-      migratedDocuments += modifiedDocuments.reduce((a, b) => a + b, 0);
+          AND start_time <= ${lastRecordedChallenge.start_time}
+        LIMIT 1
+      `;
+      if (challengesBefore !== undefined) {
+        migrateFrom = lastRecordedChallenge.start_time;
+      }
     }
+    const newPlayerPreviouslyExisted = migrateFrom !== null;
+
+    const challengesToUpdateRows = await db<{ id: number }[]>`
+      SELECT challenges.id
+      FROM challenges
+      JOIN challenge_players ON challenges.id = challenge_players.challenge_id
+      WHERE challenge_players.player_id = ${newPlayer.id}
+        ${migrateFrom !== null ? sql`AND challenges.start_time > ${migrateFrom}` : sql``}
+    `;
+    const challengesToUpdate = challengesToUpdateRows.map((r) => r.id);
+    logger.info('name_change_challenges_to_migrate', {
+      changeId,
+      newName,
+      count: challengesToUpdate.length,
+    });
+
+    // Update players serially as the other migrations depend on
+    // player-challenge associations.
+    const updatedPlayerCount = await db`
+      UPDATE challenge_players
+      SET player_id = ${playerId}
+      WHERE
+        player_id = ${newPlayer.id}
+        AND challenge_id = ANY(${challengesToUpdate})
+    `.then((res) => res.count);
+    migratedDocuments += updatedPlayerCount;
+
+    const modifiedDocuments = await Promise.all([
+      updateApiKeys(playerId, newPlayer.id, migrateFrom, null, db),
+      updatePersonalBestHistory(playerId, newPlayer.id, challengesToUpdate, db),
+      updatePlayerStats(playerId, newPlayer.id, migrateFrom, null, db),
+    ]);
+
+    const challengesUpdated = challengesToUpdate.length;
+    migratedDocuments += modifiedDocuments.reduce((a, b) => a + b, 0);
 
     playerUpdates.total_recordings = sql`total_recordings + ${challengesUpdated}`;
 

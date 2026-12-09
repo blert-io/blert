@@ -531,8 +531,9 @@ describe('processNameChange', () => {
     const expectedApiKeys = [
       { player_id: oldPlayerId, key: 'old-key' },
       { player_id: oldPlayerId, key: 'new-key' },
+      { player_id: oldPlayerId, key: 'new-key-2' },
     ];
-    const updatedApiKeys = await sql`SELECT * FROM api_keys`;
+    const updatedApiKeys = await sql`SELECT * FROM api_keys ORDER BY id`;
     expect(updatedApiKeys).toHaveLength(expectedApiKeys.length);
     updatedApiKeys.forEach((key, index) => {
       expect(key).toMatchObject(expectedApiKeys[index]);
@@ -582,8 +583,8 @@ describe('processNameChange', () => {
     const updatedRequest = await loadNameChangeRequest(id);
     expect(updatedRequest.status).toBe(NameChangeStatus.ACCEPTED);
     expect(updatedRequest.processedAt).not.toBeNull();
-    // 11 = 4 challenge_players + 2 api_keys + 2 player_stats + 3 PB history.
-    expect(updatedRequest.migratedDocuments).toBe(11);
+    // 12 = 2 challenge_players + 2 api_keys + 2 player_stats + 6 PB history.
+    expect(updatedRequest.migratedDocuments).toBe(12);
   });
 
   it('succeeds when a player has previously existed with the new name', async () => {
@@ -875,6 +876,201 @@ describe('processNameChange', () => {
     expect(updatedRequest.status).toBe(NameChangeStatus.ACCEPTED);
     expect(updatedRequest.processedAt).not.toBeNull();
     expect(updatedRequest.migratedDocuments).toBe(0);
+  });
+
+  it('migrates everything from the new player when the old one has no challenges', async () => {
+    await sql`
+      UPDATE players SET total_recordings = 0 WHERE id = ${oldPlayerId}
+    `;
+
+    const { splits } = await seedChallengeHistory([
+      {
+        uuid: '11111111-1111-1111-1111-111111111111',
+        startTime: new Date('2026-12-08'),
+        finishTime: new Date('2026-12-08'),
+        scale: 2,
+        players: [
+          { playerId: newPlayerId, username: 'New Name', orb: 0 },
+          { playerId: otherPlayerId, username: 'SomeRandom', orb: 1 },
+        ],
+        splits: [
+          { type: 1, scale: 2, ticks: 100 },
+          { type: 2, scale: 2, ticks: 80 },
+        ],
+        personalBests: [
+          { playerId: newPlayerId, splitIndex: 0 },
+          { playerId: newPlayerId, splitIndex: 1 },
+        ],
+      },
+      {
+        uuid: '22222222-2222-2222-2222-222222222222',
+        startTime: new Date('2026-12-08'),
+        finishTime: new Date('2026-12-08'),
+        scale: 2,
+        players: [
+          { playerId: otherPlayerId, username: 'SomeRandom', orb: 0 },
+          { playerId: newPlayerId, username: 'New Name', orb: 1 },
+        ],
+        splits: [
+          { type: 1, scale: 2, ticks: 90 },
+          { type: 2, scale: 2, ticks: 85 },
+        ],
+        personalBests: [{ playerId: newPlayerId, splitIndex: 0 }],
+      },
+    ]);
+
+    await sql`
+      INSERT INTO player_stats ${sql([
+        {
+          player_id: newPlayerId,
+          date: new Date('2026-12-07'),
+          tob_completions: 1,
+          tob_wipes: 0,
+          deaths_total: 2,
+          elder_maul_smacks: 1,
+        },
+        {
+          player_id: newPlayerId,
+          date: new Date('2026-12-08'),
+          tob_completions: 2,
+          tob_wipes: 0,
+          deaths_total: 3,
+          elder_maul_smacks: 1,
+        },
+      ])}
+    `;
+
+    // Mock the OSRS Hiscores API responses.
+    // First response (old player): doesn't exist.
+    // Second response (new player): exists.
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        status: 404,
+      })
+      .mockResolvedValueOnce({
+        text: () => Promise.resolve(mockedHiscoresPayload(arbitraryExperience)),
+      });
+
+    const id = await createNameChangeRequest(
+      'Old Name',
+      oldPlayerId,
+      'New Name',
+    );
+    const result = await processNameChange(id);
+
+    expect(result).toEqual({
+      type: NameChangeUpdateType.MERGED,
+      deletedPlayerId: newPlayerId,
+      remainingPlayerId: oldPlayerId,
+      oldName: 'Old Name',
+      newName: 'New Name',
+    });
+
+    const players = await sql`
+      SELECT id, username, normalized_username, total_recordings
+      FROM players
+      ORDER BY id
+    `;
+    expect(players).toEqual([
+      {
+        id: oldPlayerId,
+        username: 'New Name',
+        normalized_username: normalizeRsn('New Name'),
+        total_recordings: 2,
+      },
+      {
+        id: otherPlayerId,
+        username: 'SomeRandom',
+        normalized_username: normalizeRsn('SomeRandom'),
+        total_recordings: 4,
+      },
+    ]);
+
+    const challengePlayers = await sql`
+      SELECT uuid, player_id, orb
+      FROM challenge_players
+      JOIN challenges ON challenge_players.challenge_id = challenges.id
+      ORDER BY uuid, orb
+    `;
+    expect(challengePlayers).toEqual([
+      {
+        uuid: '11111111-1111-1111-1111-111111111111',
+        player_id: oldPlayerId,
+        orb: 0,
+      },
+      {
+        uuid: '11111111-1111-1111-1111-111111111111',
+        player_id: otherPlayerId,
+        orb: 1,
+      },
+      {
+        uuid: '22222222-2222-2222-2222-222222222222',
+        player_id: otherPlayerId,
+        orb: 0,
+      },
+      {
+        uuid: '22222222-2222-2222-2222-222222222222',
+        player_id: oldPlayerId,
+        orb: 1,
+      },
+    ]);
+
+    const playerStats = await sql`
+      SELECT
+        player_id,
+        date,
+        tob_completions,
+        tob_wipes,
+        deaths_total,
+        elder_maul_smacks
+      FROM player_stats
+      ORDER BY date
+    `;
+    expect(playerStats).toEqual([
+      {
+        player_id: oldPlayerId,
+        date: new Date('2026-12-07'),
+        tob_completions: 1,
+        tob_wipes: 0,
+        deaths_total: 2,
+        elder_maul_smacks: 1,
+      },
+      {
+        player_id: oldPlayerId,
+        date: new Date('2026-12-08'),
+        tob_completions: 2,
+        tob_wipes: 0,
+        deaths_total: 3,
+        elder_maul_smacks: 1,
+      },
+    ]);
+
+    const apiKeys = await sql`
+      SELECT key, player_id FROM api_keys ORDER BY id
+    `;
+    expect(apiKeys).toEqual([
+      { key: 'old-key', player_id: oldPlayerId },
+      { key: 'new-key', player_id: oldPlayerId },
+      { key: 'new-key-2', player_id: oldPlayerId },
+    ]);
+
+    const pbHistory = await sql`
+      SELECT player_id, challenge_split_id
+      FROM personal_best_history
+      ORDER BY challenge_split_id
+    `;
+    expect(pbHistory).toEqual([
+      { player_id: oldPlayerId, challenge_split_id: splits[0].id },
+      { player_id: oldPlayerId, challenge_split_id: splits[1].id },
+      { player_id: oldPlayerId, challenge_split_id: splits[2].id },
+    ]);
+
+    const updatedRequest = await loadNameChangeRequest(id);
+    expect(updatedRequest.status).toBe(NameChangeStatus.ACCEPTED);
+    expect(updatedRequest.processedAt).not.toBeNull();
+    // 12 = 2 challenge_players + 2 api_keys + 2 player_stats + 6 PB history.
+    expect(updatedRequest.migratedDocuments).toBe(12);
   });
 
   it('fails with OLD_STILL_IN_USE if old player is on hiscores', async () => {
