@@ -10,8 +10,9 @@ import { LayoutContent } from './components/layout-content';
 import { PlayerLinkTooltip } from './components/player-link';
 import Tooltip, { GLOBAL_TOOLTIP_ID } from './components/tooltip';
 import Topbar from './components/topbar';
-import { MAIN_LOGO } from './logo';
+import { mainLogo } from './logo';
 import Providers from './providers';
+import { currentSeason } from './season';
 import Styler from './styler';
 import { THEME_INIT_SCRIPT } from './theme/theme-script';
 
@@ -58,43 +59,53 @@ const jsonLd: WithContext<WebSite> = {
   description: 'Old School Runescape PvM Analytics',
 };
 
-export const metadata: Metadata = {
-  metadataBase: new URL('https://blert.io'),
-  title: {
-    default: 'Blert',
-    template: '%s | Blert',
-  },
-  description: 'Old School Runescape PvM Analytics',
-  openGraph: {
-    type: 'website',
-    locale: 'en_US',
-    url: 'https://blert.io',
-    siteName: 'Blert',
+// Regenerates prerendered pages hourly, so the season changes without a deploy.
+export const revalidate = 3600;
+
+export function generateMetadata(): Metadata {
+  const logoUrl = `https://blert.io/${mainLogo(currentSeason())}`;
+
+  return {
+    metadataBase: new URL('https://blert.io'),
+    title: {
+      default: 'Blert',
+      template: '%s | Blert',
+    },
     description: 'Old School Runescape PvM Analytics',
-    images: [
-      {
-        url: `https://blert.io/${MAIN_LOGO}`,
-        width: 530,
-        height: 342,
-        alt: 'Blert',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary',
-    title: 'Blert',
-    description: 'Old School Runescape PvM Analytics',
-    images: [`https://blert.io/${MAIN_LOGO}`],
-  },
-};
+    openGraph: {
+      type: 'website',
+      locale: 'en_US',
+      url: 'https://blert.io',
+      siteName: 'Blert',
+      description: 'Old School Runescape PvM Analytics',
+      images: [
+        {
+          url: logoUrl,
+          width: 530,
+          height: 342,
+          alt: 'Blert',
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary',
+      title: 'Blert',
+      description: 'Old School Runescape PvM Analytics',
+      images: [logoUrl],
+    },
+  };
+}
 
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const season = currentSeason();
+  const logo = mainLogo(season);
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-season={season ?? undefined} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script
@@ -108,9 +119,9 @@ export default function RootLayout({
       >
         <Styler />
         <Providers>
-          <Topbar />
+          <Topbar logo={logo} />
           <LayoutContent className={styles.siteParent}>
-            <LeftNav />
+            <LeftNav logo={logo} />
             <div id="portal-root" />
             <EmailVerificationBanner />
             <div className={styles.pageParentContent}>{children}</div>

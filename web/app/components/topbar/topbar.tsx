@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { useContext } from 'react';
 
 import { DisplayContext, NavbarContext } from '@/display';
-import { MAIN_LOGO } from '@/logo';
 
 import styles from './style.module.scss';
 
-export default function Topbar() {
+type TopbarProps = {
+  logo: string;
+};
+
+export default function Topbar({ logo }: TopbarProps) {
   const display = useContext(DisplayContext);
   const { setSidebarOpen } = useContext(NavbarContext);
 
@@ -23,12 +26,7 @@ export default function Topbar() {
         <span className="fa-solid fa-bars"></span>
       </button>
       <Link className={styles.image} href="/">
-        <Image
-          src={MAIN_LOGO}
-          alt="Blert"
-          fill
-          style={{ objectFit: 'contain' }}
-        />
+        <Image src={logo} alt="Blert" fill style={{ objectFit: 'contain' }} />
       </Link>
       <div className={styles.placeholder} />
     </div>

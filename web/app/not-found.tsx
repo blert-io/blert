@@ -1,15 +1,16 @@
 import Link from 'next/link';
 import Image from 'next/image';
 
-import { MAIN_LOGO } from './logo';
+import { mainLogo } from './logo';
 import styles from './not-found.module.scss';
+import { currentSeason } from './season';
 
 export default function NotFound() {
   return (
     <div className={styles.notFound}>
       <div className={styles.content}>
         <Image
-          src={MAIN_LOGO}
+          src={mainLogo(currentSeason())}
           alt="Blert Logo"
           width={100}
           height={100}

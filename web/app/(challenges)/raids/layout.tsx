@@ -31,20 +31,8 @@ export default function RaidLayout(props: RaidLayoutProps) {
               <div className={styles.ratTrack}>
                 <div className={styles.ratBounce}>
                   <div className={styles.ratSprite}>
-                    <Image
-                      alt=""
-                      src="/images/rat-right.png"
-                      className={styles.right}
-                      width={100}
-                      height={100}
-                    />
-                    <Image
-                      alt=""
-                      src="/images/rat-left.png"
-                      className={styles.left}
-                      width={100}
-                      height={100}
-                    />
+                    <div className={styles.right} />
+                    <div className={styles.left} />
                   </div>
                 </div>
               </div>
