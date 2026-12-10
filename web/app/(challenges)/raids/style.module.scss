@@ -55,14 +55,26 @@
 
   .left {
     position: absolute;
+    inset: 0;
     opacity: 0;
+    background: url('/images/rat-left.png') center / contain no-repeat;
     animation: swapOn 13.6s infinite;
+
+    :global([data-season='christmas']) & {
+      background-image: url('/images/seasonal/christmas-rat-left.png');
+    }
   }
 
   .right {
     position: absolute;
+    inset: 0;
     opacity: 1;
+    background: url('/images/rat-right.png') center / contain no-repeat;
     animation: swapOff 13.6s infinite;
+
+    :global([data-season='christmas']) & {
+      background-image: url('/images/seasonal/christmas-rat-right.png');
+    }
   }
 }
 

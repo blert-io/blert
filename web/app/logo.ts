@@ -1,5 +1,7 @@
 import { ChallengeType } from '@blert/common';
 
+import type { Season } from './season';
+
 enum Logos {
   STANDARD = '/images/blert.png',
   CHRISTMAS = '/images/blert-christmas.png',
@@ -13,7 +15,14 @@ enum Logos {
   MOKHAIOTL = '/images/mokhaiotl.webp',
 }
 
-export const MAIN_LOGO = Logos.STANDARD;
+export function mainLogo(season: Season | null): string {
+  switch (season) {
+    case 'christmas':
+      return Logos.CHRISTMAS;
+    case null:
+      return Logos.STANDARD;
+  }
+}
 
 /**
  * Returns the logo for the challenge with the given type.

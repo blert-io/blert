@@ -9,7 +9,7 @@ import { ReactNode, Suspense, useContext, useState } from 'react';
 import { authClient } from '@/auth-client';
 import { NavbarContext, useDisplay } from '@/display';
 import { useClientOnly } from '@/hooks/client-only';
-import { challengeLogo, MAIN_LOGO } from '@/logo';
+import { challengeLogo } from '@/logo';
 import { playerUrl } from '@/utils/url';
 
 import DashboardIcon from '@/svg/aero-dashboard.svg';
@@ -124,7 +124,11 @@ function isUnder(pathname: string, base: string): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-export function LeftNav() {
+type LeftNavProps = {
+  logo: string;
+};
+
+export function LeftNav({ logo }: LeftNavProps) {
   const { data: session } = authClient.useSession();
   const isMounted = useClientOnly();
   const isLoggedIn = isMounted && !!session?.user;
@@ -155,7 +159,7 @@ export function LeftNav() {
             aria-label="Home"
           >
             <Image
-              src={MAIN_LOGO}
+              src={logo}
               alt="Blert"
               fill
               sizes="150px"

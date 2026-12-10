@@ -5,3 +5,18 @@
   align-items: center;
   justify-content: center;
 }
+
+.spinner {
+  width: 200px;
+  height: 200px;
+  background: url('/images/loading.svg') center / contain no-repeat;
+
+  :global([data-season='christmas']) & {
+    background-image: url('/images/seasonal/christmas-loading.svg');
+  }
+
+  // The pale snowflake disappears on Aero's light background.
+  :global([data-season='christmas'][data-theme='aero']) & {
+    background-image: url('/images/loading.svg');
+  }
+}

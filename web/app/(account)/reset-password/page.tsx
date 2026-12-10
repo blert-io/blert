@@ -4,7 +4,8 @@ import Image from 'next/image';
 import { redirect } from 'next/navigation';
 
 import { auth } from '@/auth';
-import { MAIN_LOGO } from '@/logo';
+import { mainLogo } from '@/logo';
+import { currentSeason } from '@/season';
 import { basicMetadata } from '@/utils/metadata';
 
 import ResetPasswordForm from './reset-password-form';
@@ -67,7 +68,7 @@ export default async function ResetPassword({
     <div className={styles.authPanel}>
       <div className={styles.logo}>
         <Image
-          src={MAIN_LOGO}
+          src={mainLogo(currentSeason())}
           alt="Blert logo"
           fill
           sizes="140px"

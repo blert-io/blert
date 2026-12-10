@@ -2,7 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 
 import Card from '@/components/card';
-import { MAIN_LOGO } from '@/logo';
+import { mainLogo } from '@/logo';
+import { currentSeason } from '@/season';
 
 import SessionRefresh from './session-refresh';
 
@@ -44,7 +45,7 @@ export default function VerificationResult({
       {refreshSession && <SessionRefresh />}
       <Card className={styles.content}>
         <Image
-          src={MAIN_LOGO}
+          src={mainLogo(currentSeason())}
           alt="Blert Logo"
           width={100}
           height={100}

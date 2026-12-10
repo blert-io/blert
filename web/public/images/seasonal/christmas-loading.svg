@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200">
+  <g fill="none" stroke="#d6ecff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(0 50 50)"><path d="M50 50V18M50 37l-6.5-6.5M50 37l6.5-6.5M50 27.5l-5-5M50 27.5l5-5"/></g>
+    <g transform="rotate(60 50 50)"><path d="M50 50V18M50 37l-6.5-6.5M50 37l6.5-6.5M50 27.5l-5-5M50 27.5l5-5"/></g>
+    <g transform="rotate(120 50 50)"><path d="M50 50V18M50 37l-6.5-6.5M50 37l6.5-6.5M50 27.5l-5-5M50 27.5l5-5"/></g>
+    <g transform="rotate(180 50 50)"><path d="M50 50V18M50 37l-6.5-6.5M50 37l6.5-6.5M50 27.5l-5-5M50 27.5l5-5"/></g>
+    <g transform="rotate(240 50 50)"><path d="M50 50V18M50 37l-6.5-6.5M50 37l6.5-6.5M50 27.5l-5-5M50 27.5l5-5"/></g>
+    <g transform="rotate(300 50 50)"><path d="M50 50V18M50 37l-6.5-6.5M50 37l6.5-6.5M50 27.5l-5-5M50 27.5l5-5"/></g>
+    <polygon points="50,43 56.06,46.5 56.06,53.5 50,57 43.94,53.5 43.94,46.5"/>
+    <animateTransform attributeName="transform" type="rotate" dur="0.6s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.75;1" keySplines="0.45 0 0.2 1;0 0 1 1" values="0 50 50;60 50 50;60 50 50"/>
+  </g>
+</svg>
