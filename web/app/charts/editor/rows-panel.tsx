@@ -1,10 +1,12 @@
 'use client';
 
-import { BCFActor, BlertChartFormat } from '@blert/bcf';
+import { BCFActor, BCFPlayerActor, BlertChartFormat } from '@blert/bcf';
+import Image from 'next/image';
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/button';
 import Dropdown, { DROPDOWN_FIELD } from '@/components/dropdown';
+import Item from '@/components/item';
 import { GLOBAL_TOOLTIP_ID } from '@/components/tooltip';
 import { clamp } from '@/utils/math';
 
@@ -12,10 +14,15 @@ import { placeOf, swallowNextClick } from './action-drag';
 import { DRAG_THRESHOLD_PX } from './constants';
 import { DismissButton } from './dismiss-button';
 import { useEditorControls } from './editor-controls';
+import { partyFull } from './editor-state';
 import { NpcTemplateTarget, npcTemplateIntents } from './input';
 import { NpcTemplate, TEMPLATES, npcTemplate } from './npcs';
+import { DEFAULT_PLAYER_SETTINGS, SpecSettings } from './spec-energy';
 
 import styles from './rows-panel.module.scss';
+
+const LIGHTBEARER_ID = 25975;
+const MAX_PREACH_START_TICK = 200;
 
 type Box = { top: number; bottom: number };
 
@@ -47,6 +54,8 @@ type RowsPanelProps = {
   onRenameActor: (actorId: string, name: string) => void;
   onRenamingChange: (actorId: string | null) => void;
   renamingActorId: string | null;
+  specSettings: SpecSettings;
+  specSettingsOpen: boolean;
 };
 
 export function RowsPanel({
@@ -63,6 +72,8 @@ export function RowsPanel({
   onRenameActor,
   onRenamingChange,
   renamingActorId,
+  specSettings,
+  specSettingsOpen,
 }: RowsPanelProps) {
   const controls = useEditorControls();
   const [drag, setDrag] = useState<RowDrag | null>(null);
@@ -95,6 +106,7 @@ export function RowsPanel({
     return actor === undefined ? [] : [actor];
   });
   const removable = bcf.timeline.actors.length > 1;
+  const full = partyFull(bcf);
 
   const press = (e: React.PointerEvent, source: number) => {
     // Drags assume all rows are the same height, which isn't true while a
@@ -295,6 +307,7 @@ export function RowsPanel({
                           tooltip="Rename (F2)"
                         />
                         <IconButton
+                          disabled={actor.type === 'player' && full}
                           icon="fa-clone"
                           label="Duplicate row"
                           onClick={() => onDuplicateActor(actor)}
@@ -324,20 +337,28 @@ export function RowsPanel({
           paramsForm
         ) : (
           <div className={styles.add}>
-            <Button onClick={onAddPlayer} simple>
-              <i className="fa-solid fa-plus" />
-              Player
+            <Button disabled={full} onClick={onAddPlayer} simple>
+              {full ? (
+                'Party full'
+              ) : (
+                <>
+                  <i className="fa-solid fa-plus" />
+                  Player
+                </>
+              )}
             </Button>
             <Dropdown
               items={TEMPLATES.map((template) => ({
                 label: template.label,
-                customAction: () => {
-                  const at = Date.now();
+                customAction: () =>
                   controls.runIntents(
-                    npcTemplateIntents(bcf, template, { type: 'new' }, at),
-                    at,
-                  );
-                },
+                    npcTemplateIntents(
+                      bcf,
+                      template,
+                      { type: 'new' },
+                      Date.now(),
+                    ),
+                  ),
               }))}
               onClose={() => setNpcMenuOpen(false)}
               open={npcMenuOpen}
@@ -359,6 +380,11 @@ export function RowsPanel({
       <p className={styles.hint}>
         Drag to reorder · Double-click a name to rename
       </p>
+      <PreachPanel
+        open={specSettingsOpen}
+        players={rows.filter((actor) => actor.type === 'player')}
+        specSettings={specSettings}
+      />
     </div>
   );
 }
@@ -483,11 +509,11 @@ function ParamsForm({
         <DismissButton label="Cancel" onClick={onCancel} />
       </div>
       {params.map((param, i) => (
-        <label className={styles.param} key={param.name}>
+        <label className={styles.field} key={param.name}>
           {param.label}
           <input
             autoFocus={i === 0}
-            className={styles.paramInput}
+            className={styles.numberInput}
             onChange={(e) =>
               setValues(
                 values.map((value, j) => (j === i ? e.target.value : value)),
@@ -503,5 +529,208 @@ function ParamsForm({
         {submitLabel}
       </Button>
     </form>
+  );
+}
+
+type PreachPanelProps = {
+  open: boolean;
+  players: BCFPlayerActor[];
+  specSettings: SpecSettings;
+};
+
+function PreachPanel({ open, players, specSettings }: PreachPanelProps) {
+  const controls = useEditorControls();
+  const { playerOverrides, startOffset } = specSettings;
+
+  const rows = players.map((player) => ({
+    player,
+    settings: playerOverrides.get(player.id) ?? DEFAULT_PLAYER_SETTINGS,
+  }));
+  const lightbearers = rows.filter(
+    ({ settings }) => settings.lightbearer,
+  ).length;
+  const preachTicks = rows.flatMap(({ settings }) =>
+    settings.preachTick === null ? [] : [settings.preachTick],
+  );
+  const preaches = preachTicks.length;
+  const minStartTick = Math.max(1, ...preachTicks.map((tick) => tick + 1));
+
+  const summary: string[] = [];
+  if (lightbearers > 0) {
+    summary.push(`${lightbearers} LB`);
+  }
+  if (preaches > 0) {
+    summary.push(`${preaches} preach`);
+  }
+  if (startOffset > 0) {
+    summary.push(`start ${startOffset}`);
+  }
+  const chevron = open ? 'fa-chevron-down' : 'fa-chevron-up';
+
+  return (
+    <section className={styles.preach}>
+      <button
+        aria-expanded={open}
+        className={styles.preachHeader}
+        onClick={() =>
+          controls.runIntents([{ type: 'set-spec-settings-open', open: !open }])
+        }
+        onMouseDown={(e) => e.preventDefault()}
+        type="button"
+      >
+        <Image alt="" height={14} src="/images/combat/spec.png" width={14} />
+        <span className={styles.preachTitle}>Spec settings</span>
+        <span className={styles.meta}>{summary.join(' · ')}</span>
+        <i className={`fa-solid ${chevron} ${styles.chevron}`} />
+      </button>
+      <div
+        className={
+          open ? `${styles.preachSlide} ${styles.open}` : styles.preachSlide
+        }
+        inert={!open}
+      >
+        <div className={styles.preachBody}>
+          <label className={styles.field}>
+            Start tick
+            <TickField
+              key={startOffset}
+              max={MAX_PREACH_START_TICK}
+              min={minStartTick}
+              onCommit={(tick) =>
+                controls.runIntents([
+                  {
+                    type: 'set-start-offset',
+                    startOffset: tick ?? 0,
+                    at: Date.now(),
+                  },
+                ])
+              }
+              required={preaches > 0}
+              tick={startOffset === 0 ? null : startOffset}
+            />
+          </label>
+          {rows.length === 0 ? (
+            <span className={styles.empty}>No players in chart.</span>
+          ) : (
+            <div className={styles.players}>
+              <span className={styles.columnHeader}>Player</span>
+              <span className={styles.columnHeader}>Preach</span>
+              <span className={styles.columnHeader}>LB</span>
+              {rows.map(({ player, settings }) => (
+                <Fragment key={player.id}>
+                  <span className={styles.name}>{player.name}</span>
+                  <TickField
+                    disabled={startOffset === 0}
+                    key={settings.preachTick}
+                    label={`Preach tick for ${player.name}`}
+                    max={startOffset - 1}
+                    min={0}
+                    onCommit={(preachTick) =>
+                      controls.runIntents([
+                        {
+                          type: 'set-player-spec-settings',
+                          actorId: player.id,
+                          settings: { ...settings, preachTick },
+                          at: Date.now(),
+                        },
+                      ])
+                    }
+                    tick={settings.preachTick}
+                  />
+                  <button
+                    aria-label={`Lightbearer for ${player.name}`}
+                    aria-pressed={settings.lightbearer}
+                    className={styles.lightbearer}
+                    data-tooltip-content="Lightbearer"
+                    data-tooltip-id={GLOBAL_TOOLTIP_ID}
+                    onClick={() =>
+                      controls.runIntents([
+                        {
+                          type: 'set-player-spec-settings',
+                          actorId: player.id,
+                          settings: {
+                            ...settings,
+                            lightbearer: !settings.lightbearer,
+                          },
+                          at: Date.now(),
+                        },
+                      ])
+                    }
+                    onMouseDown={(e) => e.preventDefault()}
+                    type="button"
+                  >
+                    <Item
+                      id={LIGHTBEARER_ID}
+                      name="Lightbearer"
+                      quantity={1}
+                      size={20}
+                    />
+                    {settings.lightbearer && (
+                      <span className={styles.check}>
+                        <i className="fa-solid fa-check" />
+                      </span>
+                    )}
+                  </button>
+                </Fragment>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+type TickFieldProps = {
+  disabled?: boolean;
+  label?: string;
+  max: number;
+  min: number;
+  onCommit: (tick: number | null) => void;
+  required?: boolean;
+  tick: number | null;
+};
+
+function TickField({
+  disabled,
+  label,
+  max,
+  min,
+  onCommit,
+  required = false,
+  tick,
+}: TickFieldProps) {
+  const committedText = tick === null ? '' : String(tick);
+  const [text, setText] = useState(committedText);
+
+  const commit = () => {
+    const typed = text.trim() === '' ? null : Number(text);
+    const valid = typed === null ? !required : Number.isInteger(typed);
+    const value = typed === null ? null : clamp(typed, min, max);
+    if (!valid || value === tick) {
+      setText(committedText);
+    } else {
+      onCommit(value);
+    }
+  };
+
+  return (
+    <input
+      aria-label={label}
+      className={styles.numberInput}
+      disabled={disabled}
+      max={max}
+      min={min}
+      onBlur={commit}
+      onChange={(e) => setText(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.currentTarget.blur();
+        }
+      }}
+      placeholder="–"
+      type="number"
+      value={text}
+    />
   );
 }

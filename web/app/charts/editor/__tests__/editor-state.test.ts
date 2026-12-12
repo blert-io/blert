@@ -18,6 +18,7 @@ import {
   rangeToRegion,
   reduce,
 } from '../editor-state';
+import { SpecSettings } from '../spec-energy';
 
 const VERZIK: BCFActor = {
   id: 'verzik',
@@ -29,10 +30,18 @@ const VERZIK: BCFActor = {
 const P1: BCFActor = { id: 'p1', type: 'player', name: 'Player 1' };
 const P2: BCFActor = { id: 'p2', type: 'player', name: 'Player 2' };
 
+const DEFAULT_SPEC_SETTINGS: SpecSettings = {
+  startOffset: 0,
+  playerOverrides: new Map(),
+};
+
 function withHistory(documents: BlertChartFormat[]): EditorState {
   return {
     ...initialState(documents[0]),
-    history: documents.map((document) => ({ document })),
+    history: documents.map((document) => ({
+      document,
+      specSettings: DEFAULT_SPEC_SETTINGS,
+    })),
     position: documents.length - 1,
   };
 }
@@ -244,9 +253,14 @@ describe('redo', () => {
     const undone: EditorState = {
       ...initialState(chart),
       history: [
-        { document: chart },
-        { document: placed, focus: { before: focus, after: advancedFocus } },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          document: placed,
+          specSettings: DEFAULT_SPEC_SETTINGS,
+          focus: { before: focus, after: advancedFocus },
+        },
+        {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: pasted,
           selection: { before: null, after: pastedSelection },
         },
@@ -408,8 +422,11 @@ describe('update', () => {
     ).toEqual({
       ...initial,
       history: [
-        { document: chart },
-        { document: { ...chart, name: 'Verzik P1' } },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        {
+          document: { ...chart, name: 'Verzik P1' },
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
       ],
       position: 1,
       coalesce: { key: 'rename-chart', position: 1, at: 0 },
@@ -434,8 +451,11 @@ describe('update', () => {
     ).toEqual({
       ...withUndo,
       history: [
-        { document: chart },
-        { document: { ...chart, name: 'Verzik P2' } },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        {
+          document: { ...chart, name: 'Verzik P2' },
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
       ],
       position: 1,
       coalesce: { key: 'rename-chart', position: 1, at: 0 },
@@ -457,7 +477,13 @@ describe('update', () => {
 
     expect(state).toEqual({
       ...initialState(chart),
-      history: [{ document: chart }, { document: { ...chart, name: 'Ver' } }],
+      history: [
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        {
+          document: { ...chart, name: 'Ver' },
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
+      ],
       position: 1,
       coalesce: { key: 'rename-chart', position: 1, at: 200 },
       modified: true,
@@ -547,8 +573,11 @@ describe('rename-chart', () => {
     ).toEqual({
       ...initial,
       history: [
-        { document: chart },
-        { document: { ...chart, name: 'Verzik P1' } },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        {
+          document: { ...chart, name: 'Verzik P1' },
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
       ],
       position: 1,
       coalesce: { key: 'rename-chart', position: 1, at: 0 },
@@ -564,8 +593,9 @@ describe('rename-chart', () => {
     ).toStrictEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: {
             version: '1.0',
             config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
@@ -626,13 +656,15 @@ describe('add-actor', () => {
     expect(state).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: withPlayer,
           focus: { before: initial.focus, after: { actorId: 'p2', tick: 7 } },
           selection: { before: initial.selection, after: null },
         },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: {
             version: '1.0',
             config: {
@@ -687,8 +719,9 @@ describe('add-actor', () => {
     ).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: addActor(chart, { ...player, id: 'p2' }),
           focus: { before: null, after: { actorId: 'p2', tick: 1 } },
           selection: { before: null, after: null },
@@ -699,6 +732,33 @@ describe('add-actor', () => {
       focus: { actorId: 'p2', tick: 1 },
     });
   });
+
+  it('does not add a player if the party is full', () => {
+    const playerIds = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+    const initial = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', ...playerIds] },
+      timeline: {
+        actors: [
+          VERZIK,
+          ...playerIds.map((id, i): BCFActor => ({
+            id,
+            type: 'player',
+            name: `Player ${i + 1}`,
+          })),
+        ],
+        ticks: [],
+      },
+    });
+
+    expect(
+      reduce(initial, {
+        type: 'add-actor',
+        actor: { type: 'player', name: 'Player 9' },
+        at: 0,
+      }),
+    ).toBe(initial);
+  });
 });
 
 describe('duplicate-actor', () => {
@@ -708,9 +768,14 @@ describe('duplicate-actor', () => {
     timeline: { actors: [VERZIK, P1, P2], ticks: [] },
   };
 
-  it('copies actors with the lowest unused ID for their type', () => {
-    const initial = {
+  it('copies actors and spec settings into the lowest unused ID for their type', () => {
+    const specSettings: SpecSettings = {
+      startOffset: 80,
+      playerOverrides: new Map([['p1', { preachTick: 10, lightbearer: true }]]),
+    };
+    const initial: EditorState = {
       ...initialState(chart),
+      history: [{ document: chart, specSettings }],
       focus: { actorId: 'p1', tick: 4 },
     };
 
@@ -726,12 +791,20 @@ describe('duplicate-actor', () => {
     });
 
     const withPlayerCopy = duplicateActor(chart, 'p1', 'p3', 'Player 1 (copy)');
+    const copiedSettings: SpecSettings = {
+      startOffset: 80,
+      playerOverrides: new Map([
+        ['p1', { preachTick: 10, lightbearer: true }],
+        ['p3', { preachTick: 10, lightbearer: true }],
+      ]),
+    };
     expect(state).toEqual({
       ...initial,
       history: [
-        { document: chart },
-        { document: withPlayerCopy },
+        { document: chart, specSettings },
+        { document: withPlayerCopy, specSettings: copiedSettings },
         {
+          specSettings: copiedSettings,
           document: duplicateActor(
             withPlayerCopy,
             'verzik',
@@ -745,11 +818,31 @@ describe('duplicate-actor', () => {
     });
   });
 
-  it('does nothing for an unknown actor', () => {
+  it('does not duplicate an unknown actor or a player in a full party', () => {
     const initial = initialState(chart);
     expect(
       reduce(initial, { type: 'duplicate-actor', actorId: 'p4', at: 0 }),
     ).toBe(initial);
+
+    const playerIds = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+    const full = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', ...playerIds] },
+      timeline: {
+        actors: [
+          VERZIK,
+          ...playerIds.map((id, i): BCFActor => ({
+            id,
+            type: 'player',
+            name: `Player ${i + 1}`,
+          })),
+        ],
+        ticks: [],
+      },
+    });
+    expect(
+      reduce(full, { type: 'duplicate-actor', actorId: 'p1', at: 0 }),
+    ).toBe(full);
   });
 });
 
@@ -760,9 +853,17 @@ describe('remove-actor', () => {
     timeline: { actors: [VERZIK, P1, P2], ticks: [] },
   };
 
-  it('moves focus from a removed row to the row that takes its place', () => {
-    const initial = {
+  it('removes a row and its settings and moves focus to the row that takes its place', () => {
+    const specSettings: SpecSettings = {
+      startOffset: 80,
+      playerOverrides: new Map([
+        ['p1', { preachTick: 10, lightbearer: true }],
+        ['p2', { preachTick: 19, lightbearer: false }],
+      ]),
+    };
+    const initial: EditorState = {
       ...initialState(chart),
+      history: [{ document: chart, specSettings }],
       focus: { actorId: 'p1', tick: 6 },
       selection: {
         start: { actorId: 'p1', tick: 4 },
@@ -781,12 +882,19 @@ describe('remove-actor', () => {
     expect(state).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings },
         {
+          specSettings: {
+            startOffset: 80,
+            playerOverrides: new Map([
+              ['p2', { preachTick: 19, lightbearer: false }],
+            ]),
+          },
           document: withoutP1,
           focus: { before: initial.focus, after: { actorId: 'p2', tick: 6 } },
         },
         {
+          specSettings: { startOffset: 80, playerOverrides: new Map() },
           document: removeActor(withoutP1, 'p2'),
           focus: {
             before: { actorId: 'p2', tick: 6 },
@@ -818,7 +926,13 @@ describe('remove-actor', () => {
       reduce(initial, { type: 'remove-actor', actorId: 'p2', at: 0 }),
     ).toEqual({
       ...initial,
-      history: [{ document: chart }, { document: removeActor(chart, 'p2') }],
+      history: [
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        {
+          document: removeActor(chart, 'p2'),
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
+      ],
       position: 1,
       modified: true,
     });
@@ -883,8 +997,9 @@ describe('replace-actor', () => {
     expect(state).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: {
             version: '1.0',
             config: { totalTicks: 30, rowOrder: ['npc1', 'p1'] },
@@ -958,6 +1073,33 @@ describe('replace-actor', () => {
       }),
     ).toBe(initial);
   });
+
+  it('does not replace an NPC with a player if the party is full', () => {
+    const playerIds = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
+    const full = initialState({
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', ...playerIds] },
+      timeline: {
+        actors: [
+          VERZIK,
+          ...playerIds.map((id, i): BCFActor => ({
+            id,
+            type: 'player',
+            name: `Player ${i + 1}`,
+          })),
+        ],
+        ticks: [],
+      },
+    });
+    expect(
+      reduce(full, {
+        type: 'replace-actor',
+        actorId: 'verzik',
+        actor: { type: 'player', name: 'Player 9' },
+        at: 0,
+      }),
+    ).toBe(full);
+  });
 });
 
 describe('rename-actor', () => {
@@ -994,8 +1136,9 @@ describe('rename-actor', () => {
     ).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: {
             ...chart,
             timeline: {
@@ -1040,9 +1183,15 @@ describe('move-row', () => {
     expect(state).toEqual({
       ...initial,
       history: [
-        { document: chart },
-        { document: setRowOrder(chart, ['verzik', 'p2', 'p1']) },
-        { document: setRowOrder(chart, ['p2', 'verzik', 'p1']) },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        {
+          document: setRowOrder(chart, ['verzik', 'p2', 'p1']),
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
+        {
+          document: setRowOrder(chart, ['p2', 'verzik', 'p1']),
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
       ],
       position: 2,
       modified: true,
@@ -1077,8 +1226,11 @@ describe('reset-row-order', () => {
     expect(state).toEqual({
       ...initial,
       history: [
-        { document: chart },
-        { document: setRowOrder(chart, ['verzik', 'p1', 'p2']) },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        {
+          document: setRowOrder(chart, ['verzik', 'p1', 'p2']),
+          specSettings: DEFAULT_SPEC_SETTINGS,
+        },
       ],
       position: 1,
       modified: true,
@@ -1093,6 +1245,155 @@ describe('reset-row-order', () => {
     });
 
     expect(reduce(initial, { type: 'reset-row-order', at: 0 })).toBe(initial);
+  });
+});
+
+describe('set-start-offset', () => {
+  it('changes only the start offset', () => {
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+      timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+    };
+    const specSettings: SpecSettings = {
+      startOffset: 80,
+      playerOverrides: new Map([['p1', { preachTick: 10, lightbearer: true }]]),
+    };
+    const initial: EditorState = {
+      ...initialState(chart),
+      history: [{ document: chart, specSettings }],
+      focus: { actorId: 'p1', tick: 4 },
+    };
+
+    const state = reduce(initial, {
+      type: 'set-start-offset',
+      startOffset: 60,
+      at: 0,
+    });
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart, specSettings },
+        { document: chart, specSettings: { ...specSettings, startOffset: 60 } },
+      ],
+      position: 1,
+      modified: true,
+    });
+    expect(reduce(state, { type: 'undo' })).toEqual({ ...state, position: 0 });
+  });
+
+  it('does nothing for an invalid offset', () => {
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: { actors: [VERZIK, P1], ticks: [] },
+    };
+    const specSettings: SpecSettings = {
+      startOffset: 80,
+      playerOverrides: new Map([['p1', { preachTick: 10, lightbearer: true }]]),
+    };
+    const initial: EditorState = {
+      ...initialState(chart),
+      history: [{ document: chart, specSettings }],
+    };
+    const set = (startOffset: number) =>
+      reduce(initial, { type: 'set-start-offset', startOffset, at: 0 });
+
+    expect(set(-1)).toBe(initial);
+    expect(set(60.5)).toBe(initial);
+    expect(set(10)).toBe(initial);
+    expect(set(0)).toBe(initial);
+  });
+});
+
+describe('set-player-spec-settings', () => {
+  it("changes only one player's settings", () => {
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1', 'p2'] },
+      timeline: { actors: [VERZIK, P1, P2], ticks: [] },
+    };
+    const specSettings: SpecSettings = {
+      startOffset: 80,
+      playerOverrides: new Map([['p1', { preachTick: 10, lightbearer: true }]]),
+    };
+    const initial: EditorState = {
+      ...initialState(chart),
+      history: [{ document: chart, specSettings }],
+      focus: { actorId: 'p1', tick: 4 },
+    };
+
+    let state = reduce(initial, {
+      type: 'set-player-spec-settings',
+      actorId: 'p2',
+      settings: { preachTick: 19, lightbearer: false },
+      at: 0,
+    });
+    state = reduce(state, {
+      type: 'set-player-spec-settings',
+      actorId: 'p1',
+      settings: { preachTick: null, lightbearer: true },
+      at: 300,
+    });
+
+    expect(state).toEqual({
+      ...initial,
+      history: [
+        { document: chart, specSettings },
+        {
+          document: chart,
+          specSettings: {
+            startOffset: 80,
+            playerOverrides: new Map([
+              ['p1', { preachTick: 10, lightbearer: true }],
+              ['p2', { preachTick: 19, lightbearer: false }],
+            ]),
+          },
+        },
+        {
+          document: chart,
+          specSettings: {
+            startOffset: 80,
+            playerOverrides: new Map([
+              ['p1', { preachTick: null, lightbearer: true }],
+              ['p2', { preachTick: 19, lightbearer: false }],
+            ]),
+          },
+        },
+      ],
+      position: 2,
+      modified: true,
+    });
+    expect(reduce(state, { type: 'undo' })).toEqual({ ...state, position: 1 });
+  });
+
+  it('does nothing for an NPC, an unknown actor or an invalid preach tick', () => {
+    const chart: BlertChartFormat = {
+      version: '1.0',
+      config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
+      timeline: { actors: [VERZIK, P1], ticks: [] },
+    };
+    const specSettings: SpecSettings = {
+      startOffset: 80,
+      playerOverrides: new Map(),
+    };
+    const initial: EditorState = {
+      ...initialState(chart),
+      history: [{ document: chart, specSettings }],
+    };
+    const set = (actorId: string, preachTick: number) =>
+      reduce(initial, {
+        type: 'set-player-spec-settings',
+        actorId,
+        settings: { preachTick, lightbearer: true },
+        at: 0,
+      });
+
+    expect(set('verzik', 10)).toBe(initial);
+    expect(set('p4', 10)).toBe(initial);
+    expect(set('p1', 80)).toBe(initial);
+    expect(set('p1', -1)).toBe(initial);
+    expect(set('p1', 10.5)).toBe(initial);
   });
 });
 
@@ -1136,8 +1437,9 @@ describe('insert-ticks', () => {
     expect(inserted).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: insertTicks(chart, 8, 2),
           focus: { before: initial.focus, after: { actorId: 'p2', tick: 12 } },
           selection: { before: initial.selection, after: shiftedSelection },
@@ -1208,8 +1510,9 @@ describe('remove-ticks', () => {
     expect(removed).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: removeTicks(chart, 6, 3),
           focus: { before: initial.focus, after: { actorId: 'p2', tick: 7 } },
           selection: { before: initial.selection, after: shiftedSelection },
@@ -1243,8 +1546,9 @@ describe('remove-ticks', () => {
     ).toEqual({
       ...insideSpan,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: removeTicks(chart, 6, 3),
           focus: {
             before: insideSpan.focus,
@@ -1272,8 +1576,9 @@ describe('remove-ticks', () => {
     ).toEqual({
       ...insideEndSpan,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: removeTicks(chart, 27, 3),
           focus: {
             before: insideEndSpan.focus,
@@ -1302,8 +1607,9 @@ describe('remove-ticks', () => {
     ).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: removeTicks(chart, 6, 3),
           focus: { before: initial.focus, after: initial.focus },
           selection: {
@@ -1335,8 +1641,9 @@ describe('remove-ticks', () => {
     ).toEqual({
       ...reversed,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: removeTicks(chart, 6, 3),
           focus: { before: null, after: null },
           selection: {
@@ -1372,8 +1679,9 @@ describe('remove-ticks', () => {
     ).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: removeTicks(chart, 6, 3),
           focus: { before: initial.focus, after: initial.focus },
           selection: { before: initial.selection, after: null },
@@ -1732,8 +2040,9 @@ describe('paste', () => {
     expect(pasted).toEqual({
       ...copied,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: expected,
           selection: { before: null, after: pastedSelection },
         },
@@ -1752,6 +2061,7 @@ describe('paste', () => {
       history: [
         ...pasted.history,
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: placeAction(expected, 'p2', 29, scythe),
           selection: {
             before: pastedSelection,
@@ -1814,8 +2124,9 @@ describe('paste-cells', () => {
     ).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: {
             version: '1.0',
             config: { totalTicks: 30, rowOrder: ['verzik', 'p1'] },
@@ -1859,7 +2170,10 @@ describe('clear-cells', () => {
     };
     expect(reduce(initial, { type: 'clear-cells', range, at: 0 })).toEqual({
       ...initial,
-      history: [{ document: filled }, { document: remaining }],
+      history: [
+        { document: filled, specSettings: DEFAULT_SPEC_SETTINGS },
+        { document: remaining, specSettings: DEFAULT_SPEC_SETTINGS },
+      ],
       position: 1,
       modified: true,
     });
@@ -1904,7 +2218,10 @@ describe('remove-action', () => {
       reduce(initial, { type: 'remove-action', cell, index: 0, at: 0 }),
     ).toEqual({
       ...initial,
-      history: [{ document: vengeanceAndScythe }, { document: scytheOnly }],
+      history: [
+        { document: vengeanceAndScythe, specSettings: DEFAULT_SPEC_SETTINGS },
+        { document: scytheOnly, specSettings: DEFAULT_SPEC_SETTINGS },
+      ],
       position: 1,
       modified: true,
     });
@@ -1965,8 +2282,9 @@ describe('move-cells', () => {
     expect(right).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: placeAction(empty, 'p2', 5, scythe),
           focus: {
             before: { actorId: 'p1', tick: 4 },
@@ -2013,8 +2331,9 @@ describe('move-cells', () => {
     expect(moved).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: placeAction(empty, 'p2', 7, scythe),
           focus: {
             before: { actorId: 'p1', tick: 4 },
@@ -2144,7 +2463,10 @@ describe('fill', () => {
       reduce(initial, { type: 'fill', action: scythe, range, at: 0 }),
     ).toEqual({
       ...initial,
-      history: [{ document: chart }, { document: filled }],
+      history: [
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        { document: filled, specSettings: DEFAULT_SPEC_SETTINGS },
+      ],
       position: 1,
       modified: true,
       focus: { actorId: 'p2', tick: 12 },
@@ -2202,7 +2524,10 @@ describe('fill', () => {
       reduce(initial, { type: 'fill', action: vengeance, range, at: 0 }),
     ).toEqual({
       ...initial,
-      history: [{ document: chart }, { document: filled }],
+      history: [
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
+        { document: filled, specSettings: DEFAULT_SPEC_SETTINGS },
+      ],
       position: 1,
       modified: true,
       focus: { actorId: 'p1', tick: 5 },
@@ -2253,8 +2578,9 @@ describe('place-slot-at-focus', () => {
     expect(state).toEqual({
       ...initial,
       history: [
-        { document: chart },
+        { document: chart, specSettings: DEFAULT_SPEC_SETTINGS },
         {
+          specSettings: DEFAULT_SPEC_SETTINGS,
           document: expected,
           focus: {
             before: { actorId: 'p1', tick: 4 },

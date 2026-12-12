@@ -67,6 +67,7 @@ $aero-chrome-shadow: rgba(60, 120, 165, 0.25);
 }
 
 .grid {
+  @include styledScrollbar;
   grid-area: grid;
   min-width: 0;
   min-height: 0;
@@ -80,9 +81,8 @@ $aero-chrome-shadow: rgba(60, 120, 165, 0.25);
   }
 }
 
-// A warning squiggle under the ticks an attack spends inside an earlier
-// attack's cooldown, drawn in the gap below the row.
-.conflict::after {
+// A warning squiggle under a range of ticks.
+.warning::after {
   position: absolute;
   top: calc(100% + 1px);
   right: 0;

@@ -1,3 +1,5 @@
+@use '@/mixins.scss' as *;
+
 $aero-chrome-border: rgba(120, 165, 200, 0.5);
 
 .palette {
@@ -59,6 +61,7 @@ $aero-chrome-border: rgba(120, 165, 200, 0.5);
 }
 
 .entries {
+  @include styledScrollbar;
   position: relative;
   display: grid;
   flex: 1;

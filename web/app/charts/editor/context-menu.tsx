@@ -14,8 +14,10 @@ import {
   CellRange,
   EditorState,
   currentDocument,
+  currentSpecSettings,
   displayWindow,
   hasCells,
+  partyFull,
   rangeToRegion,
   rowRange,
   tickRange,
@@ -23,6 +25,7 @@ import {
 } from './editor-state';
 import { Intent, MenuTarget, npcTemplateIntents } from './input';
 import { TEMPLATES, npcTemplate } from './npcs';
+import { DEFAULT_PLAYER_SETTINGS } from './spec-energy';
 
 type ContextMenuProps = {
   onClose: () => void;
@@ -74,10 +77,7 @@ function menuItems(
     return {
       label,
       secondary: shortcut,
-      customAction: () => {
-        const at = Date.now();
-        runIntents(intents(at), at);
-      },
+      customAction: () => runIntents(intents(Date.now())),
     };
   };
 
@@ -149,9 +149,12 @@ function menuItems(
       menuItem('Select row', () => [
         { type: 'set-selection', selection: range },
       ]),
-      menuItem('Duplicate row', (at) => [
-        { type: 'duplicate-actor', actorId, at },
-      ]),
+      menuItem(
+        'Duplicate row',
+        actor?.type === 'player' && partyFull(bcf)
+          ? null
+          : (at) => [{ type: 'duplicate-actor', actorId, at }],
+      ),
       menuItem(
         'Move up',
         row > 0 ? (at) => [{ type: 'move-row', actorId, rows: -1, at }] : null,
@@ -207,6 +210,28 @@ function menuItems(
     ];
   };
 
+  const specSettingsItems = (actorId: string): MenuItem[] => {
+    const settings =
+      currentSpecSettings(state).playerOverrides.get(actorId) ??
+      DEFAULT_PLAYER_SETTINGS;
+    return [
+      {
+        ...menuItem('Lightbearer', (at) => [
+          {
+            type: 'set-player-spec-settings',
+            actorId,
+            settings: { ...settings, lightbearer: !settings.lightbearer },
+            at,
+          },
+        ]),
+        checked: settings.lightbearer,
+      },
+      menuItem('Spec settings…', () => [
+        { type: 'set-spec-settings-open', open: true },
+      ]),
+    ];
+  };
+
   const actionItems = (action: BCFAction): MenuItem[] => [
     menuItem('Use as brush', () => [{ type: 'set-brush', brush: action }]),
     menuItem(
@@ -215,13 +240,18 @@ function menuItems(
     ),
   ];
 
-  const addPlayerItem = menuItem('Add player', (at) => [
-    {
-      type: 'add-actor',
-      actor: { type: 'player', name: unusedPlayerName(bcf) },
-      at,
-    },
-  ]);
+  const addPlayerItem = menuItem(
+    'Add player',
+    partyFull(bcf)
+      ? null
+      : (at) => [
+          {
+            type: 'add-actor',
+            actor: { type: 'player', name: unusedPlayerName(bcf) },
+            at,
+          },
+        ],
+  );
 
   const addNpcItem: MenuItem = {
     label: 'Add NPC',
@@ -377,9 +407,13 @@ function menuItems(
     case 'row': {
       const { actorId } = target;
       const range = rowRange(bcf, actorId, actorId);
+      const isPlayer = bcf.timeline.actors.some(
+        (actor) => actor.id === actorId && actor.type === 'player',
+      );
       sections = [
         [{ label: actorName(actorId) }],
         rowItems(actorId),
+        ...(isPlayer ? [specSettingsItems(actorId)] : []),
         // The clipboard shortcuts don't act on the whole row.
         clipboardItems(range, range.start).map((item) => ({
           ...item,

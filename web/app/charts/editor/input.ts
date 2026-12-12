@@ -114,6 +114,7 @@ type ChromeIntent =
   | { type: 'reject-move'; range: CellRange; delta: CellDelta }
   | { type: 'reject-slot'; focus: CellCoord; invalid: boolean; slot: number }
   | { type: 'rename-row'; actorId: string }
+  | { type: 'set-spec-settings-open'; open: boolean }
   | { type: 'toggle-drawer'; panel: 'actions' | 'rows' }
   | { type: 'zoom'; delta: number };
 

@@ -3,23 +3,22 @@
 import {
   BCFAction,
   BCFAttackAction,
+  BCFPlayerState,
   BCFResolver,
+  BCFTick,
   BlertChartFormat,
 } from '@blert/bcf';
 import { attackDefinitionsById } from '@blert/common';
 
 import { bcfToPlayerAttack } from '@/components/attack-timeline';
 
+import { SpecEnergy, SpecOverdraft, SpecSettings } from './spec-energy';
+
 /** Returns the cooldown of the attack identified by `attackType`. */
 export function attackCooldown(attackType: string): number {
   return (
     attackDefinitionsById.get(bcfToPlayerAttack(attackType))?.cooldown ?? 1
   );
-}
-
-/** Returns the special attack energy cost of `attackType`, if it has one. */
-export function specCost(attackType: string): number | undefined {
-  return attackDefinitionsById.get(bcfToPlayerAttack(attackType))?.specCost;
 }
 
 /** An attack placed before its actor is off cooldown. */
@@ -29,90 +28,123 @@ export type CooldownConflict = {
   offCooldownTick: number;
 };
 
+export type ChartWarnings = {
+  cooldownConflicts: CooldownConflict[];
+  specOverdrafts: SpecOverdraft[];
+};
+
 function isAttack(action: BCFAction): action is BCFAttackAction {
   return action.type === 'attack';
 }
 
-/**
- * Adds `offCooldown` state to every actor in `bcf`.
- * Returns any attacks placed before their actor was off cooldown.
- */
-export function deriveState(bcf: BlertChartFormat): CooldownConflict[] {
-  const { totalTicks } = bcf.config;
+/** Tracks a player's cooldown in response to attacks. */
+class PlayerCooldown {
+  private tick = 0;
+  private offCooldownTick = 0;
 
-  const offCooldownTicks = new Map<string, number>();
-  for (const actor of bcf.timeline.actors) {
-    if (actor.type === 'player') {
-      offCooldownTicks.set(actor.id, 0);
-    }
+  public constructor(private readonly actorId: string) {}
+
+  public get offCooldown(): boolean {
+    return this.tick >= this.offCooldownTick;
   }
 
-  const conflicts: CooldownConflict[] = [];
-  const free = new Map<number, string[]>();
+  public advance(tick: number, actions: BCFAction[]): CooldownConflict | null {
+    this.tick = tick;
 
-  function markFree(actorId: string, from: number, to: number): void {
-    for (let tick = from; tick < to; tick++) {
-      const actorIds = free.get(tick);
-      if (actorIds === undefined) {
-        free.set(tick, [actorId]);
-      } else {
-        actorIds.push(actorId);
+    const attack = actions.find(isAttack);
+    if (attack === undefined) {
+      return null;
+    }
+
+    const conflict = this.offCooldown
+      ? null
+      : { actorId: this.actorId, tick, offCooldownTick: this.offCooldownTick };
+    this.offCooldownTick = Math.max(
+      this.offCooldownTick,
+      tick + attackCooldown(attack.attackType),
+    );
+    return conflict;
+  }
+}
+
+function addCellState(
+  ticks: Map<number, BCFTick>,
+  tick: number,
+  actorId: string,
+  state: BCFPlayerState,
+): void {
+  let entry = ticks.get(tick);
+  if (entry === undefined) {
+    entry = { tick, cells: [] };
+    ticks.set(tick, entry);
+  }
+
+  const cell = entry.cells.find((c) => c.actorId === actorId);
+  if (cell === undefined) {
+    entry.cells.push({ actorId, state });
+  } else {
+    cell.state = { ...cell.state, ...state };
+  }
+}
+
+/** Adds `offCooldown` and `specEnergy` state to every player in `bcf`. */
+export function deriveState(
+  bcf: BlertChartFormat,
+  specSettings: SpecSettings,
+): ChartWarnings {
+  const players = bcf.timeline.actors
+    .filter((actor) => actor.type === 'player')
+    .map((actor) => ({
+      actorId: actor.id,
+      cooldown: new PlayerCooldown(actor.id),
+      specEnergy: new SpecEnergy(actor.id, specSettings),
+    }));
+
+  const ticks = new Map(bcf.timeline.ticks.map((entry) => [entry.tick, entry]));
+  const warnings: ChartWarnings = { cooldownConflicts: [], specOverdrafts: [] };
+
+  for (
+    let tick = 0 - specSettings.startOffset;
+    tick < bcf.config.totalTicks;
+    tick++
+  ) {
+    const cells = ticks.get(tick)?.cells ?? [];
+    for (const player of players) {
+      const actions =
+        cells.find((cell) => cell.actorId === player.actorId)?.actions ?? [];
+      const previousEnergy = player.specEnergy.energy;
+
+      const specWarning = player.specEnergy.advance(tick, actions);
+      if (specWarning !== null) {
+        warnings.specOverdrafts.push(specWarning);
       }
-    }
-  }
-
-  for (const entry of bcf.timeline.ticks) {
-    for (const cell of entry.cells) {
-      const offCooldown = offCooldownTicks.get(cell.actorId) ?? 0;
-
-      const attack = cell.actions?.find(isAttack);
-      if (attack === undefined) {
+      if (tick < 0) {
         continue;
       }
 
-      if (entry.tick < offCooldown) {
-        conflicts.push({
-          actorId: cell.actorId,
-          tick: entry.tick,
-          offCooldownTick: offCooldown,
-        });
+      const cooldownWarning = player.cooldown.advance(tick, actions);
+      if (cooldownWarning !== null) {
+        warnings.cooldownConflicts.push(cooldownWarning);
       }
-      markFree(cell.actorId, offCooldown, entry.tick);
 
-      offCooldownTicks.set(
-        cell.actorId,
-        Math.max(offCooldown, entry.tick + attackCooldown(attack.attackType)),
-      );
-    }
-  }
-
-  for (const [actorId, offCooldown] of offCooldownTicks) {
-    markFree(actorId, offCooldown, totalTicks);
-  }
-
-  const entries = new Map(bcf.timeline.ticks.map((e) => [e.tick, e]));
-  for (const [tick, actorIds] of free) {
-    let entry = entries.get(tick);
-    if (entry === undefined) {
-      entry = { tick, cells: [] };
-      entries.set(tick, entry);
-    }
-
-    for (const actorId of actorIds) {
-      const cell = entry.cells.find((c) => c.actorId === actorId);
-      if (cell === undefined) {
-        entry.cells.push({ actorId, state: { offCooldown: true } });
-      } else {
-        cell.state = { ...cell.state, offCooldown: true };
+      const state: BCFPlayerState = {};
+      if (player.cooldown.offCooldown) {
+        state.offCooldown = true;
+      }
+      if (tick === 0 || player.specEnergy.energy !== previousEnergy) {
+        state.specEnergy = player.specEnergy.energy;
+      }
+      if (state.offCooldown !== undefined || state.specEnergy !== undefined) {
+        addCellState(ticks, tick, player.actorId, state);
       }
     }
   }
 
-  bcf.timeline.ticks = entries
+  bcf.timeline.ticks = ticks
     .values()
     .toArray()
     .sort((a, b) => a.tick - b.tick);
-  return conflicts;
+  return warnings;
 }
 
 /**
