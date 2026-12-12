@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;700;800&display=swap');
-
 // Base (Blert) theme tokens, declared on every `[data-theme]` scope, so a
 // nested element can set its own theme and derive its `rgb(var(--*-base))`
 // tokens from that instead of inheriting the active theme's.
@@ -7,6 +5,7 @@
 // Other themes should override any tokens that differ.
 :root,
 [data-theme] {
+  color-scheme: dark;
   --topbar-height: 60px;
 
   --blert-red-base: 239, 68, 68;
@@ -332,6 +331,7 @@
 // individual component files. Grep for `data-theme='aero'` across the codebase.
 // See also `./mixins.scss` for common aero chrome.
 [data-theme='aero'] {
+  color-scheme: light;
   --blert-font-color-primary-base: 20, 60, 90;
   --blert-font-color-secondary-base: 60, 102, 132;
 
@@ -407,7 +407,6 @@
 
 * {
   box-sizing: border-box;
-  user-select: none;
 }
 
 img {
@@ -420,13 +419,14 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
-  font-family: 'Plus Jakarta Sans', sans-serif;
 }
 
 body {
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
   color: var(--blert-font-color-primary);
   background-color: var(--blert-page-background-color);
   display: flex;
+  user-select: none;
 }
 
 a {
@@ -438,7 +438,12 @@ button {
   color: var(--blert-font-color-primary);
   background: none;
   border: none;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blert-purple);
+  outline-offset: 2px;
 }
 
 .sr-only {

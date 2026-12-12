@@ -200,7 +200,7 @@ export function drawTimeline(
     // Tick header.
     const isTickHovered =
       hover !== null && hover.type === 'tick-header' && hover.tick === tick;
-    ctx.font = `${Math.floor(cellSize / 2) - 1}px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = `${Math.floor(cellSize / 2) - 1}px ${palette.fontFamily}`;
     ctx.fillStyle = isTickHovered
       ? palette.blertAccent
       : palette.textTickHeader;

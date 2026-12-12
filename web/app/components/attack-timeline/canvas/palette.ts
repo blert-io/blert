@@ -11,7 +11,7 @@ export type TimelinePalette = {
   cellBgAction: string;
   /**
    * Hover border for a cell with an action.
-   * Overriden by an evaluator's styling.
+   * Overridden by an evaluator's styling.
    */
   cellBgActionHover: string;
   /** Background for a cell where the player was off cooldown but idle. */
@@ -30,6 +30,8 @@ export type TimelinePalette = {
    * The theme's accent, equivalent to `blert-purple` in the default theme.
    */
   blertAccent: string;
+  /** Resolved UI font family for canvas text rendering. */
+  fontFamily: string;
 };
 
 /**
@@ -60,6 +62,16 @@ export function buildTimelinePalette(read?: ColorReader): TimelinePalette {
     return read(name).trim();
   };
 
+  let fontFamily = "'Plus Jakarta Sans', sans-serif";
+  if (typeof window !== 'undefined' && document.body !== null) {
+    const resolved = getComputedStyle(document.body)
+      .getPropertyValue('--font-plus-jakarta-sans')
+      .trim();
+    if (resolved !== '') {
+      fontFamily = `${resolved}, sans-serif`;
+    }
+  }
+
   return {
     cellBgDefault: color('--blert-timeline-cell-bg-default'),
     cellBgDefaultHover: color('--blert-timeline-cell-bg-default-hover'),
@@ -75,5 +87,6 @@ export function buildTimelinePalette(read?: ColorReader): TimelinePalette {
     textTickHeader: color('--blert-timeline-text-tick-header'),
     textPrimary: color('--blert-timeline-text-primary'),
     blertAccent: color('--blert-timeline-accent'),
+    fontFamily,
   };
 }

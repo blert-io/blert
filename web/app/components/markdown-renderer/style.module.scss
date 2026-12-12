@@ -4,11 +4,7 @@
   color: var(--blert-font-color-primary);
   line-height: 1.6;
   word-wrap: break-word;
-  user-select: text !important;
-
-  * {
-    user-select: text !important;
-  }
+  user-select: text;
 
   h3,
   h4,

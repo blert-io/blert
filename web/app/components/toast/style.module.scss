@@ -57,6 +57,10 @@
       transparent
     );
     animation: borderShimmer 3s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
   }
 
   &::after {
@@ -73,6 +77,10 @@
       transparent
     );
     animation: shimmer 2s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
     animation-delay: 0.5s;
   }
 
