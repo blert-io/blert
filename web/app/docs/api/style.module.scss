@@ -6,7 +6,7 @@
 }
 
 :global(.swagger-ui) {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-plus-jakarta-sans), sans-serif;
   color: var(--blert-font-color-primary);
   width: 100%;
 

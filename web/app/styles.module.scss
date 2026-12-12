@@ -2,14 +2,14 @@
 
 .siteParent {
   flex-direction: column;
-  width: 100vw;
+  width: 100%;
   transition:
     margin-left 0.3s ease,
     width 0.3s ease;
 
   @media (min-width: $COMPACT_WIDTH_THRESHOLD) {
     margin-left: var(--left-nav-width, $LEFT_NAV_WIDTH);
-    width: calc(100vw - var(--left-nav-width, $LEFT_NAV_WIDTH));
+    width: calc(100% - var(--left-nav-width, $LEFT_NAV_WIDTH));
   }
 
   @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
@@ -41,4 +41,5 @@
 
 .body {
   @include styledScrollbar;
+  overflow-x: clip;
 }

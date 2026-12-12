@@ -103,9 +103,10 @@ function drawLabel(
   pos: Point,
   fontSize: number,
   color: string,
+  fontFamily: string,
 ): void {
   ctx.save();
-  ctx.font = `bold ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+  ctx.font = `bold ${fontSize}px ${fontFamily}`;
   ctx.fillStyle = color;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
@@ -285,14 +286,14 @@ function drawLetterMode(
   pos: Point,
   cellSize: number,
   attackType: PlayerAttack,
-  textPrimary: string,
+  palette: TimelinePalette,
 ): void {
   const meta =
     ATTACK_METADATA[attackType] ?? ATTACK_METADATA[PlayerAttack.UNKNOWN];
   const fontSize = Math.floor(cellSize / 2);
 
-  ctx.font = `bold ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
-  ctx.fillStyle = meta.tagColor ?? textPrimary;
+  ctx.font = `bold ${fontSize}px ${palette.fontFamily}`;
+  ctx.fillStyle = meta.tagColor ?? palette.textPrimary;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(meta.letter, pos.x + cellSize / 2, pos.y + cellSize / 2);
@@ -371,7 +372,7 @@ export function drawPlayerCell(
 
   if (attack !== undefined && attackType !== undefined) {
     if (letterMode) {
-      drawLetterMode(ctx, pos, cellSize, attackType, palette.textPrimary);
+      drawLetterMode(ctx, pos, cellSize, attackType, palette);
       hasBaseImage = true;
     } else {
       hasBaseImage = drawWeapon(
@@ -487,6 +488,7 @@ export function drawNpcCell(
       { x: pos.x + cellSize - 2, y: pos.y + cellSize },
       fontSize,
       palette.textPrimary,
+      palette.fontFamily,
     );
   }
 
@@ -535,7 +537,7 @@ function drawCustomStates(
     allDrawn = drawCachedImage(ctx, imageCache, first.iconUrl, icon);
     if (first.superimposeLabel === true && first.label !== undefined) {
       ctx.save();
-      ctx.font = `bold 8px 'Plus Jakarta Sans', sans-serif`;
+      ctx.font = `bold 8px ${palette.fontFamily}`;
       ctx.fillStyle = palette.textPrimary;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -545,7 +547,7 @@ function drawCustomStates(
     }
   } else if (first.label !== undefined) {
     ctx.save();
-    ctx.font = `bold 8px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = `bold 8px ${palette.fontFamily}`;
     ctx.fillStyle = palette.textPrimary;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
@@ -556,7 +558,7 @@ function drawCustomStates(
 
   if (states.length > 1) {
     ctx.save();
-    ctx.font = `bold 8px 'Plus Jakarta Sans', sans-serif`;
+    ctx.font = `bold 8px ${palette.fontFamily}`;
     ctx.fillStyle = palette.blertAccent;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';

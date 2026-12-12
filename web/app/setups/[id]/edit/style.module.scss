@@ -21,9 +21,12 @@
   .actions {
     position: fixed;
     top: var(--email-banner-height, 0px);
-    left: $LEFT_NAV_WIDTH;
+    left: var(--left-nav-width, $LEFT_NAV_WIDTH);
     height: var(--actions-height);
-    width: calc(100% - $LEFT_NAV_WIDTH);
+    width: calc(100% - var(--left-nav-width, $LEFT_NAV_WIDTH));
+    transition:
+      left 0.3s ease,
+      width 0.3s ease;
     padding: 0 1em;
     margin-bottom: 1em;
     display: flex;
@@ -205,8 +208,11 @@
     position: fixed;
     top: var(--actions-height);
     height: var(--anonymous-banner-height);
-    left: $LEFT_NAV_WIDTH;
-    width: calc(100% - $LEFT_NAV_WIDTH);
+    left: var(--left-nav-width, $LEFT_NAV_WIDTH);
+    width: calc(100% - var(--left-nav-width, $LEFT_NAV_WIDTH));
+    transition:
+      left 0.3s ease,
+      width 0.3s ease;
     background: var(--blert-panel-background-color);
     z-index: 100;
 
@@ -1433,7 +1439,7 @@
       border: 1px solid rgba(var(--blert-font-color-primary-base), 0.3);
       border-radius: 4px;
       padding: 4px 10px;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-family: var(--font-plus-jakarta-sans), sans-serif;
       font-size: 13px;
       font-weight: 500;
       color: var(--blert-font-color-primary);

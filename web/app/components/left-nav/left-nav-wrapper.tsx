@@ -194,8 +194,7 @@ export function LeftNavWrapper({ children }: { children: React.ReactNode }) {
       if (isOpen) {
         document.body.style.overflow = 'hidden';
       } else {
-        document.body.style.overflowX = 'hidden';
-        document.body.style.overflowY = 'auto';
+        document.body.style.overflow = '';
       }
 
       if (activeTouch.current.direction === ScrollDirection.HORIZONTAL) {

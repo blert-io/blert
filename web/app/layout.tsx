@@ -13,7 +13,6 @@ import Topbar from './components/topbar';
 import { mainLogo } from './logo';
 import Providers from './providers';
 import { currentSeason } from './season';
-import Styler from './styler';
 import { THEME_INIT_SCRIPT } from './theme/theme-script';
 
 import './globals.scss';
@@ -107,6 +106,10 @@ export default function RootLayout({
   return (
     <html lang="en" data-season={season ?? undefined} suppressHydrationWarning>
       <head>
+        <link
+          rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        />
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script
           type="application/ld+json"
@@ -115,9 +118,7 @@ export default function RootLayout({
       </head>
       <body
         className={`${styles.body} ${cinzel.variable} ${plusJakartaSans.className} ${plusJakartaSans.variable} ${robotoMono.variable} ${runescape.variable} ${runescapeSmall.variable}`}
-        style={{ overflowX: 'hidden' }}
       >
-        <Styler />
         <Providers>
           <Topbar logo={logo} />
           <LayoutContent className={styles.siteParent}>

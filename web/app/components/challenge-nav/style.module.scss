@@ -231,6 +231,10 @@
   border-radius: 50%;
   background: var(--blert-red);
   animation: live-pulse 1.5s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 }
 
 .navItemWrapper {
@@ -272,6 +276,10 @@
   z-index: 30;
   animation: stage-transition 5s ease forwards;
   pointer-events: auto;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
   cursor: pointer;
   box-shadow:
     0 4px 20px rgba(0, 0, 0, 0.4),

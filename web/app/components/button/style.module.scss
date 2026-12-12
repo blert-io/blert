@@ -10,7 +10,12 @@
   padding: 8px 10px;
   text-decoration: none;
   font-weight: 600;
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
 
   // `--button-surface` lets a theme swap the flat fill for a material.
   background: var(--button-surface, var(--button-color));
