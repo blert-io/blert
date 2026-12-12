@@ -31,7 +31,12 @@ import {
   updateMeta,
   validateTranslation,
 } from './bcf-mutator';
-import { FIRST_TICK, HOTBAR_SLOTS, MAX_TICKS } from './constants';
+import { FIRST_TICK, HOTBAR_SLOTS, MAX_PLAYERS, MAX_TICKS } from './constants';
+import {
+  PlayerSpecSettings,
+  SpecSettings,
+  specSettingsValid,
+} from './spec-energy';
 
 export type CellCoord = { actorId: string; tick: number };
 
@@ -50,6 +55,7 @@ type Change<T> = { before: T; after: T };
 
 type HistoryEntry = {
   document: BlertChartFormat;
+  specSettings: SpecSettings;
   // The focus and/or selection moved directly by the edit.
   focus?: Change<CellCoord | null>;
   selection?: Change<CellRange | null>;
@@ -84,6 +90,7 @@ export type EditorState = {
 type DocumentUpdate = {
   type: 'update';
   mutate: (bcf: BlertChartFormat) => BlertChartFormat;
+  specSettings?: SpecSettings;
   /**
    * When set, consecutive updates with the same key collapse into one
    * history entry. Any other modification, or a period without updates,
@@ -121,6 +128,13 @@ export type EditorAction =
   | { type: 'rename-actor'; actorId: string; name: string; at: number }
   | { type: 'move-row'; actorId: string; rows: number; at: number }
   | { type: 'reset-row-order'; at: number }
+  | { type: 'set-start-offset'; startOffset: number; at: number }
+  | {
+      type: 'set-player-spec-settings';
+      actorId: string;
+      settings: PlayerSpecSettings;
+      at: number;
+    }
   | { type: 'insert-ticks'; atTick: number; count: number; at: number }
   | { type: 'remove-ticks'; fromTick: number; count: number; at: number }
   | { type: 'set-focus'; focus: CellCoord | null }
@@ -156,6 +170,10 @@ const COALESCE_WINDOW_MS = 2500;
 
 export function currentDocument(state: EditorState): BlertChartFormat {
   return state.history[state.position].document;
+}
+
+export function currentSpecSettings(state: EditorState): SpecSettings {
+  return state.history[state.position].specSettings;
 }
 
 /** Returns the first and last ticks the editor displays, inclusive. */
@@ -243,6 +261,11 @@ export function unusedPlayerName(bcf: BlertChartFormat): string {
   return `Player ${n}`;
 }
 
+export function partyFull(bcf: BlertChartFormat): boolean {
+  const players = bcf.timeline.actors.filter((a) => a.type === 'player');
+  return players.length >= MAX_PLAYERS;
+}
+
 /** Returns a copy of `actor` to add to `bcf`, with a unique actor ID. */
 function actorCopy(bcf: BlertChartFormat, actor: BCFActor): BCFActor {
   return {
@@ -259,7 +282,12 @@ export function initialState(bcf: BlertChartFormat): EditorState {
       : bcf;
 
   return {
-    history: [{ document }],
+    history: [
+      {
+        document,
+        specSettings: { startOffset: 0, playerOverrides: new Map() },
+      },
+    ],
     position: 0,
     coalesce: null,
     modified: false,
@@ -429,6 +457,7 @@ function apply(
       const updatedEntry: HistoryEntry = {
         ...replacedEntry,
         document: updated,
+        specSettings: action.specSettings ?? currentSpecSettings(state),
       };
       if (action.focus !== undefined) {
         updatedEntry.focus = {
@@ -505,11 +534,14 @@ function apply(
       });
 
     case 'add-actor': {
-      if (action.cells !== undefined && action.cells.rows !== 1) {
+      const bcf = currentDocument(state);
+      if (
+        (action.cells !== undefined && action.cells.rows !== 1) ||
+        (action.actor.type === 'player' && partyFull(bcf))
+      ) {
         return state;
       }
 
-      const bcf = currentDocument(state);
       const actor: BCFActor = {
         ...action.actor,
         id: unusedActorId(bcf, action.actor.type),
@@ -546,15 +578,21 @@ function apply(
     case 'duplicate-actor': {
       const bcf = currentDocument(state);
       const actor = bcf.timeline.actors.find((a) => a.id === action.actorId);
-      if (actor === undefined) {
+      if (actor === undefined || (actor.type === 'player' && partyFull(bcf))) {
         return state;
+      }
+
+      const copy = actorCopy(bcf, actor);
+      const specSettings = currentSpecSettings(state);
+      const playerOverrides = new Map(specSettings.playerOverrides);
+      const settings = playerOverrides.get(actor.id);
+      if (settings !== undefined) {
+        playerOverrides.set(copy.id, settings);
       }
       return apply(state, {
         type: 'update',
-        mutate: (bcf) => {
-          const copy = actorCopy(bcf, actor);
-          return duplicateActor(bcf, actor.id, copy.id, copy.name);
-        },
+        mutate: (bcf) => duplicateActor(bcf, actor.id, copy.id, copy.name),
+        specSettings: { ...specSettings, playerOverrides },
         at: action.at,
       });
     }
@@ -574,9 +612,14 @@ function apply(
               tick: state.focus.tick,
             }
           : undefined;
+
+      const specSettings = currentSpecSettings(state);
+      const playerOverrides = new Map(specSettings.playerOverrides);
+      playerOverrides.delete(action.actorId);
       return apply(state, {
         type: 'update',
         mutate: (bcf) => removeActor(bcf, action.actorId),
+        specSettings: { ...specSettings, playerOverrides },
         focus: replacementFocus,
         at: action.at,
       });
@@ -589,7 +632,10 @@ function apply(
 
       const bcf = currentDocument(state);
       const row = (bcf.config.rowOrder ?? []).indexOf(action.actorId);
-      if (row === -1) {
+      const replaced = bcf.timeline.actors.find((a) => a.id === action.actorId);
+      const addsPlayer =
+        action.actor.type === 'player' && replaced?.type !== 'player';
+      if (row === -1 || (addsPlayer && partyFull(bcf))) {
         return state;
       }
 
@@ -597,6 +643,9 @@ function apply(
         ...action.actor,
         id: unusedActorId(bcf, action.actor.type),
       };
+      const specSettings = currentSpecSettings(state);
+      const playerOverrides = new Map(specSettings.playerOverrides);
+      playerOverrides.delete(action.actorId);
       return apply(state, {
         type: 'update',
         mutate: (bcf) => {
@@ -611,6 +660,7 @@ function apply(
           }
           return removeActor(next, action.actorId);
         },
+        specSettings: { ...specSettings, playerOverrides },
         focus:
           state.focus?.actorId === action.actorId
             ? { actorId: actor.id, tick: state.focus.tick }
@@ -661,6 +711,42 @@ function apply(
       return apply(state, {
         type: 'update',
         mutate: (bcf) => setRowOrder(bcf, reordered),
+        at: action.at,
+      });
+    }
+
+    case 'set-start-offset': {
+      const specSettings = {
+        ...currentSpecSettings(state),
+        startOffset: action.startOffset,
+      };
+      if (!specSettingsValid(specSettings)) {
+        return state;
+      }
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => bcf,
+        specSettings,
+        at: action.at,
+      });
+    }
+
+    case 'set-player-spec-settings': {
+      const actor = currentDocument(state).timeline.actors.find(
+        (a) => a.id === action.actorId,
+      );
+      const playerOverrides = new Map(
+        currentSpecSettings(state).playerOverrides,
+      );
+      playerOverrides.set(action.actorId, action.settings);
+      const specSettings = { ...currentSpecSettings(state), playerOverrides };
+      if (actor?.type !== 'player' || !specSettingsValid(specSettings)) {
+        return state;
+      }
+      return apply(state, {
+        type: 'update',
+        mutate: (bcf) => bcf,
+        specSettings,
         at: action.at,
       });
     }

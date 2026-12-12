@@ -9,7 +9,7 @@ export type EditorControls = {
    */
   openMenu: (target: MenuTarget, e: MouseEvent | React.MouseEvent) => void;
   /** Executes a list of editor intents. */
-  runIntents: (intents: Intent[], at: number) => void;
+  runIntents: (intents: Intent[]) => void;
   /** Toggles the editor's keyboard shortcuts. */
   enableShortcuts: (enable: boolean) => void;
 };

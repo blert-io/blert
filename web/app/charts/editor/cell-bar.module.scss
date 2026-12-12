@@ -61,10 +61,6 @@
   font-size: 0.8rem;
   font-weight: 500;
   white-space: nowrap;
-
-  &.conflict {
-    border-color: rgba(var(--blert-yellow-base), 0.6);
-  }
 }
 
 .meta {
@@ -82,4 +78,36 @@
   i {
     font-size: 0.65rem;
   }
+}
+
+.playerState {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--blert-font-color-secondary);
+  font-size: 0.7rem;
+
+  .value {
+    color: var(--blert-font-color-primary);
+  }
+}
+
+.value {
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 0.8rem;
+}
+
+.divider {
+  width: 1px;
+  height: 1.25rem;
+  background: var(--blert-divider-color);
 }

@@ -1,0 +1,736 @@
+{
+  "version": "1.0",
+  "name": "Trio 3 horn 3 ring",
+  "config": {
+    "totalTicks": 64,
+    "startTick": 1,
+    "rowOrder": ["verzik", "p1", "p2", "p3"]
+  },
+  "timeline": {
+    "actors": [
+      { "type": "npc", "id": "verzik", "npcId": 8370, "name": "Verzik Vitur" },
+      { "type": "player", "id": "p1", "name": "Player 1" },
+      { "type": "player", "id": "p2", "name": "Player 2" },
+      { "type": "player", "id": "p3", "name": "Player 3" }
+    ],
+    "ticks": [
+      {
+        "tick": 0,
+        "cells": [
+          {
+            "actorId": "p1",
+            "state": { "offCooldown": true, "specEnergy": 95 }
+          },
+          {
+            "actorId": "p2",
+            "state": { "offCooldown": true, "specEnergy": 95 }
+          },
+          {
+            "actorId": "p3",
+            "state": { "offCooldown": true, "specEnergy": 95 }
+          }
+        ]
+      },
+      {
+        "tick": 1,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 60 }
+          },
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          },
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 5,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ],
+            "state": { "specEnergy": 70 }
+          }
+        ]
+      },
+      {
+        "tick": 6,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 60 }
+          },
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 10,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          },
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "BLOWPIPE",
+                "weaponId": 12926,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 11,
+        "cells": [
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 60 }
+          }
+        ]
+      },
+      {
+        "tick": 12,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 14,
+        "cells": [{ "actorId": "p2", "state": { "specEnergy": 70 } }]
+      },
+      {
+        "tick": 15,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          },
+          {
+            "actorId": "p3",
+            "actions": [
+              { "type": "utility", "utilityType": "SURGE_POTION" },
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 50 }
+          }
+        ]
+      },
+      {
+        "tick": 17,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 19,
+        "cells": [
+          {
+            "actorId": "verzik",
+            "actions": [
+              { "type": "npcAttack", "attackType": "TOB_VERZIK_P1_AUTO" }
+            ]
+          },
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 15 }
+          }
+        ]
+      },
+      {
+        "tick": 20,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "CLAW_SCRATCH",
+                "weaponId": 13652,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 22,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 23,
+        "cells": [
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "BLOWPIPE",
+                "weaponId": 12926,
+                "targetActorId": "verzik"
+              }
+            ],
+            "state": { "specEnergy": 25 }
+          }
+        ]
+      },
+      {
+        "tick": 24,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 35 }
+          }
+        ]
+      },
+      {
+        "tick": 25,
+        "cells": [
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 27,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 28,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              { "type": "utility", "utilityType": "SURGE_POTION" },
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 25 }
+          }
+        ]
+      },
+      {
+        "tick": 30,
+        "cells": [
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          },
+          { "actorId": "p1", "state": { "specEnergy": 35 } }
+        ]
+      },
+      {
+        "tick": 32,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 0 }
+          },
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 33,
+        "cells": [
+          {
+            "actorId": "verzik",
+            "actions": [
+              { "type": "npcAttack", "attackType": "TOB_VERZIK_P1_AUTO" }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 35,
+        "cells": [
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 36,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 37,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 35 }
+          }
+        ]
+      },
+      {
+        "tick": 39,
+        "cells": [{ "actorId": "p2", "state": { "specEnergy": 45 } }]
+      },
+      {
+        "tick": 40,
+        "cells": [
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 41,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          },
+          {
+            "actorId": "p2",
+            "actions": [
+              { "type": "utility", "utilityType": "SURGE_POTION" },
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 35 }
+          }
+        ]
+      },
+      {
+        "tick": 45,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 0 }
+          },
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 46,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 47,
+        "cells": [
+          {
+            "actorId": "verzik",
+            "actions": [
+              { "type": "npcAttack", "attackType": "TOB_VERZIK_P1_AUTO" }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 48,
+        "cells": [{ "actorId": "p3", "state": { "specEnergy": 35 } }]
+      },
+      {
+        "tick": 49,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 50,
+        "cells": [
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "DAWN_SPEC",
+                "weaponId": 22516,
+                "targetActorId": "verzik",
+                "specCost": 35
+              }
+            ],
+            "state": { "specEnergy": 0 }
+          }
+        ]
+      },
+      {
+        "tick": 51,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 54,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          },
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 55,
+        "cells": [{ "actorId": "p1", "state": { "specEnergy": 10 } }]
+      },
+      {
+        "tick": 56,
+        "cells": [
+          {
+            "actorId": "p1",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 59,
+        "cells": [
+          {
+            "actorId": "p2",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          },
+          {
+            "actorId": "p3",
+            "actions": [
+              {
+                "type": "attack",
+                "attackType": "SCYTHE",
+                "weaponId": 22325,
+                "targetActorId": "verzik"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "tick": 61,
+        "cells": [
+          {
+            "actorId": "verzik",
+            "actions": [
+              { "type": "npcAttack", "attackType": "TOB_VERZIK_P1_AUTO" }
+            ]
+          },
+          { "actorId": "p1", "state": { "offCooldown": true } }
+        ]
+      },
+      {
+        "tick": 62,
+        "cells": [{ "actorId": "p1", "state": { "offCooldown": true } }]
+      },
+      {
+        "tick": 63,
+        "cells": [{ "actorId": "p1", "state": { "offCooldown": true } }]
+      }
+    ]
+  }
+}

@@ -16,8 +16,8 @@ import {
   actionKey,
   filterEntries,
 } from './action-registry';
-import { specCost } from './attack-cycle';
 import { useEditorControls } from './editor-controls';
+import { specCost } from './spec-energy';
 
 import styles from './palette.module.scss';
 

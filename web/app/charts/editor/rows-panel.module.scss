@@ -1,3 +1,5 @@
+@use '@/mixins.scss' as *;
+
 $aero-chrome-border: rgba(120, 165, 200, 0.5);
 
 .panel {
@@ -8,6 +10,7 @@ $aero-chrome-border: rgba(120, 165, 200, 0.5);
 }
 
 .content {
+  @include styledScrollbar;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -251,7 +254,7 @@ $aero-chrome-border: rgba(120, 165, 200, 0.5);
   font-weight: 600;
 }
 
-.param {
+.field {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -260,7 +263,7 @@ $aero-chrome-border: rgba(120, 165, 200, 0.5);
   font-size: 0.8rem;
 }
 
-.paramInput {
+.numberInput {
   width: 4.5rem;
   height: 1.75rem;
   padding: 0 0.5rem;
@@ -283,8 +286,162 @@ $aero-chrome-border: rgba(120, 165, 200, 0.5);
   &:focus {
     border-color: rgba(var(--blert-purple-base), 0.9);
   }
+
+  &:disabled {
+    opacity: 0.4;
+  }
 }
 
 .submit {
   align-self: flex-end;
+}
+
+.preach {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 60%;
+  border-top: 1px solid var(--blert-divider-color);
+
+  :global([data-theme='aero']) & {
+    border-top-color: $aero-chrome-border;
+  }
+}
+
+.preachHeader {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: none;
+  background: none;
+  color: var(--blert-font-color-primary);
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease;
+
+  &:hover {
+    color: var(--blert-purple);
+
+    .chevron {
+      color: inherit;
+    }
+  }
+}
+
+.preachTitle {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.chevron {
+  margin-left: auto;
+  color: var(--blert-font-color-secondary);
+  font-size: 0.65rem;
+  transition: color 0.15s ease;
+}
+
+.preachSlide {
+  display: grid;
+  grid-template-rows: 0fr;
+  min-height: 0;
+  transition: grid-template-rows 0.2s ease;
+
+  &.open {
+    grid-template-rows: 1fr;
+  }
+}
+
+.preachBody {
+  @include styledScrollbar;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+  padding: 0 0.75rem;
+  overflow-y: auto;
+
+  // Bottom spacing that collapses with the row, which padding would not.
+  &::after {
+    flex: 0 0 0.25rem;
+    content: '';
+  }
+}
+
+.players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 2.5rem;
+  gap: 0.5rem;
+  align-items: center;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--blert-divider-color);
+
+  :global([data-theme='aero']) & {
+    border-top-color: $aero-chrome-border;
+  }
+}
+
+.columnHeader {
+  color: var(--blert-font-color-secondary);
+  font-size: 0.7rem;
+
+  &:not(:first-child) {
+    text-align: center;
+  }
+}
+
+.lightbearer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--blert-divider-color);
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    border-color: rgba(var(--blert-purple-base), 0.6);
+  }
+
+  &[aria-pressed='false'] img {
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: rgba(var(--blert-purple-base), 0.6);
+    background: rgba(var(--blert-purple-base), 0.12);
+  }
+}
+
+.check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--blert-purple);
+  box-shadow: 0 0 0 2px var(--blert-panel-background-color);
+  color: var(--blert-accent-text);
+  font-size: 0.5rem;
+}
+
+.empty {
+  color: var(--blert-font-color-secondary);
+  font-size: 0.8rem;
 }

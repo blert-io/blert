@@ -12,6 +12,7 @@ import {
   deriveState,
   findOffCooldownTick,
 } from '../attack-cycle';
+import { SpecSettings } from '../spec-energy';
 
 const VERZIK: BCFActor = {
   id: 'verzik',
@@ -65,11 +66,23 @@ describe('deriveState', () => {
       [{ tick: 0, cells: [{ actorId: 'p1', actions: [SCYTHE] }] }],
       8,
     );
+    const specSettings: SpecSettings = {
+      startOffset: 0,
+      playerOverrides: new Map(),
+    };
 
-    expect(deriveState(bcf)).toEqual([]);
+    expect(deriveState(bcf, specSettings)).toEqual({
+      cooldownConflicts: [],
+      specOverdrafts: [],
+    });
     expectValid(bcf);
     expect(bcf.timeline.ticks).toEqual([
-      { tick: 0, cells: [{ actorId: 'p1', actions: [SCYTHE] }] },
+      {
+        tick: 0,
+        cells: [
+          { actorId: 'p1', actions: [SCYTHE], state: { specEnergy: 100 } },
+        ],
+      },
       { tick: 5, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
       { tick: 6, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
       { tick: 7, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
@@ -81,12 +94,21 @@ describe('deriveState', () => {
       [{ tick: 3, cells: [{ actorId: 'verzik', actions: [VERZIK_AUTO] }] }],
       4,
     );
+    const specSettings: SpecSettings = {
+      startOffset: 0,
+      playerOverrides: new Map(),
+    };
 
-    deriveState(bcf);
+    deriveState(bcf, specSettings);
 
     expectValid(bcf);
     expect(bcf.timeline.ticks).toEqual([
-      { tick: 0, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
+      {
+        tick: 0,
+        cells: [
+          { actorId: 'p1', state: { offCooldown: true, specEnergy: 100 } },
+        ],
+      },
       { tick: 1, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
       { tick: 2, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
       {
@@ -107,13 +129,28 @@ describe('deriveState', () => {
       ],
       8,
     );
+    const specSettings: SpecSettings = {
+      startOffset: 0,
+      playerOverrides: new Map(),
+    };
 
-    expect(deriveState(bcf)).toEqual([
-      { actorId: 'p1', tick: 2, offCooldownTick: 5 },
-    ]);
+    expect(deriveState(bcf, specSettings)).toEqual({
+      cooldownConflicts: [{ actorId: 'p1', tick: 2, offCooldownTick: 5 }],
+      specOverdrafts: [],
+    });
     expect(bcf.timeline.ticks).toEqual([
-      { tick: 0, cells: [{ actorId: 'p1', actions: [SCYTHE] }] },
-      { tick: 2, cells: [{ actorId: 'p1', actions: [DAWN_SPEC] }] },
+      {
+        tick: 0,
+        cells: [
+          { actorId: 'p1', actions: [SCYTHE], state: { specEnergy: 100 } },
+        ],
+      },
+      {
+        tick: 2,
+        cells: [
+          { actorId: 'p1', actions: [DAWN_SPEC], state: { specEnergy: 65 } },
+        ],
+      },
       { tick: 6, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
       { tick: 7, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
     ]);
@@ -127,11 +164,32 @@ describe('deriveState', () => {
       ],
       6,
     );
+    const specSettings: SpecSettings = {
+      startOffset: 0,
+      playerOverrides: new Map(),
+    };
 
-    expect(deriveState(bcf)).toEqual([]);
+    expect(deriveState(bcf, specSettings)).toEqual({
+      cooldownConflicts: [],
+      specOverdrafts: [],
+    });
     expect(bcf.timeline.ticks).toEqual([
-      { tick: 0, cells: [{ actorId: 'p1', actions: [DAWN_SPEC] }] },
-      { tick: 1, cells: [{ actorId: 'p1', actions: [SURGE_POTION] }] },
+      {
+        tick: 0,
+        cells: [
+          { actorId: 'p1', actions: [DAWN_SPEC], state: { specEnergy: 65 } },
+        ],
+      },
+      {
+        tick: 1,
+        cells: [
+          {
+            actorId: 'p1',
+            actions: [SURGE_POTION],
+            state: { specEnergy: 90 },
+          },
+        ],
+      },
       { tick: 4, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
       { tick: 5, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
     ]);
@@ -145,12 +203,21 @@ describe('deriveState', () => {
       ],
       6,
     );
+    const specSettings: SpecSettings = {
+      startOffset: 0,
+      playerOverrides: new Map(),
+    };
 
-    deriveState(bcf);
+    deriveState(bcf, specSettings);
 
     expectValid(bcf);
     expect(bcf.timeline.ticks).toEqual([
-      { tick: 0, cells: [{ actorId: 'p1', actions: [DAWN_SPEC] }] },
+      {
+        tick: 0,
+        cells: [
+          { actorId: 'p1', actions: [DAWN_SPEC], state: { specEnergy: 65 } },
+        ],
+      },
       { tick: 4, cells: [{ actorId: 'p1', state: { offCooldown: true } }] },
       {
         tick: 5,
@@ -158,7 +225,7 @@ describe('deriveState', () => {
           {
             actorId: 'p1',
             actions: [SURGE_POTION],
-            state: { offCooldown: true },
+            state: { offCooldown: true, specEnergy: 90 },
           },
         ],
       },
@@ -175,7 +242,7 @@ describe('findOffCooldownTick', () => {
       ],
       14,
     );
-    deriveState(bcf);
+    deriveState(bcf, { startOffset: 0, playerOverrides: new Map() });
     const resolver = new BCFResolver(bcf);
 
     const forward = [0, 5, 11, 13].map((tick) =>

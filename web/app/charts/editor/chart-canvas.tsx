@@ -27,7 +27,11 @@ import { useModifierKey } from '@/hooks/modifier-key';
 
 import { useActionDrag } from './action-drag';
 import { ActionIcon } from './action-icon';
-import { CooldownConflict, actionFillTicks } from './attack-cycle';
+import {
+  ChartWarnings,
+  CooldownConflict,
+  actionFillTicks,
+} from './attack-cycle';
 import {
   CellDelta,
   CellRegion,
@@ -103,19 +107,19 @@ export type Rejection =
 type ChartCanvasProps = {
   cellSize: number;
   chart: BlertChartFormat;
-  conflicts: CooldownConflict[];
   editor: ChartEditor;
   ref: Ref<ChartCanvasHandle>;
   rejection: Rejection | null;
+  warnings: ChartWarnings;
 };
 
 export function ChartCanvas({
   cellSize,
   chart,
-  conflicts,
   editor,
   ref,
   rejection,
+  warnings,
 }: ChartCanvasProps) {
   const controls = useEditorControls();
   const { dispatch, lastAction, state } = editor;
@@ -130,8 +134,8 @@ export function ChartCanvas({
     return { chartDisplay: new TimelineDisplay(chartResolver), chartResolver };
   }, [chart]);
   const conflictSpans = useMemo(
-    () => findConflictSpans(conflicts),
-    [conflicts],
+    () => findConflictSpans(warnings.cooldownConflicts),
+    [warnings],
   );
 
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -476,12 +480,22 @@ export function ChartCanvas({
         >
           {conflictSpans.map((span) => (
             <RegionOverlay
-              className={styles.conflict}
+              className={styles.warning}
               endRowId={span.actorId}
               endTick={span.endTick}
               key={`${span.actorId}:${span.startTick}`}
               startRowId={span.actorId}
               startTick={span.startTick}
+            />
+          ))}
+          {warnings.specOverdrafts.map((overdraft) => (
+            <RegionOverlay
+              className={styles.warning}
+              endRowId={overdraft.actorId}
+              endTick={overdraft.tick}
+              key={`overdraft:${overdraft.actorId}:${overdraft.tick}`}
+              startRowId={overdraft.actorId}
+              startTick={overdraft.tick}
             />
           ))}
           {selection !== null && (

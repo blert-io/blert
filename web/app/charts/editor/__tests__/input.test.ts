@@ -47,7 +47,7 @@ const VERZIK_AUTO: BCFAction = {
 function contextFor(state: EditorState, at: number): InputContext {
   const bcf = currentDocument(state);
   const derived = structuredClone(bcf);
-  deriveState(derived);
+  deriveState(derived, { startOffset: 0, playerOverrides: new Map() });
   return {
     at,
     derivedResolver: new BCFResolver(derived),

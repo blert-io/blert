@@ -23,6 +23,7 @@ import { DismissButton } from './dismiss-button';
 import { EditorControls, EditorControlsContext } from './editor-controls';
 import {
   currentDocument,
+  currentSpecSettings,
   displayWindow,
   unusedPlayerName,
 } from './editor-state';
@@ -74,7 +75,11 @@ function keyTarget(target: EventTarget | null): Keypress['target'] {
   return target === document.body ? 'body' : 'control';
 }
 
-type Drawer = { open: boolean; panel: 'actions' | 'rows' };
+type Drawer = {
+  open: boolean;
+  panel: 'actions' | 'rows';
+  specSettingsOpen: boolean;
+};
 
 export function ChartEditor() {
   const editor = useChartEditor(DEFAULT_CHART);
@@ -82,6 +87,7 @@ export function ChartEditor() {
   const [drawer, setDrawer] = useState<Drawer>({
     open: true,
     panel: 'actions',
+    specSettingsOpen: true,
   });
   const [renaming, setRenaming] = useState<string | null>(null);
   const [shortcutsEnabled, enableShortcuts] = useState(true);
@@ -111,24 +117,25 @@ export function ChartEditor() {
     setDrawer((current) =>
       current.open && current.panel === panel
         ? { ...current, open: false }
-        : { open: true, panel },
+        : { ...current, open: true, panel },
     );
   }, []);
 
   const bcf = currentDocument(state);
+  const specSettings = currentSpecSettings(state);
   const resolver = useMemo(() => new BCFResolver(bcf), [bcf]);
 
   // Derived state is local to the renderer and not used in edits.
-  const { conflicts, derivedDocument, derivedResolver } = useMemo(() => {
+  const { derivedDocument, derivedResolver, warnings } = useMemo(() => {
     const derivedDocument = structuredClone(bcf);
     derivedDocument.config.startTick = FIRST_TICK;
-    const conflicts = deriveState(derivedDocument);
+    const warnings = deriveState(derivedDocument, specSettings);
     return {
-      conflicts,
       derivedDocument,
       derivedResolver: new BCFResolver(derivedDocument),
+      warnings,
     };
-  }, [bcf]);
+  }, [bcf, specSettings]);
   const { activeSlot, brush, focus, respectCooldowns, slots, slotsLoaded } =
     state;
 
@@ -138,7 +145,8 @@ export function ChartEditor() {
   const [rejection, setRejection] = useState<Rejection | null>(null);
 
   const runIntents = useCallback(
-    (intents: Intent[], at: number) => {
+    (intents: Intent[]) => {
+      const at = Date.now();
       for (const intent of intents) {
         switch (intent.type) {
           case 'open-menu':
@@ -152,7 +160,7 @@ export function ChartEditor() {
             break;
 
           case 'open-npc-template':
-            setDrawer({ open: true, panel: 'rows' });
+            setDrawer((current) => ({ ...current, open: true, panel: 'rows' }));
             setNpcTemplateForm({
               at,
               template: intent.template,
@@ -161,7 +169,13 @@ export function ChartEditor() {
             break;
 
           case 'open-search':
-            flushSync(() => setDrawer({ open: true, panel: 'actions' }));
+            flushSync(() =>
+              setDrawer((current) => ({
+                ...current,
+                open: true,
+                panel: 'actions',
+              })),
+            );
             searchRef.current?.focus({ preventScroll: true });
             break;
 
@@ -181,8 +195,16 @@ export function ChartEditor() {
           }
 
           case 'rename-row':
-            setDrawer({ open: true, panel: 'rows' });
+            setDrawer((current) => ({ ...current, open: true, panel: 'rows' }));
             setRenaming(intent.actorId);
+            break;
+
+          case 'set-spec-settings-open':
+            setDrawer((current) =>
+              intent.open
+                ? { open: true, panel: 'rows', specSettingsOpen: true }
+                : { ...current, specSettingsOpen: false },
+            );
             break;
 
           case 'toggle-drawer':
@@ -263,7 +285,7 @@ export function ChartEditor() {
       if (intents.length > 0 || altArrow) {
         e.preventDefault();
       }
-      runIntents(intents, context.at);
+      runIntents(intents);
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -335,19 +357,19 @@ export function ChartEditor() {
           }
         >
           <CellBar
-            conflicts={conflicts}
             focus={focus}
             onRemoveAction={removeFocusedAction}
-            resolver={resolver}
+            resolver={derivedResolver}
+            warnings={warnings}
           />
         </div>
         <ChartCanvas
           cellSize={cellSize}
           chart={derivedDocument}
-          conflicts={conflicts}
           editor={editor}
           ref={canvasRef}
           rejection={rejection}
+          warnings={warnings}
         />
         <aside
           className={
@@ -413,6 +435,8 @@ export function ChartEditor() {
               }}
               onRenamingChange={setRenaming}
               renamingActorId={renaming}
+              specSettings={specSettings}
+              specSettingsOpen={drawer.specSettingsOpen}
             />
           ) : (
             <Palette
