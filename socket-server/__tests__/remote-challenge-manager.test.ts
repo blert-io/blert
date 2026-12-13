@@ -8,19 +8,29 @@ import {
 } from '@blert/common';
 import { Event, StageMap } from '@blert/common/generated/event_pb';
 import { ServerMessage } from '@blert/common/generated/server_message_pb';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  jest,
+  test,
+} from '@jest/globals';
 import { RedisClientType } from 'redis';
 import { WebSocket } from 'ws';
 
 import { ClientStatus } from '../challenge-manager';
 import Client from '../client';
+import logger from '../log';
 import type MessageHandler from '../message-handler';
+import * as metrics from '../metrics';
 import { RemoteOperation } from '../metrics';
 import { RemoteChallengeManager } from '../remote-challenge-manager';
 import { PluginVersions } from '../verification';
 
 describe('RemoteChallengeManager', () => {
   let manager: RemoteChallengeManager;
-  let fetchMock: jest.SpyInstance;
+  let fetchMock: jest.SpiedFunction<typeof fetch>;
   let pubsubHandler: ((message: string, channel: string) => void) | null;
 
   beforeEach(() => {
@@ -29,10 +39,15 @@ describe('RemoteChallengeManager', () => {
 
     pubsubHandler = null;
     const duplicate = {
-      connect: jest.fn().mockResolvedValue(undefined),
+      connect: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
       on: jest.fn(),
       subscribe: jest
-        .fn()
+        .fn<
+          (
+            _channel: string,
+            handler: (m: string, c: string) => void,
+          ) => Promise<void>
+        >()
         .mockImplementation(
           (_channel: string, handler: (m: string, c: string) => void) => {
             pubsubHandler = handler;
@@ -42,7 +57,7 @@ describe('RemoteChallengeManager', () => {
     };
     const redisClient = {
       duplicate: () => duplicate,
-      get: jest.fn().mockResolvedValue(null),
+      get: jest.fn<() => Promise<string | null>>().mockResolvedValue(null),
     } as unknown as RedisClientType;
 
     manager = new RemoteChallengeManager(
@@ -98,8 +113,9 @@ describe('RemoteChallengeManager', () => {
   }
 
   describe('request retries', () => {
-    function callRequest(): Promise<Response> {
-      const init: RequestInit = { method: 'POST' };
+    function callRequest(
+      init: RequestInit = { method: 'POST' },
+    ): Promise<Response> {
       return (
         manager as unknown as {
           request: (
@@ -160,6 +176,117 @@ describe('RemoteChallengeManager', () => {
       expect(response.status).toBe(503);
       expect(fetchMock).toHaveBeenCalledTimes(8);
     });
+
+    test.each([409, 429, 500, 504])(
+      'does not retry HTTP %i responses',
+      async (status) => {
+        fetchMock.mockResolvedValueOnce(makeResponse(status));
+
+        const response = await callRequest();
+
+        expect(response.status).toBe(status);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    test('forwards the same URL and RequestInit on every retry attempt', async () => {
+      const init: RequestInit = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: 286 }),
+      };
+
+      fetchMock
+        .mockResolvedValueOnce(makeResponse(503))
+        .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+        .mockResolvedValueOnce(makeResponse(200, { uuid: 'abc' }));
+
+      const result = callRequest(init);
+      await jest.advanceTimersByTimeAsync(10_000);
+
+      const response = await result;
+      expect(response.status).toBe(200);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      for (const [url, passedInit] of fetchMock.mock.calls as [
+        string,
+        RequestInit,
+      ][]) {
+        expect(url).toBe('http://challenge-server/challenges/abc/join');
+        expect(passedInit.method).toBe('POST');
+        expect(passedInit.headers).toEqual({
+          'Content-Type': 'application/json',
+        });
+        expect(passedInit.body).toBe(JSON.stringify({ clientId: 286 }));
+      }
+    });
+
+    test('times each HTTP attempt individually with timeRemoteOperation', async () => {
+      const timeSpy = jest.spyOn(metrics, 'timeRemoteOperation');
+
+      fetchMock
+        .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+        .mockResolvedValueOnce(makeResponse(503))
+        .mockResolvedValueOnce(makeResponse(200, {}));
+
+      const result = callRequest();
+      await jest.advanceTimersByTimeAsync(10_000);
+
+      const response = await result;
+      expect(response.status).toBe(200);
+      expect(timeSpy).toHaveBeenCalledTimes(3);
+      for (const [op] of timeSpy.mock.calls) {
+        expect(op).toBe('join');
+      }
+    });
+
+    test('logs a warning with retry metadata on connection error retries', async () => {
+      const warnSpy = jest.spyOn(logger, 'warn');
+      const err1 = new Error('ECONNREFUSED 1');
+      const err2 = new Error('ECONNREFUSED 2');
+
+      fetchMock
+        .mockRejectedValueOnce(err1)
+        .mockRejectedValueOnce(err2)
+        .mockResolvedValueOnce(makeResponse(200, {}));
+
+      const result = callRequest();
+      await jest.advanceTimersByTimeAsync(10_000);
+
+      const response = await result;
+      expect(response.status).toBe(200);
+
+      type WarnCall = [
+        event: string,
+        metadata: {
+          operation: string;
+          path: string;
+          attempt: number;
+          error: Error;
+          delayMs: number;
+        },
+      ];
+
+      const retryLogs = (warnSpy.mock.calls as unknown as WarnCall[]).filter(
+        ([event]) => event === 'remote_request_retry',
+      );
+      expect(retryLogs).toHaveLength(2);
+      expect(retryLogs[0][1]).toMatchObject({
+        operation: 'join',
+        path: '/challenges/abc/join',
+        attempt: 1,
+        error: err1,
+      });
+      expect(retryLogs[1][1]).toMatchObject({
+        operation: 'join',
+        path: '/challenges/abc/join',
+        attempt: 2,
+        error: err2,
+      });
+      for (const [, meta] of retryLogs as [string, { delayMs: number }][]) {
+        expect(meta.delayMs).toBeGreaterThan(0);
+        expect(meta.delayMs).toBeLessThanOrEqual(2000);
+      }
+    });
   });
 
   describe('updateClientStatus', () => {
@@ -171,7 +298,7 @@ describe('RemoteChallengeManager', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('http://challenge-server/client-status');
-      expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+      expect(JSON.parse(init!.body as string)).toEqual({
         userId: 435,
         clientId: 286,
         sessionToken: 'session-token',
@@ -217,7 +344,7 @@ describe('RemoteChallengeManager', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('http://challenge-server/challenges/challenge-a/finish');
-      expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+      expect(JSON.parse(init!.body as string)).toEqual({
         userId: 435,
         clientId: 286,
         sessionToken: 'session-token',
@@ -239,7 +366,7 @@ describe('RemoteChallengeManager', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('http://challenge-server/challenges/challenge-a/finish');
-      expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+      expect(JSON.parse(init!.body as string)).toEqual({
         userId: 435,
         clientId: 286,
         sessionToken: 'session-token',
@@ -261,7 +388,7 @@ describe('RemoteChallengeManager', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       const [url, init] = fetchMock.mock.calls[0];
       expect(url).toBe('http://challenge-server/challenges/challenge-a/finish');
-      expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+      expect(JSON.parse(init!.body as string)).toEqual({
         userId: 435,
         clientId: 286,
         sessionToken: 'session-token',
@@ -362,12 +489,14 @@ describe('RemoteChallengeManager', () => {
       xAdd = jest.fn();
       const redisClient = {
         duplicate: () => ({
-          connect: jest.fn().mockResolvedValue(undefined),
+          connect: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
           on: jest.fn(),
-          subscribe: jest.fn().mockResolvedValue(undefined),
+          subscribe: jest
+            .fn<() => Promise<void>>()
+            .mockResolvedValue(undefined),
         }),
-        get: jest.fn().mockResolvedValue(null),
-        exists: jest.fn().mockResolvedValue(1),
+        get: jest.fn<() => Promise<string | null>>().mockResolvedValue(null),
+        exists: jest.fn<() => Promise<number>>().mockResolvedValue(1),
         multi: () => {
           const multi = {
             sIsMember: () => multi,
@@ -377,7 +506,7 @@ describe('RemoteChallengeManager', () => {
             },
             sAdd: () => multi,
             expire: () => multi,
-            exec: jest.fn().mockResolvedValue([0]),
+            exec: jest.fn<() => Promise<unknown[]>>().mockResolvedValue([0]),
           };
           return multi;
         },

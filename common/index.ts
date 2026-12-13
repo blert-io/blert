@@ -348,6 +348,15 @@ export const spellDefinitionsById: ReadonlyMap<
 > = new Map(spellDefinitionsJson.map((d) => [d.id, d]));
 
 export {
+  type DelayFn,
+  type FetchRetryOptions,
+  type RetryInfo,
+  fetchWithRetry,
+  isAbortError,
+  parseRetryAfterMs,
+} from './fetch-retry';
+
+export {
   type LaneSpawnJson,
   NYLOCAS_WAVES,
   type NylocasWaveJson,
