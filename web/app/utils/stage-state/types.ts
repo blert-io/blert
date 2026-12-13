@@ -99,6 +99,8 @@ export type EventState = {
   bcf: BlertChartFormat;
 };
 
+export type StageEventsError = 'rate-limited' | 'error';
+
 export type StageState<T extends Challenge> = EventState & {
   challenge: T | null;
   events: Event[];
@@ -107,4 +109,9 @@ export type StageState<T extends Challenge> = EventState & {
   isLive: boolean;
   /** Whether the live stage is actively producing events. */
   isStreaming: boolean;
+};
+
+export type StageEventsState<T extends Challenge> = StageState<T> & {
+  error: StageEventsError | null;
+  retry: () => void;
 };

@@ -33,6 +33,7 @@ import {
   MapDefinition,
   ObjectEntity,
 } from '@/components/map-renderer';
+import StageLoadError from '@/components/stage-load-error';
 import { useDisplay } from '@/display';
 import {
   computeIdleTickCounts,
@@ -135,6 +136,8 @@ export default function ColosseumWavePage({ params }: ColosseumWavePageProps) {
     bcf,
     totalTicks,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<ColosseumChallenge>(stage);
@@ -332,6 +335,10 @@ export default function ColosseumWavePage({ params }: ColosseumWavePageProps) {
 
   if (challenge === null || loading) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const waveInfo = challenge.colosseum.waves[waveNumber - 1];

@@ -59,6 +59,7 @@ import {
   Terrain,
 } from '@/components/map-renderer';
 import MissingStageData from '@/components/missing-stage-data';
+import StageLoadError from '@/components/stage-load-error';
 import { GLOBAL_TOOLTIP_ID } from '@/components/tooltip';
 import { useDisplay } from '@/display';
 import {
@@ -235,6 +236,8 @@ export default function NylocasPage() {
     npcState,
     bcf,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<TobRaid>(Stage.TOB_NYLOCAS);
@@ -480,6 +483,10 @@ export default function NylocasPage() {
 
   if (loading || challenge === null) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const nyloData = challenge.tobRooms.nylocas;

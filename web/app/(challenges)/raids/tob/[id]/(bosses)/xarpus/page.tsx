@@ -43,6 +43,7 @@ import {
 } from '@/components/map-renderer';
 import Loading from '@/components/loading';
 import MissingStageData from '@/components/missing-stage-data';
+import StageLoadError from '@/components/stage-load-error';
 import { DisplayContext } from '@/display';
 import { ActorContext } from '@/(challenges)/raids/tob/context';
 import {
@@ -166,6 +167,8 @@ export default function XarpusPage() {
     npcState,
     bcf,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<TobRaid>(Stage.TOB_XARPUS);
@@ -615,6 +618,10 @@ export default function XarpusPage() {
 
   if (loading || challenge === null) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const xarpusData = challenge.tobRooms.xarpus;

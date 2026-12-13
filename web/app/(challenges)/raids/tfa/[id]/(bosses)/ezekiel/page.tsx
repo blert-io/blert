@@ -14,6 +14,7 @@ import BossPageReplay from '@/components/boss-page-replay';
 import Loading from '@/components/loading';
 import { MapDefinition } from '@/components/map-renderer';
 import MissingStageData from '@/components/missing-stage-data';
+import StageLoadError from '@/components/stage-load-error';
 import { useDisplay } from '@/display';
 import {
   useMapEntities,
@@ -52,6 +53,8 @@ export default function EzekielPage() {
     npcState,
     bcf,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<TfaRaid>(Stage.TFA_EZEKIEL);
@@ -80,6 +83,10 @@ export default function EzekielPage() {
 
   if (loading || challenge === null) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const ezekiel = challenge.tfa.bosses.find(

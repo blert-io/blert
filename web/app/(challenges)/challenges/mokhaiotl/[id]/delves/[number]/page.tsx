@@ -30,6 +30,7 @@ import {
   ObjectEntity,
   MapDefinition,
 } from '@/components/map-renderer';
+import StageLoadError from '@/components/stage-load-error';
 import { useDisplay } from '@/display';
 import {
   computeIdleTickCounts,
@@ -121,6 +122,8 @@ export default function DelvePage({ params }: DelvePageProps) {
     bcf,
     totalTicks,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<MokhaiotlChallenge>(stage, attempt);
@@ -372,6 +375,10 @@ export default function DelvePage({ params }: DelvePageProps) {
 
   if (challenge === null || loading) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const sections: BossFightOverviewSection[] = [];
