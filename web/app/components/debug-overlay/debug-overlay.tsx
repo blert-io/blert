@@ -4,6 +4,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useClientOnly } from '@/hooks/client-only';
+import { isEditableTarget } from '@/utils/dom';
 
 import styles from './style.module.scss';
 
@@ -33,8 +34,7 @@ function Overlay({ children }: DebugOverlayProps) {
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
+        isEditableTarget(e.target)
       ) {
         return;
       }

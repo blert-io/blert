@@ -8,6 +8,7 @@ import Item from '@/components/item';
 import ItemSearchInput from '@/components/item-search';
 import { useToast } from '@/components/toast';
 import { GLOBAL_TOOLTIP_ID } from '@/components/tooltip';
+import { isEditableTarget } from '@/utils/dom';
 import {
   extendedItemCache,
   ExtendedItemData,
@@ -341,11 +342,7 @@ export function ItemSelector() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const isInput =
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.target instanceof HTMLSelectElement;
-      if (!isInput && e.key === '/') {
+      if (!isEditableTarget(e.target) && e.key === '/') {
         e.preventDefault();
         searchRef.current?.focus();
       }

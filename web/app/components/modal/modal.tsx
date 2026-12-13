@@ -1,9 +1,11 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { isEditableTarget } from '@/utils/dom';
+
 import styles from './style.module.scss';
-import { useEffect, useRef, useState } from 'react';
 
 type ModalProps = {
   children: React.ReactNode;
@@ -46,11 +48,7 @@ export function Modal(props: ModalProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const isInput =
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        event.target instanceof HTMLSelectElement;
-      if (event.key === 'Escape' && !isInput) {
+      if (event.key === 'Escape' && !isEditableTarget(event.target)) {
         onCloseRef.current();
       }
     };

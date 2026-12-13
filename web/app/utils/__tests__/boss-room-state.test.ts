@@ -12,7 +12,11 @@ import {
   SkillLevel,
   Stage,
 } from '@blert/common';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
+
+jest.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 import { NpcEntity, ObjectEntity } from '@/components/map-renderer';
 import {
@@ -20,6 +24,7 @@ import {
   computeNpcState,
   computePlayerState,
   useMapEntities,
+  usePlayingState,
 } from '@/utils/boss-room-state';
 
 describe('useMapEntities', () => {
@@ -479,5 +484,129 @@ describe('useMapEntities', () => {
         },
       ],
     ]);
+  });
+});
+
+describe('usePlayingState', () => {
+  describe('keyboard shortcuts', () => {
+    it('ignores modifier key combinations', () => {
+      const { result } = renderHook(() => usePlayingState(0, 100, true));
+
+      const events = [
+        new KeyboardEvent('keydown', {
+          key: 'ArrowLeft',
+          metaKey: true,
+          cancelable: true,
+        }),
+        new KeyboardEvent('keydown', {
+          key: 'ArrowRight',
+          altKey: true,
+          cancelable: true,
+        }),
+        new KeyboardEvent('keydown', {
+          key: 'l',
+          ctrlKey: true,
+          cancelable: true,
+        }),
+        new KeyboardEvent('keydown', {
+          key: ' ',
+          metaKey: true,
+          cancelable: true,
+        }),
+      ];
+
+      act(() => {
+        for (const event of events) {
+          window.dispatchEvent(event);
+        }
+      });
+
+      for (const event of events) {
+        expect(event.defaultPrevented).toBe(false);
+      }
+      expect(result.current.following).toBe(true);
+      expect(result.current.currentTick).toBe(99);
+      expect(result.current.playing).toBe(false);
+    });
+
+    it('pauses instead of starting playback when Space is pressed while following live', () => {
+      const { result } = renderHook(() => usePlayingState(0, 100, true));
+      expect(result.current.following).toBe(true);
+      expect(result.current.playing).toBe(false);
+
+      act(() => {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ' ', cancelable: true }),
+        );
+      });
+
+      expect(result.current.following).toBe(false);
+      expect(result.current.playing).toBe(false);
+      expect(result.current.currentTick).toBe(99);
+
+      act(() => {
+        window.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ' ', cancelable: true }),
+        );
+      });
+
+      expect(result.current.playing).toBe(true);
+    });
+
+    it('only handles L when streaming', () => {
+      const nonLive = renderHook(() => usePlayingState(0, 100, false));
+      const nonLiveEvent = new KeyboardEvent('keydown', {
+        key: 'l',
+        cancelable: true,
+      });
+
+      act(() => {
+        window.dispatchEvent(nonLiveEvent);
+      });
+
+      expect(nonLiveEvent.defaultPrevented).toBe(false);
+      expect(nonLive.result.current.following).toBe(false);
+      expect(nonLive.result.current.currentTick).toBe(0);
+      nonLive.unmount();
+
+      const live = renderHook(() => usePlayingState(0, 100, true));
+      act(() => {
+        live.result.current.setTick(20);
+      });
+      expect(live.result.current.following).toBe(false);
+      expect(live.result.current.currentTick).toBe(20);
+
+      const liveEvent = new KeyboardEvent('keydown', {
+        key: 'L',
+        cancelable: true,
+      });
+      act(() => {
+        window.dispatchEvent(liveEvent);
+      });
+
+      expect(liveEvent.defaultPrevented).toBe(true);
+      expect(live.result.current.following).toBe(true);
+      expect(live.result.current.currentTick).toBe(99);
+    });
+
+    it('ignores Space when a button is focused', () => {
+      const { result } = renderHook(() => usePlayingState(0, 100, false));
+      const button = document.createElement('button');
+      document.body.appendChild(button);
+      button.focus();
+
+      const event = new KeyboardEvent('keydown', {
+        key: ' ',
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        button.dispatchEvent(event);
+      });
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(result.current.playing).toBe(false);
+      document.body.removeChild(button);
+    });
   });
 });

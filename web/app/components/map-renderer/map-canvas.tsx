@@ -542,7 +542,10 @@ export default function MapCanvas({
   preloadTextures,
   children,
 }: MapCanvasProps) {
-  const { mapDefinition } = useReplayContext();
+  const { mapDefinition, isFullscreen } = useReplayContext();
+
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   const [interactionState, setInteractionState] =
     useState<ActorInteractionState>({
@@ -602,7 +605,21 @@ export default function MapCanvas({
   };
 
   return (
-    <div className={styles.mapCanvas} data-camera-reset-container>
+    <div
+      className={styles.mapCanvas}
+      data-camera-reset-container
+      role="region"
+      aria-label="Room replay map. Use WASD to pan, Q and E to rotate, and Z and X to tilt."
+      tabIndex={0}
+      onPointerEnter={() => setIsHovered(true)}
+      onPointerLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setIsFocused(false);
+        }
+      }}
+    >
       <RenderErrorBoundary
         fallback={
           <>
@@ -660,7 +677,10 @@ export default function MapCanvas({
 
           <KeyboardCameraControls
             speed={keyboardControlsSpeed}
-            enabled={keyboardControlsEnabled}
+            enabled={
+              keyboardControlsEnabled &&
+              (isFullscreen || isHovered || isFocused)
+            }
           />
 
           <Suspense fallback={null}>

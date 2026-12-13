@@ -43,6 +43,7 @@ import {
   SETUP_CHALLENGE_TYPES,
   setupScale,
 } from '@/setups/setup';
+import { isEditableTarget } from '@/utils/dom';
 
 import { ContextMenuWrapper } from './context-menu';
 import { ItemSelector } from './item-selector';
@@ -246,10 +247,7 @@ export default function GearSetupsCreator({ setup }: GearSetupsCreatorProps) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const inInput =
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement;
-      if (inInput) {
+      if (isEditableTarget(e.target)) {
         if (e.key === 's' && (e.ctrlKey || e.metaKey)) {
           e.preventDefault();
           void handleSave(false);

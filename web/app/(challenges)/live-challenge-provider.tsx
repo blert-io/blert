@@ -61,7 +61,9 @@ export default function LiveChallengeProvider({
   ];
 
   const [state, setState] =
-    useState<Omit<LiveChallengeState, 'setRequestedStage'>>(DEFAULT_LIVE_STATE);
+    useState<Omit<LiveChallengeState, 'setRequestedStage' | 'reconnect'>>(
+      DEFAULT_LIVE_STATE,
+    );
   const [requestedStage, setRequestedStage] = useState<Stage | null>(null);
   const [pendingRefresh, setPendingRefresh] = useState<PendingRefresh | null>(
     null,
@@ -86,12 +88,23 @@ export default function LiveChallengeProvider({
   const hasAnonymousPlayer =
     challenge?.party.some((p) => isAnonymousPlayerName(p.username)) ?? false;
 
+  const reconnect = useCallback(() => {
+    clearTimeout(shutdownTimerRef.current);
+    onRefresh();
+    setReconnectTrigger((t) => t + 1);
+  }, [onRefresh]);
+
   const connect = useCallback(
     (id: string, stage: Stage | null) => {
       const connectionId = ++connectionIdRef.current;
       let intentionalClose = false;
 
       const isStale = () => connectionIdRef.current !== connectionId;
+
+      setState((prev) => ({
+        ...prev,
+        connectionStatus: prev.isLive ? 'reconnecting' : 'connecting',
+      }));
 
       let url = `${LIVE_SERVER_URL}/challenges/${id}/live`;
       if (stage !== null) {
@@ -111,6 +124,7 @@ export default function LiveChallengeProvider({
         splitTrackerRef.current!.clear();
         setState({
           isLive: true,
+          connectionStatus: 'connected',
           currentStage: { stage: data.stage, attempt: data.attempt },
           isStreaming: data.stageActive,
           replaying: false,
@@ -133,6 +147,7 @@ export default function LiveChallengeProvider({
         splitTrackerRef.current!.clear();
         setState({
           isLive: true,
+          connectionStatus: 'connected',
           currentStage: { stage: data.stage, attempt: data.attempt },
           isStreaming: true,
           replaying: false,
@@ -199,6 +214,13 @@ export default function LiveChallengeProvider({
         };
         intentionalClose = true;
         source.close();
+        replayBufferRef.current = [];
+        setState((prev) => ({
+          ...prev,
+          isStreaming: false,
+          stalled: false,
+          connectionStatus: 'reconnecting',
+        }));
         const minDelay = Math.min(2000, retryWindow * 500);
         const delay =
           minDelay + Math.random() * (retryWindow * 1000 - minDelay);
@@ -227,6 +249,8 @@ export default function LiveChallengeProvider({
         const splitsChanged = splitTrackerRef.current!.processEvents(newEvents);
         setState((prev) => ({
           ...prev,
+          connectionStatus: 'connected',
+          stalled: false,
           liveEvents: [...prev.liveEvents, ...newEvents],
           lastTick: data.tick + data.tickCount - 1,
           ...(splitsChanged && {
@@ -297,6 +321,8 @@ export default function LiveChallengeProvider({
         splitTrackerRef.current!.rebuild(buffered);
         setState((prev) => ({
           ...prev,
+          connectionStatus: 'connected',
+          stalled: false,
           replaying: false,
           liveEvents: buffered,
           lastTick: data.tick,
@@ -320,6 +346,7 @@ export default function LiveChallengeProvider({
         splitTrackerRef.current!.clear();
         setState({
           isLive: true,
+          connectionStatus: 'connected',
           currentStage: { stage: data.stage, attempt: data.attempt },
           isStreaming: data.stageActive,
           replaying: true,
@@ -335,8 +362,24 @@ export default function LiveChallengeProvider({
         if (isStale() || intentionalClose) {
           return;
         }
-        if (source.readyState === EventSource.CLOSED) {
-          setState(DEFAULT_LIVE_STATE);
+        if (source.readyState === EventSource.CONNECTING) {
+          setState((prev) => ({
+            ...prev,
+            connectionStatus: prev.isLive ? 'reconnecting' : 'connecting',
+          }));
+        } else if (source.readyState === EventSource.CLOSED) {
+          replayBufferRef.current = [];
+          setState((prev) =>
+            prev.isLive
+              ? {
+                  ...prev,
+                  isStreaming: false,
+                  replaying: false,
+                  stalled: false,
+                  connectionStatus: 'disconnected',
+                }
+              : DEFAULT_LIVE_STATE,
+          );
         }
       };
 
@@ -432,8 +475,8 @@ export default function LiveChallengeProvider({
   }, [pendingRefresh, onRefresh]);
 
   const contextValue: LiveChallengeState = useMemo(
-    () => ({ ...state, setRequestedStage }),
-    [state],
+    () => ({ ...state, setRequestedStage, reconnect }),
+    [state, reconnect],
   );
 
   return (

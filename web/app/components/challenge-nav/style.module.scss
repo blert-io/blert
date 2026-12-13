@@ -44,6 +44,13 @@
   width: 100%;
   margin: 0 auto;
   height: 48px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 
   :global([data-theme='aero']) & {
     align-items: flex-end;
@@ -56,11 +63,21 @@
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
   color: var(--blert-font-color-secondary);
   font-size: 0.9em;
   text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
   border-radius: 4px;
   transition: all 0.2s ease;
+
+  &:focus-visible {
+    outline: 2px solid var(--blert-purple);
+    outline-offset: -2px;
+  }
 
   :global([data-theme='aero']) & {
     height: 44px;
@@ -303,6 +320,10 @@
     clip-path: polygon(0 0, 100% 0, 0 100%);
   }
 
+  &.stageTransitionPopupCentered::before {
+    display: none;
+  }
+
   &:hover {
     background: rgba(var(--blert-purple-base), 0.25);
     border-color: rgba(var(--blert-purple-base), 0.6);
@@ -440,11 +461,14 @@
   }
 }
 
-.navItem:has(+ .dropdownContent) i:global(.fa-chevron-down),
 .dropdown > .navItem i:global(.fa-chevron-down) {
   font-size: 0.7em;
   margin-left: 0px;
   transition: transform 0.2s ease;
+}
+
+.dropdown > .navItem.dropdownOpen i:global(.fa-chevron-down) {
+  transform: rotate(180deg);
 }
 
 @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
@@ -456,6 +480,24 @@
     background: var(--blert-panel-background-color);
     border-bottom: 1px solid var(--blert-surface-dark);
     z-index: 20;
+
+    &::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(
+        to right,
+        transparent 0%,
+        var(--blert-purple) 50%,
+        transparent 100%
+      );
+      opacity: 0.3;
+      width: 100%;
+      pointer-events: none;
+    }
   }
 
   .navItems {
@@ -500,24 +542,6 @@
 
     &::-webkit-scrollbar {
       display: none;
-    }
-
-    &::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: linear-gradient(
-        to right,
-        transparent 0%,
-        var(--blert-purple) 50%,
-        transparent 100%
-      );
-      opacity: 0.3;
-      width: 100%;
-      pointer-events: none;
     }
   }
 

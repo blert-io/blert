@@ -7,6 +7,7 @@ import { SessionWithChallenges } from '@/actions/challenge';
 import Button from '@/components/button';
 import Card from '@/components/card';
 import { SessionList } from '@/components/session-history';
+import { isEditableTarget } from '@/utils/dom';
 import { queryString } from '@/utils/url';
 
 import {
@@ -238,8 +239,7 @@ export default function SessionSearch({
       if (
         loading ||
         loadError !== null ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
+        isEditableTarget(e.target) ||
         e.target instanceof HTMLButtonElement
       ) {
         return;

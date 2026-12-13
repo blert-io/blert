@@ -158,7 +158,9 @@
   cursor: pointer;
   transition: all 0.2s ease;
 
-  &:hover:not(.liveButtonActive):not(.liveButtonStalled) {
+  &:hover:not(.liveButtonActive):not(.liveButtonStalled):not(
+      .liveButtonReconnecting
+    ):not(.liveButtonDisconnected) {
     background: var(--blert-surface-light);
   }
 
@@ -181,10 +183,20 @@
     }
   }
 
-  &.liveButtonStalled {
+  &.liveButtonStalled,
+  &.liveButtonReconnecting {
     color: var(--blert-yellow);
     background: rgba(var(--blert-yellow-base), 0.1);
     cursor: default;
+  }
+
+  &.liveButtonDisconnected {
+    color: var(--blert-red);
+    background: rgba(var(--blert-red-base), 0.12);
+
+    &:hover {
+      background: rgba(var(--blert-red-base), 0.22);
+    }
   }
 }
 
@@ -486,7 +498,7 @@
     background: var(--blert-purple);
 
     .icon {
-      color: var(--blert-font-color-primary);
+      color: var(--blert-accent-text);
     }
 
     &:hover {
@@ -511,6 +523,19 @@
 
       .icon {
         color: var(--blert-purple);
+      }
+    }
+
+    &.playbackButtonActive {
+      background: rgba(var(--blert-purple-base), 0.18);
+      border: 1px solid rgba(var(--blert-purple-base), 0.4);
+
+      .icon {
+        color: var(--blert-purple);
+      }
+
+      &:hover:not(:disabled) {
+        background: rgba(var(--blert-purple-base), 0.26);
       }
     }
   }
