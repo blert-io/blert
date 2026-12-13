@@ -3,6 +3,7 @@
  */
 import {
   Challenge,
+  ChallengeType,
   DataSource,
   EventType,
   NpcUpdateEvent,
@@ -10,14 +11,18 @@ import {
   PrayerSet,
   RoomNpcType,
   SkillLevel,
+  SplitType,
   Stage,
+  TobRaid,
 } from '@blert/common';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import React from 'react';
 
 jest.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+import { ChallengeContext } from '@/challenge-context';
 import { NpcEntity, ObjectEntity } from '@/components/map-renderer';
 import {
   buildEventMaps,
@@ -25,6 +30,7 @@ import {
   computePlayerState,
   useMapEntities,
   usePlayingState,
+  useStageEvents,
 } from '@/utils/boss-room-state';
 
 describe('useMapEntities', () => {
@@ -608,5 +614,250 @@ describe('usePlayingState', () => {
       expect(result.current.playing).toBe(false);
       document.body.removeChild(button);
     });
+  });
+});
+
+describe('useStageEvents', () => {
+  const originalFetch = globalThis.fetch;
+
+  const mockChallenge = {
+    type: ChallengeType.TOB,
+    uuid: 'test-uuid',
+    party: [{ username: 'Player1' }],
+    splits: {
+      [SplitType.TOB_MAIDEN]: 100,
+      [SplitType.TOB_BLOAT]: 80,
+    },
+    tobRooms: {
+      maiden: { npcs: {} },
+      bloat: { npcs: {} },
+      nylocas: null,
+      sotetseg: null,
+      xarpus: null,
+      verzik: null,
+    },
+  } as unknown as TobRaid;
+
+  function wrapper({ children }: { children: React.ReactNode }) {
+    return React.createElement(
+      ChallengeContext.Provider,
+      {
+        value: [
+          mockChallenge,
+          () => {
+            /* noop */
+          },
+        ],
+      },
+      children,
+    );
+  }
+
+  function mockResponse(
+    status: number,
+    body: unknown = null,
+    headers: Record<string, string> = {},
+  ): Response {
+    const normalizedHeaders = new Map(
+      Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]),
+    );
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      headers: {
+        get: (name: string) =>
+          normalizedHeaders.get(name.toLowerCase()) ?? null,
+      },
+      json: () => Promise.resolve(body),
+    } as unknown as Response;
+  }
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it('shows a rate limit error on a long Retry-After and recovers after retry()', async () => {
+    const mockFetch = jest
+      .fn()
+      .mockResolvedValueOnce(
+        mockResponse(
+          429,
+          { error: 'rate_limit_exceeded' },
+          {
+            'Retry-After': '45',
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        mockResponse(200, [
+          {
+            tick: 1,
+            type: EventType.PLAYER_UPDATE,
+            stage: Stage.TOB_MAIDEN,
+            xCoord: 3170,
+            yCoord: 4447,
+            player: {
+              source: DataSource.SECONDARY,
+              name: 'Player1',
+              offCooldownTick: 0,
+              prayerSet: 0,
+            },
+          },
+        ]),
+      );
+    globalThis.fetch = mockFetch;
+
+    const { result } = renderHook(
+      () => useStageEvents<TobRaid>(Stage.TOB_MAIDEN),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.error).toBe('rate-limited');
+    expect(result.current.events).toEqual([]);
+
+    act(() => {
+      result.current.retry();
+    });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.error).toBeNull();
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.error).toBeNull();
+    expect(result.current.events).toHaveLength(1);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a generic error on a non-retryable error status', async () => {
+    globalThis.fetch = jest.fn().mockResolvedValueOnce(mockResponse(404));
+
+    const { result } = renderHook(
+      () => useStageEvents<TobRaid>(Stage.TOB_MAIDEN),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+    expect(result.current.error).toBe('error');
+    expect(result.current.events).toEqual([]);
+  });
+
+  it('keeps loading true across retries until events load', async () => {
+    jest.useFakeTimers();
+    try {
+      const mockFetch = jest
+        .fn()
+        .mockResolvedValueOnce(mockResponse(429, '<html>429</html>'))
+        .mockResolvedValueOnce(mockResponse(429, '<html>429</html>'))
+        .mockResolvedValueOnce(
+          mockResponse(200, [
+            {
+              tick: 1,
+              type: EventType.PLAYER_UPDATE,
+              stage: Stage.TOB_MAIDEN,
+              xCoord: 3170,
+              yCoord: 4447,
+              player: {
+                source: DataSource.SECONDARY,
+                name: 'Player1',
+                offCooldownTick: 0,
+                prayerSet: 0,
+              },
+            },
+          ]),
+        );
+      globalThis.fetch = mockFetch;
+
+      const loadingSnapshots: boolean[] = [];
+      const { result } = renderHook(
+        () => {
+          const state = useStageEvents<TobRaid>(Stage.TOB_MAIDEN);
+          loadingSnapshots.push(state.loading);
+          return state;
+        },
+        { wrapper },
+      );
+
+      // First attempt returns 429; hook stays loading during the first backoff.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(result.current.loading).toBe(true);
+      expect(result.current.error).toBeNull();
+
+      // Advance past first retry wait (150–300 ms); second attempt returns 429.
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(300);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(result.current.loading).toBe(true);
+      expect(result.current.error).toBeNull();
+
+      // Advance past second retry wait (300–600 ms); third attempt succeeds.
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(600);
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(result.current.loading).toBe(false);
+      expect(result.current.error).toBeNull();
+      expect(result.current.events).toHaveLength(1);
+
+      // Loading remained true on every render until the final resolved render.
+      expect(loadingSnapshots.slice(0, -1).every(Boolean)).toBe(true);
+      expect(loadingSnapshots.at(-1)).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('aborts an in-flight request on stage change and unmount', async () => {
+    const signals: AbortSignal[] = [];
+    const mockFetch = jest.fn(
+      (_url: string | URL | Request, init?: RequestInit) => {
+        if (init?.signal !== undefined && init.signal !== null) {
+          signals.push(init.signal);
+        }
+        return new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(
+              new DOMException('The operation was aborted.', 'AbortError'),
+            );
+          });
+        });
+      },
+    );
+    globalThis.fetch = mockFetch;
+
+    const { result, rerender, unmount } = renderHook(
+      ({ stage }: { stage: Stage }) => useStageEvents<TobRaid>(stage),
+      {
+        initialProps: { stage: Stage.TOB_MAIDEN },
+        wrapper,
+      },
+    );
+
+    await waitFor(() => {
+      expect(signals).toHaveLength(1);
+    });
+    expect(result.current.loading).toBe(true);
+    expect(signals[0].aborted).toBe(false);
+
+    rerender({ stage: Stage.TOB_BLOAT });
+
+    await waitFor(() => {
+      expect(signals).toHaveLength(2);
+    });
+    expect(signals[0].aborted).toBe(true);
+    expect(signals[1].aborted).toBe(false);
+    expect(result.current.loading).toBe(true);
+
+    unmount();
+    expect(signals[1].aborted).toBe(true);
   });
 });

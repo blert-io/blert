@@ -16,6 +16,7 @@ import Card from '@/components/card';
 import Loading from '@/components/loading';
 import { CustomEntity, MapDefinition } from '@/components/map-renderer';
 import MissingStageData from '@/components/missing-stage-data';
+import StageLoadError from '@/components/stage-load-error';
 import { useDisplay } from '@/display';
 import {
   EnhancedRoomNpc,
@@ -171,6 +172,8 @@ export default function SotetsegPage() {
     npcState,
     bcf,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<TobRaid>(Stage.TOB_SOTETSEG);
@@ -244,6 +247,10 @@ export default function SotetsegPage() {
 
   if (loading || challenge === null) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const soteData = challenge.tobRooms.sotetseg;

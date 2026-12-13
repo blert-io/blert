@@ -37,6 +37,7 @@ import {
 } from '@/components/map-renderer';
 import Loading from '@/components/loading';
 import MissingStageData from '@/components/missing-stage-data';
+import StageLoadError from '@/components/stage-load-error';
 import { DisplayContext } from '@/display';
 import { ActorContext } from '@/(challenges)/raids/tob/context';
 import {
@@ -264,6 +265,8 @@ export default function Maiden() {
     npcState,
     bcf,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<TobRaid>(Stage.TOB_MAIDEN);
@@ -367,6 +370,10 @@ export default function Maiden() {
 
   if (loading || challenge === null) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const maidenData = challenge.tobRooms.maiden;

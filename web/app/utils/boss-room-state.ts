@@ -16,7 +16,9 @@ import {
   TfaRaid,
   TobRaid,
   TobRooms,
+  fetchWithRetry,
   getNpcDefinition,
+  isAbortError,
 } from '@blert/common';
 import { useSearchParams } from 'next/navigation';
 import {
@@ -48,6 +50,8 @@ import {
   NpcProperties,
   PlayerStateMap,
   RoomNpcMap,
+  StageEventsError,
+  StageEventsState,
   StageState,
   toBcf,
 } from './stage-state';
@@ -335,10 +339,26 @@ export function getStageInfo(
   return { ticks: -1, npcs: {} };
 }
 
+function createEmptyEventState(): EventState {
+  return {
+    eventsByTick: {},
+    eventsByType: {},
+    playerState: new Map(),
+    npcState: new Map(),
+    bcf: {
+      version: '1.0',
+      name: '',
+      description: '',
+      config: { totalTicks: 0, rowOrder: [], startTick: 0 },
+      timeline: { actors: [], ticks: [] },
+    },
+  };
+}
+
 export function useStageEvents<T extends Challenge>(
   stage: Stage,
   attempt?: number,
-): StageState<T> {
+): StageEventsState<T> {
   const [rawChallenge] = useContext(ChallengeContext) as [T | null, unknown];
   const live = useLiveChallenge();
 
@@ -376,6 +396,14 @@ export function useStageEvents<T extends Challenge>(
   }
 
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<StageEventsError | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+
+  const retry = useCallback(() => {
+    setError(null);
+    setLoading(true);
+    setRetryCount((c) => c + 1);
+  }, []);
 
   const isLiveStage = liveResult !== null;
 
@@ -388,20 +416,20 @@ export function useStageEvents<T extends Challenge>(
     }
   }
 
+  // Atomically reset error and loading when stage or attempt changes.
+  const [loadedTarget, setLoadedTarget] = useState({ stage, attempt });
+  if (loadedTarget.stage !== stage || loadedTarget.attempt !== attempt) {
+    setLoadedTarget({ stage, attempt });
+    setError(null);
+    if (!isLiveStage && hasStaticData) {
+      setLoading(true);
+    }
+  }
+
   const [events, setEvents] = useState<Event[]>([]);
-  const [eventState, setEventState] = useState<EventState>({
-    eventsByTick: {},
-    eventsByType: {},
-    playerState: new Map(),
-    npcState: new Map(),
-    bcf: {
-      version: '1.0',
-      name: '',
-      description: '',
-      config: { totalTicks: 0, rowOrder: [], startTick: 0 },
-      timeline: { actors: [], ticks: [] },
-    },
-  });
+  const [eventState, setEventState] = useState<EventState>(
+    createEmptyEventState,
+  );
   const challengeRef = useRef(challenge);
 
   let { ticks: totalTicks } = getStageInfo(
@@ -423,17 +451,20 @@ export function useStageEvents<T extends Challenge>(
       return;
     }
     if (!hasStaticData) {
+      setError(null);
       setLoading(false);
       return;
     }
 
-    let isActive = true;
     const c = challengeRef.current;
     if (c === null) {
       return;
     }
 
+    const controller = new AbortController();
+    setError(null);
     setLoading(true);
+
     const getEvents = async () => {
       let evts: Event[] = [];
 
@@ -441,16 +472,30 @@ export function useStageEvents<T extends Challenge>(
         const url = `${challengeApiUrl(c.type, c.uuid)}/events?stage=${stage}${
           attempt !== undefined ? `&attempt=${attempt}` : ''
         }`;
-        evts = (await fetch(url).then((res) => res.json())) as Event[];
-      } catch {
-        if (isActive) {
+        const res = await fetchWithRetry(url, { signal: controller.signal });
+        if (!res.ok) {
+          if (controller.signal.aborted) {
+            return;
+          }
           setEvents([]);
+          setEventState(createEmptyEventState());
+          setError(res.status === 429 ? 'rate-limited' : 'error');
           setLoading(false);
+          return;
         }
+        evts = (await res.json()) as Event[];
+      } catch (err) {
+        if (controller.signal.aborted || isAbortError(err)) {
+          return;
+        }
+        setEvents([]);
+        setEventState(createEmptyEventState());
+        setError('error');
+        setLoading(false);
         return;
       }
 
-      if (!isActive) {
+      if (controller.signal.aborted) {
         return;
       }
 
@@ -492,26 +537,29 @@ export function useStageEvents<T extends Challenge>(
             npcState,
           ),
         });
+      } else {
+        setEventState(createEmptyEventState());
       }
 
+      setError(null);
       setLoading(false);
     };
 
     void getEvents();
 
     return () => {
-      isActive = false;
+      controller.abort();
     };
-  }, [stage, attempt, isLiveStage, hasStaticData]);
+  }, [stage, attempt, isLiveStage, hasStaticData, retryCount]);
 
   if (liveResult !== null) {
-    return liveResult;
+    return { ...liveResult, error: null, retry };
   }
 
   // When transitioning out of live, bridge with cached live data until static
   // data is fully available.
   if (previousLiveRef.current !== null && (!hasStaticData || loading)) {
-    return previousLiveRef.current;
+    return { ...previousLiveRef.current, error: null, retry };
   }
 
   previousLiveRef.current = null;
@@ -521,6 +569,8 @@ export function useStageEvents<T extends Challenge>(
     events,
     totalTicks,
     loading,
+    error,
+    retry,
     isLive: false,
     isStreaming: false,
     ...eventState,

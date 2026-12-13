@@ -28,6 +28,7 @@ import {
   MapDefinition,
   NpcEntity,
 } from '@/components/map-renderer';
+import StageLoadError from '@/components/stage-load-error';
 import { useDisplay } from '@/display';
 import {
   computeIdleTickCounts,
@@ -94,6 +95,8 @@ export default function InfernoWavePage({ params }: InfernoWavePageProps) {
     bcf,
     totalTicks,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<InfernoChallenge>(stage);
@@ -189,6 +192,10 @@ export default function InfernoWavePage({ params }: InfernoWavePageProps) {
 
   if (challenge === null || loading) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const waveInfo = challenge.inferno.waves.find((wave) => wave.stage === stage);

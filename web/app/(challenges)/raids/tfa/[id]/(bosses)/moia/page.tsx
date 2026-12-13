@@ -31,6 +31,7 @@ import {
   overheadTextByTick,
 } from '@/components/map-renderer';
 import MissingStageData from '@/components/missing-stage-data';
+import StageLoadError from '@/components/stage-load-error';
 import { useDisplay } from '@/display';
 import {
   useMapEntities,
@@ -80,6 +81,8 @@ export default function MoiaPage() {
     eventsByType,
     bcf,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<TfaRaid>(Stage.TFA_MOIA);
@@ -178,6 +181,10 @@ export default function MoiaPage() {
 
   if (loading || challenge === null) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const moia = challenge.tfa.bosses.find(

@@ -33,6 +33,7 @@ import {
   Terrain,
 } from '@/components/map-renderer';
 import MissingStageData from '@/components/missing-stage-data';
+import StageLoadError from '@/components/stage-load-error';
 import { useDisplay } from '@/display';
 import { ActorContext } from '@/(challenges)/raids/tob/context';
 import {
@@ -97,6 +98,8 @@ export default function VerzikPage() {
     npcState,
     bcf,
     loading,
+    error,
+    retry,
     isLive,
     isStreaming,
   } = useStageEvents<TobRaid>(Stage.TOB_VERZIK);
@@ -421,6 +424,10 @@ export default function VerzikPage() {
 
   if (loading || challenge === null) {
     return <Loading />;
+  }
+
+  if (error !== null) {
+    return <StageLoadError error={error} onRetry={retry} />;
   }
 
   const verzikData = challenge.tobRooms.verzik;
