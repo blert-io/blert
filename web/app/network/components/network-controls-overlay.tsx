@@ -129,17 +129,21 @@ export default function NetworkControlsOverlay({
     [filters, onFiltersChange],
   );
 
+  const applyFocusPlayer = useCallback(
+    (value: string) => {
+      const trimmed = value.trim();
+      onFocusPlayer(trimmed.length > 0 ? trimmed : null);
+      setSearchValue('');
+    },
+    [onFocusPlayer],
+  );
+
   const handleSearchSubmit = useCallback(
     (e: React.FormEvent) => {
       e.preventDefault();
-      if (searchValue.trim()) {
-        onFocusPlayer(searchValue.trim());
-      } else {
-        onFocusPlayer(null);
-      }
-      setSearchValue('');
+      applyFocusPlayer(searchValue);
     },
-    [searchValue, onFocusPlayer],
+    [searchValue, applyFocusPlayer],
   );
 
   const handleClearFocus = useCallback(() => {
@@ -174,7 +178,9 @@ export default function NetworkControlsOverlay({
                 <i className="fas fa-crosshairs" />
                 {focusedPlayer}
                 <button
+                  type="button"
                   className={styles.clearFocusButton}
+                  aria-label={`Clear focus on ${focusedPlayer}`}
                   onClick={handleClearFocus}
                 >
                   <i className="fas fa-times" />
@@ -205,8 +211,11 @@ export default function NetworkControlsOverlay({
           </div>
 
           <button
+            type="button"
             className={styles.expandButton}
             onClick={() => setIsExpanded(!isExpanded)}
+            aria-label={isExpanded ? 'Hide filters' : 'Show filters'}
+            aria-expanded={isExpanded}
             title={isExpanded ? 'Hide filters' : 'Show filters'}
           >
             <i
@@ -322,11 +331,18 @@ export default function NetworkControlsOverlay({
               label=""
               value={searchValue}
               onChange={(value) => setSearchValue(value)}
+              onSelection={applyFocusPlayer}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                }
+              }}
               width={180}
             />
             <button
               type="submit"
               className={styles.searchButton}
+              aria-label="Focus player"
               disabled={loading}
             >
               <i className="fas fa-search" />

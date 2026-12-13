@@ -2,8 +2,22 @@
 import Graph from 'graphology';
 import { inferSettings, assign } from 'graphology-layout-forceatlas2';
 
+function minMax(values) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (value < min) {
+      min = value;
+    }
+    if (value > max) {
+      max = value;
+    }
+  }
+  return min === Infinity ? [0, 0] : [min, max];
+}
+
 self.onmessage = function (e) {
-  const { networkData, focusedPlayer } = e.data;
+  const { networkData } = e.data;
 
   function hashString(str) {
     let hash = 5381;
@@ -31,22 +45,8 @@ self.onmessage = function (e) {
       );
     });
 
-    const maxConnections = Math.max(...nodeConnections.values());
-    const minConnections = Math.min(...nodeConnections.values());
+    const [minConnections, maxConnections] = minMax(nodeConnections.values());
     const connectionRange = maxConnections - minConnections || 1;
-
-    const focus = focusedPlayer?.toLowerCase();
-
-    const focusedPlayerNeighbors = new Set();
-    if (focusedPlayer) {
-      networkData.edges.forEach((edge) => {
-        if (edge.source.toLowerCase() === focus) {
-          focusedPlayerNeighbors.add(edge.target);
-        } else if (edge.target.toLowerCase() === focus) {
-          focusedPlayerNeighbors.add(edge.source);
-        }
-      });
-    }
 
     const NODE_CENTER_X = 0;
     const NODE_CENTER_Y = 0;
@@ -64,23 +64,6 @@ self.onmessage = function (e) {
       const angle = (2 * Math.PI * i) / N;
       const radius = BASE_RADIUS + (h % JITTER_FACTOR);
 
-      // Determine node color based on relationship to the focused player.
-      let color = '#8b95a5';
-      let labelColor = '#c3c7c9';
-
-      if (focus === node.toLowerCase()) {
-        // Focused player.
-        color = '#5865f2';
-        labelColor = '#5865f2';
-      } else if (focus && focusedPlayerNeighbors.has(node)) {
-        // Connected to focused player.
-        color = '#45b381';
-        labelColor = '#45b381';
-      } else if (focus) {
-        color = '#4a5568';
-        labelColor = '#c3c7c9';
-      }
-
       graph.addNode(node, {
         label: node,
         size,
@@ -88,32 +71,23 @@ self.onmessage = function (e) {
         connections,
         x: NODE_CENTER_X + radius * Math.cos(angle),
         y: NODE_CENTER_Y + radius * Math.sin(angle),
-        color,
-        labelColor,
       });
     });
 
-    const maxWeight = Math.max(...networkData.edges.map((e) => e.value));
-    const minWeight = Math.min(...networkData.edges.map((e) => e.value));
+    const [minWeight, maxWeight] = minMax(
+      networkData.edges.map((edge) => edge.value),
+    );
     const weightRange = maxWeight - minWeight || 1;
 
     networkData.edges.forEach((edge) => {
       if (graph.hasNode(edge.source) && graph.hasNode(edge.target)) {
         const normalizedWeight = (edge.value - minWeight) / weightRange;
-        const thickness = 0.5 + normalizedWeight * 2;
-
-        // Determine edge color based on connection to the focused player.
-        const isConnectedToFocus =
-          focus &&
-          (edge.source.toLowerCase() === focus ||
-            edge.target.toLowerCase() === focus);
-        const color = isConnectedToFocus ? '#45b381' : '#3d4450';
-        const size = isConnectedToFocus ? thickness * 1.5 : thickness;
+        const baseSize = 0.5 + normalizedWeight * 2;
 
         graph.addEdge(edge.source, edge.target, {
           weight: edge.value,
-          size,
-          color,
+          baseSize,
+          size: baseSize,
         });
       }
     });

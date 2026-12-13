@@ -1,9 +1,7 @@
 import { ChallengeMode, ChallengeType } from '@blert/common';
 import { NextRequest } from 'next/server';
 
-import { loadPlayerNetwork, PlayerNetworkOptions } from '@/actions/challenge';
 import { InvalidQueryError } from '@/actions/errors';
-import { createRawCache } from '@/api/cache';
 import { withApiRoute } from '@/api/handler';
 import {
   dateParam,
@@ -15,16 +13,22 @@ import { clamp } from '@/utils/math';
 import { MS_PER_DAY } from '@/utils/time';
 import { NextSearchParams, requestParams } from '@/utils/url';
 
+import {
+  CACHE_TTL_SEC,
+  getPlayerNetwork,
+  MAX_LIMIT,
+  MIN_CONNECTIONS_FLOOR,
+  ResolvedNetworkOptions,
+} from './cache';
+
 /**
  * The limit is applied after the pair aggregation, so it bounds the size of the
  * response rather than the cost of the query. Capping it stops a single request
  * from serializing the entire pair table.
  */
-const DEFAULT_LIMIT = 10_000;
-const MAX_LIMIT = 10_000;
+const DEFAULT_LIMIT = MAX_LIMIT;
 
 const DEFAULT_MIN_CONNECTIONS = 5;
-const MIN_CONNECTIONS_FLOOR = 2;
 const MIN_CONNECTIONS_CAP = 1_000;
 
 const VALID_SCALES = new Set([1, 2, 3, 4, 5, 6, 7, 8]);
@@ -32,17 +36,9 @@ const VALID_SCALES = new Set([1, 2, 3, 4, 5, 6, 7, 8]);
 // Network pairs are bucketed by UTC date so cache keys are truncated to days.
 const EARLIEST_DAY = Date.UTC(2024, 0, 1);
 
-const CACHE_TTL_SEC = 4 * 60 * 60;
-
 const RESPONSE_HEADERS = {
   'Content-Type': 'application/json',
   'Cache-Control': `public, max-age=${CACHE_TTL_SEC}, stale-while-revalidate=86400`,
-};
-
-/** Network options with defaults resolved, so that cache keys are canonical. */
-type ResolvedNetworkOptions = PlayerNetworkOptions & {
-  limit: number;
-  minChallengesTogether: number;
 };
 
 /** Truncates a timestamp to UTC midnight. */
@@ -110,45 +106,13 @@ function parseNetworkOptions(params: NextSearchParams): ResolvedNetworkOptions {
   };
 }
 
-function cacheKey(options: ResolvedNetworkOptions): string {
-  const key = new URLSearchParams({
-    limit: options.limit.toString(),
-    minConnections: options.minChallengesTogether.toString(),
-  });
-
-  if (options.type !== undefined) {
-    key.set('type', options.type.toString());
-  }
-  if (options.mode !== undefined) {
-    key.set('mode', options.mode.toString());
-  }
-  if (options.scale !== undefined) {
-    key.set('scale', options.scale.join(','));
-  }
-  if (options.from !== undefined) {
-    key.set('from', options.from.toISOString().slice(0, 10));
-  }
-  if (options.to !== undefined) {
-    key.set('to', options.to.toISOString().slice(0, 10));
-  }
-
-  key.sort();
-  return key.toString();
-}
-
-const playerNetworkCache = createRawCache(
-  { name: 'network', ttlSec: CACHE_TTL_SEC },
-  (_options: ResolvedNetworkOptions, key: string) => key,
-  (options: ResolvedNetworkOptions, _key: string) => loadPlayerNetwork(options),
-);
-
 export const GET = withApiRoute(
   { route: '/api/v1/network' },
   async (request: NextRequest) => {
     const options = parseNetworkOptions(
       requestParams(request.nextUrl.searchParams),
     );
-    const body = await playerNetworkCache.get(options, cacheKey(options));
-    return new Response(body, { headers: RESPONSE_HEADERS });
+    const network = await getPlayerNetwork(options);
+    return new Response(JSON.stringify(network), { headers: RESPONSE_HEADERS });
   },
 );
