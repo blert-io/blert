@@ -22,7 +22,7 @@ type CachedRawOptions<T> = {
 
 type CachedOptions = Omit<CachedRawOptions<unknown>, 'parse'>;
 
-type Cache<Args extends unknown[], R> = {
+export type Cache<Args extends unknown[], R> = {
   /** Returns a value with caching. */
   get: (...args: Args) => Promise<R>;
   /**
@@ -31,6 +31,34 @@ type Cache<Args extends unknown[], R> = {
    */
   invalidate: (...args: Args) => Promise<void>;
 };
+
+export type MemoryCache<Args extends unknown[], R> = Cache<Args, R> & {
+  /** Removes all cached entries from memory. */
+  clear: () => void;
+};
+
+type MemoryCacheBaseOptions = {
+  /** Static name for this cached function. Used as a metric label. */
+  name: string;
+  /** TTL in seconds for cached values. Defaults to 3600. */
+  ttlSec?: number;
+  /** Maximum number of entries retained in the LRU cache. */
+  maxEntries: number;
+};
+
+export type MemoryCacheOptions<T> = MemoryCacheBaseOptions &
+  (
+    | {
+        maxBytes?: undefined;
+        sizeOf?: undefined;
+      }
+    | {
+        /** Maximum total size (in bytes) retained in the LRU cache. */
+        maxBytes: number;
+        /** Computes the byte size of a cached value for `maxBytes` eviction. */
+        sizeOf: (value: T) => number;
+      }
+  );
 
 /**
  * Creates a cache over an async function. Reads return raw JSON strings.
@@ -139,4 +167,151 @@ export function createCache<Args extends unknown[], T>(
   fn: (...args: Args) => Promise<T>,
 ): Cache<Args, T> {
   return createRawCache({ ...options, parse: JSON.parse }, keyFn, fn);
+}
+
+type MemoryCacheEntry<T> = {
+  value: T;
+  expiresAt: number;
+  bytes: number;
+};
+
+/**
+ * Creates a process-local, TTL-bounded LRU cache over an async function.
+ *
+ * Unlike {@link createCache}, entries live in memory rather than Redis, so
+ * high-cardinality or large payloads cannot exhaust shared Redis memory.
+ * Concurrent misses for the same key are coalesced onto a single in-flight
+ * invocation.
+ *
+ * Cached values are returned by reference; callers must not mutate them.
+ */
+export function createMemoryCache<Args extends unknown[], T>(
+  options: MemoryCacheOptions<T>,
+  keyFn: (...args: Args) => string,
+  fn: (...args: Args) => Promise<T>,
+): MemoryCache<Args, T> {
+  const {
+    name,
+    ttlSec = DEFAULT_TTL_SEC,
+    maxEntries,
+    maxBytes,
+    sizeOf,
+  } = options;
+
+  if (ttlSec <= 0) {
+    throw new RangeError('ttlSec must be positive');
+  }
+  if (maxEntries <= 0) {
+    throw new RangeError('maxEntries must be positive');
+  }
+  if (maxBytes !== undefined && maxBytes <= 0) {
+    throw new RangeError('maxBytes must be positive');
+  }
+
+  const ttlMs = ttlSec * 1000;
+  const entries = new Map<string, MemoryCacheEntry<T>>();
+  const inFlight = new Map<string, Promise<T>>();
+  let totalBytes = 0;
+
+  const deleteEntry = (key: string) => {
+    const existing = entries.get(key);
+    if (existing !== undefined) {
+      totalBytes -= existing.bytes;
+      entries.delete(key);
+    }
+  };
+
+  const pruneExpired = (now: number) => {
+    for (const [key, entry] of entries) {
+      if (entry.expiresAt <= now) {
+        totalBytes -= entry.bytes;
+        entries.delete(key);
+      }
+    }
+  };
+
+  const store = (key: string, value: T, now: number) => {
+    const bytes = sizeOf !== undefined ? Math.max(0, sizeOf(value)) : 0;
+    if (maxBytes !== undefined && bytes > maxBytes) {
+      return;
+    }
+
+    deleteEntry(key);
+
+    const needsEviction = () =>
+      entries.size >= maxEntries ||
+      (maxBytes !== undefined && totalBytes + bytes > maxBytes);
+
+    if (needsEviction()) {
+      pruneExpired(now);
+    }
+
+    while (needsEviction() && entries.size > 0) {
+      const oldestKey = entries.keys().next().value;
+      if (oldestKey === undefined) {
+        break;
+      }
+      deleteEntry(oldestKey);
+    }
+
+    entries.set(key, { value, expiresAt: now + ttlMs, bytes });
+    totalBytes += bytes;
+  };
+
+  const get = async (...args: Args): Promise<T> => {
+    const key = keyFn(...args);
+    const now = Date.now();
+    const cached = entries.get(key);
+
+    if (cached !== undefined) {
+      if (cached.expiresAt > now) {
+        // Refresh LRU recency by moving the entry to the end of the Map.
+        entries.delete(key);
+        entries.set(key, cached);
+        recordCacheResult(name, 'hit');
+        return cached.value;
+      }
+      deleteEntry(key);
+    }
+
+    const pending = inFlight.get(key);
+    if (pending !== undefined) {
+      recordCacheResult(name, 'hit');
+      return pending;
+    }
+
+    recordCacheResult(name, 'miss');
+
+    const promise = fn(...args).then((value) => {
+      if (inFlight.get(key) === promise) {
+        store(key, value, Date.now());
+      }
+      return value;
+    });
+
+    inFlight.set(key, promise);
+
+    try {
+      return await promise;
+    } finally {
+      if (inFlight.get(key) === promise) {
+        inFlight.delete(key);
+      }
+    }
+  };
+
+  const invalidate = (...args: Args): Promise<void> => {
+    const key = keyFn(...args);
+    deleteEntry(key);
+    inFlight.delete(key);
+    return Promise.resolve();
+  };
+
+  const clear = () => {
+    entries.clear();
+    inFlight.clear();
+    totalBytes = 0;
+  };
+
+  return { get, invalidate, clear };
 }

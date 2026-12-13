@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import Card from '@/components/card';
+import { GLOBAL_TOOLTIP_ID } from '@/components/tooltip';
 import { playerUrl } from '@/utils/url';
 
 import { SelectedNode } from '../network-content';
@@ -48,11 +49,23 @@ export default function NetworkInfo({
           </div>
 
           <div className={styles.headerActions}>
-            <button className={styles.focusButton} onClick={handleFocusClick}>
+            <button
+              type="button"
+              className={styles.focusButton}
+              aria-label={`Focus on ${selectedNode.username}`}
+              data-tooltip-id={GLOBAL_TOOLTIP_ID}
+              data-tooltip-content={`Focus on ${selectedNode.username}`}
+              onClick={handleFocusClick}
+            >
               <i className="fas fa-crosshairs" />
             </button>
 
-            <button className={styles.closeButton} onClick={onClose}>
+            <button
+              type="button"
+              className={styles.closeButton}
+              aria-label="Close player info"
+              onClick={onClose}
+            >
               <i className="fas fa-times" />
             </button>
           </div>
@@ -95,7 +108,11 @@ export default function NetworkInfo({
                     </Link>
 
                     <button
+                      type="button"
                       className={styles.focusNeighborButton}
+                      aria-label={`Focus on ${neighbor.username}`}
+                      data-tooltip-id={GLOBAL_TOOLTIP_ID}
+                      data-tooltip-content={`Focus on ${neighbor.username}`}
                       onClick={() => {
                         onFocusPlayer(neighbor.username);
                         onClose();

@@ -1,7 +1,7 @@
 import { RedisClientType } from 'redis';
 
 import redis from '@/actions/redis';
-import { createCache, createRawCache } from '@/api/cache';
+import { createCache, createMemoryCache, createRawCache } from '@/api/cache';
 import { recordCacheResult } from '@/utils/metrics';
 
 jest.mock('@/actions/redis');
@@ -247,5 +247,251 @@ describe('createCache', () => {
 
     expect(result).toBe(42);
     expect(fn).toHaveBeenCalledWith('abc');
+  });
+});
+
+describe('createMemoryCache', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.clearAllMocks();
+  });
+
+  it('caches values in memory without touching Redis', async () => {
+    const fn = jest.fn().mockResolvedValue({ count: 42 });
+    const cache = createMemoryCache(
+      { name: 'mem-test', maxEntries: 10 },
+      (x: string) => x,
+      fn,
+    );
+
+    const first = await cache.get('abc');
+    const second = await cache.get('abc');
+
+    expect(first).toEqual({ count: 42 });
+    expect(second).toBe(first);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(mockedRedis).not.toHaveBeenCalled();
+    expect(mockedRecordCacheResult.mock.calls).toEqual([
+      ['mem-test', 'miss'],
+      ['mem-test', 'hit'],
+    ]);
+  });
+
+  it('expires entries after ttlSec', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-13T00:00:00Z'));
+
+    const fn = jest.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(2);
+    const cache = createMemoryCache(
+      { name: 'mem-test', ttlSec: 60, maxEntries: 10 },
+      (x: string) => x,
+      fn,
+    );
+
+    expect(await cache.get('k')).toBe(1);
+
+    jest.advanceTimersByTime(59_000);
+    expect(await cache.get('k')).toBe(1);
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(1_000);
+    expect(await cache.get('k')).toBe(2);
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it('evicts the least recently used entry when maxEntries is exceeded', async () => {
+    const fn = jest.fn((k: string) => Promise.resolve(`val:${k}`));
+    const cache = createMemoryCache(
+      { name: 'mem-test', maxEntries: 2 },
+      (k: string) => k,
+      fn,
+    );
+
+    await cache.get('a');
+    await cache.get('b');
+    // Touch a so b becomes least-recently-used.
+    await cache.get('a');
+    await cache.get('c');
+
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    // a and c should still be cached; b should have been evicted.
+    await cache.get('a');
+    await cache.get('c');
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    await cache.get('b');
+    expect(fn).toHaveBeenCalledTimes(4);
+  });
+
+  it('evicts oldest entries to stay within maxBytes and skips oversized values', async () => {
+    const values: Record<string, string> = {
+      a: 'x'.repeat(60),
+      b: 'x'.repeat(60),
+      huge: 'x'.repeat(150),
+    };
+    const fn = jest.fn((k: string) => Promise.resolve(values[k]));
+    const cache = createMemoryCache(
+      {
+        name: 'mem-test',
+        maxEntries: 10,
+        maxBytes: 100,
+        sizeOf: (v: string) => v.length,
+      },
+      (k: string) => k,
+      fn,
+    );
+
+    await cache.get('a');
+    // b exceeds 100 bytes together with a, so a is evicted.
+    await cache.get('b');
+    expect(fn).toHaveBeenCalledTimes(2);
+
+    // huge exceeds maxBytes alone; it is returned uncached without evicting b.
+    expect(await cache.get('huge')).toBe(values.huge);
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    // b should still be cached, while a and huge miss.
+    await cache.get('b');
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    await cache.get('a');
+    expect(fn).toHaveBeenCalledTimes(4);
+  });
+
+  it('bounds zero-size entries via maxEntries when maxBytes is set', async () => {
+    const fn = jest.fn(() => Promise.resolve(''));
+    const cache = createMemoryCache(
+      {
+        name: 'mem-test',
+        maxEntries: 2,
+        maxBytes: 100,
+        sizeOf: (v: string) => v.length,
+      },
+      (k: string) => k,
+      fn,
+    );
+
+    await cache.get('a');
+    await cache.get('b');
+    await cache.get('c');
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    // a should have been evicted despite taking 0 bytes.
+    await cache.get('a');
+    expect(fn).toHaveBeenCalledTimes(4);
+  });
+
+  it('prunes expired entries before evicting live entries', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-13T00:00:00Z'));
+
+    const fn = jest.fn((k: string) => Promise.resolve(k));
+    const cache = createMemoryCache(
+      { name: 'mem-test', ttlSec: 60, maxEntries: 2 },
+      (k: string) => k,
+      fn,
+    );
+
+    await cache.get('a');
+    jest.advanceTimersByTime(30_000);
+    await cache.get('b');
+    // Touch a so a is most recent, then advance so a expires while b is live.
+    await cache.get('a');
+    jest.advanceTimersByTime(30_000);
+
+    // a is now expired, b is still live. Inserting c should prune expired a
+    // rather than evicting live b.
+    await cache.get('c');
+    expect(fn).toHaveBeenCalledTimes(3);
+
+    await cache.get('b');
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('coalesces concurrent misses for the same key and retries after errors', async () => {
+    let resolveFirst!: (v: number) => void;
+    const fn = jest
+      .fn<Promise<number>, [string]>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<number>((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValueOnce(99);
+
+    const cache = createMemoryCache(
+      { name: 'mem-test', maxEntries: 10 },
+      (k: string) => k,
+      fn,
+    );
+
+    const p1 = cache.get('same');
+    const p2 = cache.get('same');
+    resolveFirst(7);
+
+    expect(await Promise.all([p1, p2])).toEqual([7, 7]);
+    expect(fn).toHaveBeenCalledTimes(1);
+
+    await expect(cache.get('fail')).rejects.toThrow('boom');
+    expect(await cache.get('fail')).toBe(99);
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('invalidates cached entries and prevents stale in-flight writes', async () => {
+    let resolveSlow!: (v: number) => void;
+    const fn = jest
+      .fn<Promise<number>, [string]>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<number>((resolve) => {
+            resolveSlow = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(2);
+
+    const cache = createMemoryCache(
+      { name: 'mem-test', maxEntries: 10 },
+      (k: string) => k,
+      fn,
+    );
+
+    const pending = cache.get('k');
+    await cache.invalidate('k');
+    resolveSlow(1);
+    expect(await pending).toBe(1);
+
+    // Because invalidate ran while the first call was in flight, the stale
+    // value must not have been cached.
+    expect(await cache.get('k')).toBe(2);
+    expect(fn).toHaveBeenCalledTimes(2);
+
+    cache.clear();
+    fn.mockResolvedValueOnce(3);
+    expect(await cache.get('k')).toBe(3);
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects non-positive limits and TTLs', () => {
+    const fn = jest.fn().mockResolvedValue(1);
+    expect(() =>
+      createMemoryCache({ name: 'bad', maxEntries: 0 }, (k: string) => k, fn),
+    ).toThrow(RangeError);
+    expect(() =>
+      createMemoryCache(
+        { name: 'bad', maxEntries: 5, maxBytes: -1, sizeOf: () => 1 },
+        (k: string) => k,
+        fn,
+      ),
+    ).toThrow(RangeError);
+    expect(() =>
+      createMemoryCache(
+        { name: 'bad', maxEntries: 5, ttlSec: 0 },
+        (k: string) => k,
+        fn,
+      ),
+    ).toThrow(RangeError);
   });
 });
