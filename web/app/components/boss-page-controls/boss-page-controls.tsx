@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import {
   Dispatch,
   SetStateAction,
@@ -10,13 +11,14 @@ import {
   useLayoutEffect,
 } from 'react';
 
-import { useLiveChallenge } from '@/challenge-context';
+import { ChallengeContext, useLiveChallenge } from '@/challenge-context';
 import { TimelineSplit } from '@/components/attack-timeline';
 import { GLOBAL_TOOLTIP_ID } from '@/components/tooltip';
 import { DisplayContext } from '@/display';
 import { clamp } from '@/utils/math';
-import { useSetting } from '@/utils/user-settings';
 import { ticksToFormattedSeconds } from '@/utils/tick';
+import { challengeUrl, stagePath } from '@/utils/url';
+import { useSetting } from '@/utils/user-settings';
 
 import styles from './styles.module.scss';
 
@@ -49,13 +51,35 @@ export function BossPageControls(props: BossControlsProps) {
   const maxTick = Math.max(firstTick, totalTicks - 1);
 
   const display = useContext(DisplayContext);
-  const { stalled } = useLiveChallenge();
+  const pathname = usePathname();
+  const [challenge] = useContext(ChallengeContext);
+  const {
+    stalled,
+    connectionStatus,
+    currentStage,
+    isLive: isLiveChallenge,
+    reconnect,
+  } = useLiveChallenge();
   const [autoNavigate, setAutoNavigate] = useSetting({
     key: 'live-auto-navigate',
     defaultValue: false,
   });
 
   const isLive = onJumpToLive !== undefined;
+  const isViewingLiveStage =
+    isLiveChallenge &&
+    challenge !== null &&
+    currentStage !== null &&
+    pathname ===
+      `${challengeUrl(challenge.type, challenge.uuid)}/${stagePath(
+        currentStage.stage,
+        currentStage.attempt ?? undefined,
+      )}`;
+  const isConnectionInterrupted =
+    isViewingLiveStage &&
+    (connectionStatus === 'reconnecting' ||
+      connectionStatus === 'disconnected');
+  const showLiveControls = isLive || isConnectionInterrupted;
 
   // The value of the tick input field. Tracked separately to `currentTick` to
   // allow users to clear the input.
@@ -234,23 +258,60 @@ export function BossPageControls(props: BossControlsProps) {
     </div>
   );
 
-  const liveButton = onJumpToLive !== undefined && (
-    <button
-      className={`${styles.liveButton} ${stalled ? styles.liveButtonStalled : following ? styles.liveButtonActive : ''}`}
-      onClick={() => {
-        if (!following && !stalled) {
-          onJumpToLive();
-        }
-      }}
-    >
-      {stalled ? (
-        <i className="fa-solid fa-triangle-exclamation" />
-      ) : (
-        <span className={styles.liveDot} />
-      )}
-      {stalled ? 'STALLED' : 'LIVE'}
-    </button>
-  );
+  let liveButton: React.ReactNode = null;
+  if (isViewingLiveStage && connectionStatus === 'disconnected') {
+    liveButton = (
+      <button
+        type="button"
+        className={`${styles.liveButton} ${styles.liveButtonDisconnected}`}
+        onClick={reconnect}
+        data-tooltip-id={GLOBAL_TOOLTIP_ID}
+        data-tooltip-content="Live stream disconnected — click to reconnect"
+      >
+        <i className="fa-solid fa-plug-circle-xmark" />
+        RECONNECT
+      </button>
+    );
+  } else if (isViewingLiveStage && connectionStatus === 'reconnecting') {
+    liveButton = (
+      <button
+        type="button"
+        className={`${styles.liveButton} ${styles.liveButtonReconnecting}`}
+        disabled
+        data-tooltip-id={GLOBAL_TOOLTIP_ID}
+        data-tooltip-content="Reconnecting to live stream…"
+      >
+        <i className="fa-solid fa-arrows-rotate fa-spin" />
+        RECONNECTING
+      </button>
+    );
+  } else if (onJumpToLive !== undefined) {
+    const liveTooltip = stalled
+      ? 'Stream stalled — waiting for recording clients'
+      : following
+        ? 'Following live'
+        : 'Jump to live (L)';
+    liveButton = (
+      <button
+        type="button"
+        className={`${styles.liveButton} ${stalled ? styles.liveButtonStalled : following ? styles.liveButtonActive : ''}`}
+        onClick={() => {
+          if (!following && !stalled) {
+            onJumpToLive();
+          }
+        }}
+        data-tooltip-id={GLOBAL_TOOLTIP_ID}
+        data-tooltip-content={liveTooltip}
+      >
+        {stalled ? (
+          <i className="fa-solid fa-triangle-exclamation" />
+        ) : (
+          <span className={styles.liveDot} />
+        )}
+        {stalled ? 'STALLED' : 'LIVE'}
+      </button>
+    );
+  }
 
   const roomTime = (
     <div className={styles.roomTime}>
@@ -269,7 +330,13 @@ export function BossPageControls(props: BossControlsProps) {
           {display.isCompact() && roomTime}
           <div className={styles.controls__main}>
             <button
+              type="button"
               className={`${styles.playbackButton} ${styles.playbackButtonPlay}`}
+              aria-label={following || currentlyPlaying ? 'Pause' : 'Play'}
+              data-tooltip-id={GLOBAL_TOOLTIP_ID}
+              data-tooltip-content={
+                following || currentlyPlaying ? 'Pause (Space)' : 'Play (Space)'
+              }
               onClick={() => {
                 if (following) {
                   updateTick(currentTick);
@@ -283,18 +350,25 @@ export function BossPageControls(props: BossControlsProps) {
                 className={`${styles.icon} far fa-circle-${following || currentlyPlaying ? 'pause' : 'play'}`}
               />
             </button>
-            {isLive ? (
+            {showLiveControls ? (
               <button
+                type="button"
                 className={`${styles.playbackButton} ${autoNavigate ? styles.playbackButtonActive : ''}`}
+                aria-label={`Auto-follow live stages: ${autoNavigate ? 'on' : 'off'}`}
+                aria-pressed={autoNavigate}
                 onClick={() => setAutoNavigate(!autoNavigate)}
                 data-tooltip-id={GLOBAL_TOOLTIP_ID}
                 data-tooltip-content={`Auto-follow live stages: ${autoNavigate ? 'on' : 'off'}`}
               >
-                <i className={`${styles.icon} fa-solid fa-forward-step`} />
+                <i className={`${styles.icon} fa-solid fa-satellite-dish`} />
               </button>
             ) : (
               <button
+                type="button"
                 className={styles.playbackButton}
+                aria-label="Reset to start"
+                data-tooltip-id={GLOBAL_TOOLTIP_ID}
+                data-tooltip-content="Reset to start"
                 disabled={currentTick === firstTick}
                 onClick={() => {
                   if (currentTick === firstTick) {

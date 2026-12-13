@@ -10,6 +10,7 @@ import {
   SortableFields,
 } from '@/actions/challenge';
 import Button from '@/components/button';
+import { isEditableTarget } from '@/utils/dom';
 import { getLocalSetting } from '@/utils/user-settings';
 import { UrlParams, queryString, requestParams } from '@/utils/url';
 
@@ -352,8 +353,7 @@ export default function Search({
       if (
         loading ||
         loadError !== null ||
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
+        isEditableTarget(e.target) ||
         e.target instanceof HTMLButtonElement
       ) {
         return;

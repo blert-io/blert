@@ -32,6 +32,7 @@ import {
 import { ChallengeContext, useLiveChallenge } from '@/challenge-context';
 import { AnyEntity, NpcEntity, PlayerEntity } from '@/components/map-renderer';
 import { relevantSplitsForStage } from '@/utils/challenge';
+import { isEditableTarget } from '@/utils/dom';
 import { useLiveStageState } from '@/utils/live-stage-state';
 import { clamp } from '@/utils/math';
 
@@ -181,9 +182,18 @@ export const usePlayingState = (
     setFollowing(isStreaming);
   }, [isStreaming]);
 
+  const followingRef = useRef(following);
+  followingRef.current = following;
+
   useEffect(() => {
     const listener = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === 'INPUT') {
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+
+      const target =
+        e.target instanceof Element ? e.target : document.activeElement;
+      if (isEditableTarget(target)) {
         return;
       }
 
@@ -194,11 +204,21 @@ export const usePlayingState = (
         e.preventDefault();
         setTick((tick) => tick + 1);
       } else if (e.key === ' ') {
+        if (
+          target !== null &&
+          target.closest('button, a, summary, [role="button"]') !== null
+        ) {
+          return;
+        }
         e.preventDefault();
-        setCurrentTick(effectiveTickRef.current);
-        setFollowing(false);
-        setPlaying((playing) => !playing);
-      } else if (e.key === 'l' || e.key === 'L') {
+        if (followingRef.current) {
+          setCurrentTick(effectiveTickRef.current);
+          setFollowing(false);
+          setPlaying(false);
+        } else {
+          setPlaying((playing) => !playing);
+        }
+      } else if ((e.key === 'l' || e.key === 'L') && isStreaming) {
         e.preventDefault();
         jumpToLive();
       }
@@ -206,7 +226,7 @@ export const usePlayingState = (
 
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
-  }, [setTick, jumpToLive]);
+  }, [setTick, jumpToLive, isStreaming]);
 
   return {
     currentTick: displayTick,

@@ -5,6 +5,8 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { MapControls } from 'three-stdlib';
 
+import { isEditableTarget } from '@/utils/dom';
+
 const KEY_BINDINGS = {
   forward: ['w'],
   back: ['s'],
@@ -16,6 +18,8 @@ const KEY_BINDINGS = {
   tiltUp: ['x'],
   sprint: ['shift'],
 };
+
+const BOUND_KEYS = new Set(Object.values(KEY_BINDINGS).flat());
 
 function getMoveInput(keys: Record<string, boolean>) {
   let moveForward = 0,
@@ -59,39 +63,52 @@ export default function KeyboardCameraControls({
 
   useEffect(() => {
     if (!enabled) {
+      keysRef.current = {};
       return;
     }
 
+    const clearKeys = () => {
+      keysRef.current = {};
+    };
+
     const down = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        (e.target instanceof HTMLElement && e.target.contentEditable === 'true')
-      ) {
+      if (e.ctrlKey || e.metaKey || e.altKey || isEditableTarget(e.target)) {
         return;
       }
 
       const key = e.key.toLowerCase();
-      keysRef.current[key] = true;
-
-      if (Object.values(KEY_BINDINGS).flat().includes(key)) {
-        e.preventDefault();
+      if (!BOUND_KEYS.has(key)) {
+        return;
       }
+
+      keysRef.current[key] = true;
+      e.preventDefault();
     };
 
     const up = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
+      if (!BOUND_KEYS.has(key)) {
+        return;
+      }
       keysRef.current[key] = false;
-      if (Object.values(KEY_BINDINGS).flat().includes(key)) {
-        e.preventDefault();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        clearKeys();
       }
     };
 
     document.addEventListener('keydown', down);
     document.addEventListener('keyup', up);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', clearKeys);
     return () => {
+      clearKeys();
       document.removeEventListener('keydown', down);
       document.removeEventListener('keyup', up);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', clearKeys);
     };
   }, [enabled]);
 

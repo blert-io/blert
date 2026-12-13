@@ -38,9 +38,14 @@ export type StageLocation = {
   attempt: number | null;
 };
 
+export type LiveConnectionStatus =
+  'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
 export type LiveChallengeState = {
   /** Whether the challenge has an active live connection. */
   isLive: boolean;
+  /** Current status of the SSE connection to the live server. */
+  connectionStatus: LiveConnectionStatus;
   /** The stage currently being played in the live challenge. */
   currentStage: StageLocation | null;
   /** Whether the current stage is actively producing events. */
@@ -62,10 +67,13 @@ export type LiveChallengeState = {
    * If `null`, only control messages are received.
    */
   setRequestedStage: (stage: Stage | null) => void;
+  /** Manually re-establish a dropped live connection. */
+  reconnect: () => void;
 };
 
 export const DEFAULT_LIVE_STATE: LiveChallengeState = {
   isLive: false,
+  connectionStatus: 'idle',
   currentStage: null,
   isStreaming: false,
   replaying: false,
@@ -75,6 +83,9 @@ export const DEFAULT_LIVE_STATE: LiveChallengeState = {
   liveSplits: {},
   rewindCount: 0,
   setRequestedStage: () => {
+    /* noop */
+  },
+  reconnect: () => {
     /* noop */
   },
 };

@@ -238,6 +238,80 @@ describe('HorizontalScrollable', () => {
       expect(prevented).toBe(false);
     });
 
+    it('does not trap upward scroll when already at the left edge', () => {
+      render(
+        <HorizontalScrollable data-testid="scrollable">
+          <div style={{ width: '2000px' }}>Wide content</div>
+        </HorizontalScrollable>,
+      );
+
+      const scrollable = screen.getByTestId('scrollable');
+      mockOverflowing(scrollable);
+      Object.defineProperty(scrollable, 'scrollLeft', {
+        value: 0,
+        writable: true,
+      });
+      const wheelEvent = new WheelEvent('wheel', {
+        deltaY: -100,
+        deltaX: 0,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      const prevented = !scrollable.dispatchEvent(wheelEvent);
+
+      expect(prevented).toBe(false);
+      expect(scrollable.scrollLeft).toBe(0);
+    });
+
+    it('does not trap downward scroll when already at the right edge', () => {
+      render(
+        <HorizontalScrollable data-testid="scrollable">
+          <div style={{ width: '2000px' }}>Wide content</div>
+        </HorizontalScrollable>,
+      );
+
+      const scrollable = screen.getByTestId('scrollable');
+      mockOverflowing(scrollable);
+      Object.defineProperty(scrollable, 'scrollLeft', {
+        value: 1499.5,
+        writable: true,
+      });
+      const wheelEvent = new WheelEvent('wheel', {
+        deltaY: 100,
+        deltaX: 0,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      const prevented = !scrollable.dispatchEvent(wheelEvent);
+
+      expect(prevented).toBe(false);
+      expect(scrollable.scrollLeft).toBe(1499.5);
+    });
+
+    it('does not intercept ctrl+wheel zoom gestures', () => {
+      render(
+        <HorizontalScrollable data-testid="scrollable">
+          <div style={{ width: '2000px' }}>Wide content</div>
+        </HorizontalScrollable>,
+      );
+
+      const scrollable = screen.getByTestId('scrollable');
+      mockOverflowing(scrollable);
+      const wheelEvent = new WheelEvent('wheel', {
+        deltaY: 100,
+        deltaX: 0,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+
+      const prevented = !scrollable.dispatchEvent(wheelEvent);
+
+      expect(prevented).toBe(false);
+    });
+
     it('cleans up event listener on unmount', () => {
       const removeEventListenerSpy = jest.spyOn(
         HTMLDivElement.prototype,

@@ -26,10 +26,17 @@ export function HorizontalScrollable(props: HorizontalScrollableProps) {
     }
 
     const handleWheel = (e: WheelEvent) => {
-      if (disable || div.scrollWidth <= div.clientWidth) {
+      if (disable || e.ctrlKey || div.scrollWidth <= div.clientWidth) {
         return;
       }
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        const maxScrollLeft = div.scrollWidth - div.clientWidth;
+        const canScrollLeft = e.deltaY < 0 && div.scrollLeft > 0;
+        const canScrollRight =
+          e.deltaY > 0 && div.scrollLeft < maxScrollLeft - 1;
+        if (!canScrollLeft && !canScrollRight) {
+          return;
+        }
         e.preventDefault();
         div.scrollLeft += e.deltaY;
       }

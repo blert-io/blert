@@ -13,7 +13,8 @@ import {
 } from '@blert/common';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { ChallengeContext, useLiveChallenge } from '@/challenge-context';
 import { useDisplay } from '@/display';
@@ -785,18 +786,37 @@ interface NavItemComponentProps {
   pathname: string;
   isStageAccessible: (stage: Stage) => boolean;
   liveStage: Stage | null;
-  transitionStage: Stage | null;
   activeItemRef: React.RefObject<HTMLAnchorElement | null>;
   dropdownOpen: boolean;
-  onDropdownOpen: (stage: Stage) => void;
+  onDropdownOpen: (stage: Stage, focusFirst?: boolean) => void;
+  onDropdownToggle: (stage: Stage) => void;
   onDropdownClose: () => void;
+  onDropdownCloseImmediate: () => void;
+  registerItemElement: (stage: Stage, el: HTMLElement | null) => void;
 }
 
-const STAGE_TRANSITION_DELAY = 8000;
+const STAGE_TRANSITION_DELAY = 5000;
 
-function StageTransitionPopup({ name, href }: { name: string; href: string }) {
+function StageTransitionPopup({
+  name,
+  href,
+  left,
+  onDismiss,
+}: {
+  name: string;
+  href: string;
+  left: number | null;
+  onDismiss: () => void;
+}) {
   return (
-    <Link href={href} prefetch={false} className={styles.stageTransitionPopup}>
+    <Link
+      href={href}
+      prefetch={false}
+      className={`${styles.stageTransitionPopup} ${left === null ? styles.stageTransitionPopupCentered : ''}`}
+      style={left !== null ? { left: `${left}px` } : undefined}
+      onClick={onDismiss}
+      onAnimationEnd={onDismiss}
+    >
       The team has started {name}. Click to watch!
     </Link>
   );
@@ -809,30 +829,15 @@ function NavItemComponent({
   pathname,
   isStageAccessible,
   liveStage,
-  transitionStage,
   activeItemRef,
   dropdownOpen,
   onDropdownOpen,
+  onDropdownToggle,
   onDropdownClose,
+  onDropdownCloseImmediate,
+  registerItemElement,
 }: NavItemComponentProps) {
   const display = useDisplay();
-
-  const baseUrl = challengeUrl(challengeType, challengeId);
-
-  const transitionChild =
-    transitionStage !== null
-      ? (item.children ?? [item]).find(
-          (child) => child.stage === transitionStage,
-        )
-      : null;
-
-  const transitionPopup = transitionChild !== null &&
-    transitionChild !== undefined && (
-      <StageTransitionPopup
-        name={transitionChild.label}
-        href={`${baseUrl}/${transitionChild.path}`}
-      />
-    );
 
   if (item.children) {
     const anyChildActive = item.children.some((child) => {
@@ -840,89 +845,61 @@ function NavItemComponent({
       return pathname === path;
     });
 
-    const anyChildAccessible = item.children.some((child) =>
+    const isAccessible = item.children.some((child) =>
       isStageAccessible(child.stage),
     );
-
-    const isAccessible = anyChildAccessible;
 
     const isLiveGroup =
       liveStage !== null &&
       item.children.some((child) => child.stage === liveStage);
 
-    const handleInteraction = () => {
-      if (display.isCompact()) {
-        if (dropdownOpen) {
-          onDropdownClose();
-        } else {
-          onDropdownOpen(item.stage);
-        }
-      }
-    };
-
     const handleMouseEvents = display.isCompact()
       ? {}
       : {
-          onMouseEnter: () => onDropdownOpen(item.stage),
+          onMouseEnter: () => {
+            if (isAccessible) {
+              onDropdownOpen(item.stage);
+            }
+          },
           onMouseLeave: onDropdownClose,
         };
 
     return (
       <div className={styles.dropdown} {...handleMouseEvents}>
-        <div
+        <button
+          type="button"
+          ref={(el) => registerItemElement(item.stage, el)}
           className={`${styles.navItem} ${anyChildActive ? styles.active : ''} ${
-            !isAccessible ? styles.disabled : ''
-          }`}
+            dropdownOpen && isAccessible ? styles.dropdownOpen : ''
+          } ${!isAccessible ? styles.disabled : ''}`}
           style={item.styles}
-          onClick={handleInteraction}
+          disabled={!isAccessible}
+          aria-haspopup="menu"
+          aria-expanded={dropdownOpen && isAccessible}
+          aria-label={`Waves ${item.label}`}
+          onClick={() => {
+            if (isAccessible) {
+              onDropdownToggle(item.stage);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (!isAccessible) {
+              return;
+            }
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              onDropdownOpen(item.stage, true);
+            } else if (e.key === 'Escape' && dropdownOpen) {
+              e.preventDefault();
+              onDropdownCloseImmediate();
+            }
+          }}
         >
           {item.icon}
           {item.label}
           {isLiveGroup && <span className={styles.liveIndicator} />}
           <i className="fa-solid fa-chevron-down" />
-        </div>
-        {dropdownOpen && isAccessible && (
-          <div
-            className={styles.dropdownContent}
-            onClick={(e) => {
-              if (display.isCompact() && e.target === e.currentTarget) {
-                onDropdownClose();
-              }
-            }}
-          >
-            {item.children.map((child) => {
-              const path = `${challengeUrl(challengeType, challengeId)}/${child.path}`;
-              const isChildAccessible = isStageAccessible(child.stage);
-              const isActive = pathname === path;
-              const isChildLive = child.stage === liveStage;
-
-              return (
-                <Link
-                  key={child.stage}
-                  href={isChildAccessible ? path : '#'}
-                  prefetch={false}
-                  className={`${styles.dropdownItem} ${
-                    isActive ? styles.active : ''
-                  } ${!isChildAccessible ? styles.disabled : ''}`}
-                  onClick={(e) => {
-                    if (!isChildAccessible) {
-                      e.preventDefault();
-                    } else if (display.isCompact()) {
-                      onDropdownClose();
-                    }
-                  }}
-                  ref={isActive ? activeItemRef : null}
-                  style={child.styles}
-                >
-                  {child.icon}
-                  {child.label}
-                  {isChildLive && <span className={styles.liveIndicator} />}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-        {!dropdownOpen && transitionPopup}
+        </button>
       </div>
     );
   } else {
@@ -932,11 +909,18 @@ function NavItemComponent({
     const isLive = item.stage === liveStage;
 
     return (
-      <div className={styles.navItemWrapper}>
+      <div
+        className={styles.navItemWrapper}
+        ref={(el) => registerItemElement(item.stage, el)}
+      >
         <Link
           key={item.stage}
           href={isAccessible ? path : '#'}
           prefetch={false}
+          aria-label={item.label === '' ? stageName(item.stage) : undefined}
+          aria-current={isActive ? 'page' : undefined}
+          aria-disabled={!isAccessible || undefined}
+          tabIndex={isAccessible ? undefined : -1}
           className={`${styles.navItem} ${isActive ? styles.active : ''} ${
             !isAccessible ? styles.disabled : ''
           }`}
@@ -952,10 +936,26 @@ function NavItemComponent({
           {item.label}
           {isLive && <span className={styles.liveIndicator} />}
         </Link>
-        {transitionPopup}
       </div>
     );
   }
+}
+
+function findTransitionTarget(
+  items: NavItem[],
+  stage: Stage,
+): { item: NavItem; parentStage: Stage } | null {
+  for (const item of items) {
+    if (item.children !== undefined) {
+      const child = item.children.find((c) => c.stage === stage);
+      if (child !== undefined) {
+        return { item: child, parentStage: item.stage };
+      }
+    } else if (item.stage === stage) {
+      return { item, parentStage: item.stage };
+    }
+  }
+  return null;
 }
 
 export default function ChallengeNav({ challengeId }: ChallengeNavProps) {
@@ -967,33 +967,108 @@ export default function ChallengeNav({ challengeId }: ChallengeNavProps) {
     unknown,
   ];
   const live = useLiveChallenge();
+  const navContainerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const activeItemRef = useRef<HTMLAnchorElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const itemElementsRef = useRef<Map<Stage, HTMLElement>>(new Map());
+  const focusFirstDropdownItemRef = useRef(false);
 
   const [autoNavigate] = useSetting({
     key: 'live-auto-navigate',
     defaultValue: false,
   });
   const [openDropdown, setOpenDropdown] = useState<Stage | null>(null);
+  const [dropdownLeft, setDropdownLeft] = useState<number>(0);
   const [transitionStage, setTransitionStage] = useState<Stage | null>(null);
+  const [popupLeft, setPopupLeft] = useState<number | null>(null);
   const prevLiveStageRef = useRef<Stage | null>(null);
   const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const transitionTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const handleDropdownOpen = (stage: Stage) => {
+  const registerItemElement = useCallback(
+    (stage: Stage, el: HTMLElement | null) => {
+      if (el !== null) {
+        itemElementsRef.current.set(stage, el);
+      } else {
+        itemElementsRef.current.delete(stage);
+      }
+    },
+    [],
+  );
+
+  const cancelDropdownClose = useCallback(() => {
     if (closeTimeoutRef.current !== null) {
       clearTimeout(closeTimeoutRef.current);
       closeTimeoutRef.current = null;
     }
-    setOpenDropdown(stage);
-  };
+  }, []);
 
-  const handleDropdownClose = () => {
+  const closeDropdownImmediate = useCallback(() => {
+    cancelDropdownClose();
+    setOpenDropdown(null);
+  }, [cancelDropdownClose]);
+
+  const computeDropdownLeft = useCallback((stage: Stage): number => {
+    const navEl = navContainerRef.current;
+    const triggerEl = itemElementsRef.current.get(stage);
+    if (navEl === null || triggerEl === undefined) {
+      return 0;
+    }
+    const navRect = navEl.getBoundingClientRect();
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const menuWidth = 180;
+    const rawLeft = triggerRect.left - navRect.left;
+    return Math.max(8, Math.min(rawLeft, navRect.width - menuWidth - 8));
+  }, []);
+
+  const focusFirstDropdownItem = useCallback(() => {
+    const firstItem = dropdownRef.current?.querySelector<HTMLAnchorElement>(
+      'a:not([aria-disabled="true"])',
+    );
+    firstItem?.focus();
+  }, []);
+
+  const handleDropdownOpen = useCallback(
+    (stage: Stage, focusFirst = false) => {
+      cancelDropdownClose();
+      if (focusFirst && openDropdown === stage) {
+        focusFirstDropdownItem();
+        return;
+      }
+      focusFirstDropdownItemRef.current = focusFirst;
+      if (!display.isCompact()) {
+        setDropdownLeft(computeDropdownLeft(stage));
+      }
+      setOpenDropdown(stage);
+    },
+    [
+      cancelDropdownClose,
+      computeDropdownLeft,
+      display,
+      focusFirstDropdownItem,
+      openDropdown,
+    ],
+  );
+
+  const handleDropdownToggle = useCallback(
+    (stage: Stage) => {
+      if (openDropdown === stage) {
+        closeDropdownImmediate();
+      } else {
+        handleDropdownOpen(stage);
+      }
+    },
+    [openDropdown, closeDropdownImmediate, handleDropdownOpen],
+  );
+
+  const handleDropdownClose = useCallback(() => {
+    cancelDropdownClose();
     closeTimeoutRef.current = setTimeout(() => {
       setOpenDropdown(null);
       closeTimeoutRef.current = null;
     }, 150);
-  };
+  }, [cancelDropdownClose]);
 
   const liveStage =
     live.isLive && live.isStreaming ? (live.currentStage?.stage ?? null) : null;
@@ -1015,6 +1090,70 @@ export default function ChallengeNav({ challengeId }: ChallengeNavProps) {
     }
     prevLiveStageRef.current = liveStage;
   }, [liveStage, autoNavigate]);
+
+  // Close open dropdown on navigation.
+  useEffect(() => {
+    closeDropdownImmediate();
+  }, [pathname, closeDropdownImmediate]);
+
+  // Focus first accessible dropdown item when opened via keyboard ArrowDown.
+  useEffect(() => {
+    if (openDropdown === null || !focusFirstDropdownItemRef.current) {
+      return;
+    }
+    focusFirstDropdownItemRef.current = false;
+    focusFirstDropdownItem();
+  }, [openDropdown, focusFirstDropdownItem]);
+
+  // Close open dropdown on outside click or Escape key.
+  useEffect(() => {
+    if (openDropdown === null) {
+      return;
+    }
+
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (target === null) {
+        return;
+      }
+      if (
+        navContainerRef.current?.contains(target) ||
+        dropdownRef.current?.contains(target)
+      ) {
+        return;
+      }
+      closeDropdownImmediate();
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        const trigger = itemElementsRef.current.get(openDropdown);
+        closeDropdownImmediate();
+        trigger?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openDropdown, closeDropdownImmediate]);
+
+  // Close desktop dropdown if the nav strip scrolls horizontally.
+  useEffect(() => {
+    const nav = navRef.current;
+    if (nav === null || openDropdown === null || display.isCompact()) {
+      return;
+    }
+    const onScroll = () => {
+      closeDropdownImmediate();
+    };
+    nav.addEventListener('scroll', onScroll, { passive: true });
+    return () => nav.removeEventListener('scroll', onScroll);
+  }, [openDropdown, display, closeDropdownImmediate]);
 
   useEffect(() => {
     return () => {
@@ -1040,11 +1179,11 @@ export default function ChallengeNav({ challengeId }: ChallengeNavProps) {
     }
   }, [pathname, display]);
 
-  if (challenge === null) {
-    return null;
-  }
-
   const isStageAccessible = (stage: Stage): boolean => {
+    if (challenge === null) {
+      return false;
+    }
+
     if (stage === Stage.UNKNOWN) {
       return true;
     }
@@ -1105,26 +1244,148 @@ export default function ChallengeNav({ challengeId }: ChallengeNavProps) {
 
   let navItems: NavItem[] = [];
 
-  switch (challenge.type) {
-    case ChallengeType.TOB:
-      navItems = TOB_NAV_ITEMS;
-      break;
-    case ChallengeType.TFA:
-      navItems = tfaNavItems(isStageAccessible);
-      break;
-    case ChallengeType.COLOSSEUM:
-      navItems = COLOSSEUM_NAV_ITEMS;
-      break;
-    case ChallengeType.INFERNO:
-      navItems = INFERNO_NAV_ITEMS;
-      break;
-    case ChallengeType.MOKHAIOTL:
-      navItems = MOKHAIOTL_NAV_ITEMS;
-      break;
+  if (challenge !== null) {
+    switch (challenge.type) {
+      case ChallengeType.TOB:
+        navItems = TOB_NAV_ITEMS;
+        break;
+      case ChallengeType.TFA:
+        navItems = tfaNavItems(isStageAccessible);
+        break;
+      case ChallengeType.COLOSSEUM:
+        navItems = COLOSSEUM_NAV_ITEMS;
+        break;
+      case ChallengeType.INFERNO:
+        navItems = INFERNO_NAV_ITEMS;
+        break;
+      case ChallengeType.MOKHAIOTL:
+        navItems = MOKHAIOTL_NAV_ITEMS;
+        break;
+    }
   }
 
+  const transitionTarget =
+    transitionStage !== null
+      ? findTransitionTarget(navItems, transitionStage)
+      : null;
+
+  const transitionParentStage = transitionTarget?.parentStage ?? null;
+
+  useEffect(() => {
+    if (transitionParentStage === null || display.isCompact()) {
+      setPopupLeft(null);
+      return;
+    }
+    const navEl = navContainerRef.current;
+    const anchorEl = itemElementsRef.current.get(transitionParentStage);
+    if (navEl === null || anchorEl === undefined) {
+      setPopupLeft(null);
+      return;
+    }
+    const navRect = navEl.getBoundingClientRect();
+    const anchorRect = anchorEl.getBoundingClientRect();
+    const center = anchorRect.left + anchorRect.width / 2 - navRect.left;
+    const margin = 150;
+    const clamped =
+      navRect.width > margin * 2
+        ? Math.max(margin, Math.min(center, navRect.width - margin))
+        : navRect.width / 2;
+    setPopupLeft(clamped);
+  }, [transitionParentStage, display]);
+
+  if (challenge === null) {
+    return null;
+  }
+
+  const openDropdownItem =
+    openDropdown !== null
+      ? (navItems.find(
+          (item) => item.stage === openDropdown && item.children !== undefined,
+        ) ?? null)
+      : null;
+
+  const baseUrl = challengeUrl(challenge.type, challengeId);
+
+  const dropdownContent =
+    openDropdownItem?.children !== undefined ? (
+      <div
+        ref={dropdownRef}
+        role="menu"
+        className={styles.dropdownContent}
+        style={display.isCompact() ? undefined : { left: `${dropdownLeft}px` }}
+        onMouseEnter={display.isCompact() ? undefined : cancelDropdownClose}
+        onMouseLeave={display.isCompact() ? undefined : handleDropdownClose}
+        onClick={(e) => {
+          if (display.isCompact() && e.target === e.currentTarget) {
+            closeDropdownImmediate();
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') {
+            return;
+          }
+          const links = Array.from(
+            dropdownRef.current?.querySelectorAll<HTMLAnchorElement>(
+              'a:not([aria-disabled="true"])',
+            ) ?? [],
+          );
+          if (links.length === 0) {
+            return;
+          }
+          e.preventDefault();
+          const currentIndex = links.indexOf(
+            document.activeElement as HTMLAnchorElement,
+          );
+          const nextIndex =
+            e.key === 'ArrowDown'
+              ? (currentIndex + 1) % links.length
+              : (currentIndex - 1 + links.length) % links.length;
+          links[nextIndex].focus();
+        }}
+      >
+        {openDropdownItem.children.map((child) => {
+          const path = `${baseUrl}/${child.path}`;
+          const isChildAccessible = isStageAccessible(child.stage);
+          const isActive = pathname === path;
+          const isChildLive = child.stage === liveStage;
+
+          return (
+            <Link
+              key={child.stage}
+              role="menuitem"
+              href={isChildAccessible ? path : '#'}
+              prefetch={false}
+              aria-current={isActive ? 'page' : undefined}
+              aria-disabled={!isChildAccessible || undefined}
+              tabIndex={isChildAccessible ? undefined : -1}
+              className={`${styles.dropdownItem} ${
+                isActive ? styles.active : ''
+              } ${!isChildAccessible ? styles.disabled : ''}`}
+              onClick={(e) => {
+                if (!isChildAccessible) {
+                  e.preventDefault();
+                } else {
+                  closeDropdownImmediate();
+                }
+              }}
+              ref={isActive ? activeItemRef : null}
+              style={child.styles}
+            >
+              {child.icon}
+              {child.label}
+              {isChildLive && <span className={styles.liveIndicator} />}
+            </Link>
+          );
+        })}
+      </div>
+    ) : null;
+
   return (
-    <nav className={styles.nav} data-blert-disable-sidebar="true">
+    <nav
+      ref={navContainerRef}
+      className={styles.nav}
+      data-blert-disable-sidebar="true"
+    >
       <div className={styles.navItems} ref={navRef}>
         {navItems.map((item) => (
           <NavItemComponent
@@ -1135,14 +1396,29 @@ export default function ChallengeNav({ challengeId }: ChallengeNavProps) {
             pathname={pathname}
             isStageAccessible={isStageAccessible}
             liveStage={liveStage}
-            transitionStage={transitionStage}
             activeItemRef={activeItemRef}
             dropdownOpen={openDropdown === item.stage}
             onDropdownOpen={handleDropdownOpen}
+            onDropdownToggle={handleDropdownToggle}
             onDropdownClose={handleDropdownClose}
+            onDropdownCloseImmediate={closeDropdownImmediate}
+            registerItemElement={registerItemElement}
           />
         ))}
       </div>
+      {dropdownContent !== null &&
+        (display.isCompact()
+          ? createPortal(dropdownContent, document.body)
+          : dropdownContent)}
+      {transitionTarget !== null &&
+        openDropdown !== transitionTarget.parentStage && (
+          <StageTransitionPopup
+            name={stageName(transitionTarget.item.stage)}
+            href={`${baseUrl}/${transitionTarget.item.path}`}
+            left={popupLeft}
+            onDismiss={() => setTransitionStage(null)}
+          />
+        )}
     </nav>
   );
 }
