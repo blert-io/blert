@@ -28,7 +28,7 @@ type BossReplayProps = {
   width: number;
   height: number;
   currentTick: number;
-  advanceTick: () => void;
+  advanceTick: () => number | null;
   /** Custom controls to render above the map. */
   customControls?: React.ReactNode;
 };

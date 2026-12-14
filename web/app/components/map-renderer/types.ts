@@ -91,7 +91,7 @@ export interface InteractiveEntity extends Entity {
 
 type HitpointsState = {
   current: SkillLevel;
-  next?: SkillLevel;
+  previous?: SkillLevel;
 };
 
 export class PlayerEntity implements InteractiveEntity {
@@ -116,12 +116,12 @@ export class PlayerEntity implements InteractiveEntity {
     public readonly name: string,
     public readonly orb: number,
     hitpoints?: Partial<HitpointsState> | SkillLevel,
-    public readonly nextPosition?: Coords,
+    public readonly previousPosition?: Coords,
   ) {
     if (hitpoints instanceof SkillLevel) {
       this.hitpoints = {
         current: hitpoints,
-        next: hitpoints,
+        previous: hitpoints,
       };
     } else if (hitpoints?.current !== undefined) {
       this.hitpoints = hitpoints as HitpointsState;
@@ -162,7 +162,7 @@ type NpcOptions = {
 
   /**
    * Overrides the default interpolation for the NPC over the course of tick,
-   * which paths it in 2D space from `position` to `nextPosition`.
+   * which paths it in 2D space from `previousPosition` to `position`.
    *
    * Allows for special effects like having an NPC pop up or drop into the map.
    *
@@ -170,8 +170,8 @@ type NpcOptions = {
    * `toHeight` the heights of its center above the ground, in tiles. An omitted
    * height is the one the NPC's center normally sits at.
    *
-   * Warning: if `to` does not end at `nextPosition`, it will result in a visual
-   * jump when the next tick begins.
+   * Warning: if `from` does not start where the NPC stood on the previous tick,
+   * it will result in a visual jump when the tick begins.
    */
   customInterpolation?: {
     from: Coords;
@@ -219,7 +219,7 @@ export class NpcEntity implements InteractiveEntity {
     public readonly roomId: number,
     hitpoints: HitpointsState | SkillLevel,
     public readonly prayers: PrayerSet,
-    public readonly nextPosition: Coords | undefined = undefined,
+    public readonly previousPosition: Coords | undefined = undefined,
     public readonly options: NpcOptions = {},
   ) {
     const npcDef = getNpcDefinition(this.id);
@@ -239,7 +239,7 @@ export class NpcEntity implements InteractiveEntity {
     if (hitpoints instanceof SkillLevel) {
       this.hitpoints = {
         current: hitpoints,
-        next: hitpoints,
+        previous: hitpoints,
       };
     } else {
       this.hitpoints = hitpoints ?? null;

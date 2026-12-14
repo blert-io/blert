@@ -4,7 +4,10 @@ import { Vector3, useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
-import { useReplayContext } from './replay-context';
+import {
+  interpolatesFromPreviousTick,
+  useReplayContext,
+} from './replay-context';
 
 /** Time into a tick at which the health bar begins animating. */
 const PAUSE_THRESHOLD = 0.75;
@@ -20,7 +23,7 @@ function easeHealthDrop(t: number): number {
 
 type HealthBarProps = {
   hitpoints: SkillLevel;
-  nextHitpoints?: SkillLevel;
+  previousHitpoints?: SkillLevel;
   width?: number;
   height?: number;
   position?: Vector3;
@@ -30,14 +33,14 @@ type HealthBarProps = {
 
 export default function HealthBar({
   hitpoints,
-  nextHitpoints,
+  previousHitpoints,
   width = 2.5,
   height = 0.3,
   position = [0, 1.0, 0],
   showFull = false,
   colors,
 }: HealthBarProps) {
-  const { config, playing } = useReplayContext();
+  const replay = useReplayContext();
 
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const animationStartTime = useRef<number | null>(null);
@@ -115,14 +118,14 @@ export default function HealthBar({
   }, [width, height, colors]);
 
   const currentHpPercent = hitpoints?.percentage() ?? 0;
-  const nextHpPercent = nextHitpoints?.percentage() ?? currentHpPercent;
+  const previousHpPercent = previousHitpoints?.percentage() ?? currentHpPercent;
 
   useFrame((state) => {
     if (!materialRef.current) {
       return;
     }
 
-    if (!playing || !config.interpolationEnabled || !nextHitpoints) {
+    if (!interpolatesFromPreviousTick(replay)) {
       materialRef.current.uniforms.healthPercent.value = currentHpPercent / 100;
       animationStartTime.current = null;
       return;
@@ -138,12 +141,13 @@ export default function HealthBar({
     animationStartTime.current ??= currentTime;
 
     const elapsedTime = currentTime - animationStartTime.current;
-    const progress = Math.min(elapsedTime / config.tickDuration, 1.0);
+    const progress = Math.min(elapsedTime / replay.config.tickDuration, 1.0);
 
     const easedProgress = easeHealthDrop(progress);
 
     const interpolatedPercent =
-      currentHpPercent + (nextHpPercent - currentHpPercent) * easedProgress;
+      previousHpPercent +
+      (currentHpPercent - previousHpPercent) * easedProgress;
     materialRef.current.uniforms.healthPercent.value =
       interpolatedPercent / 100;
 

@@ -15,43 +15,45 @@ export const DEFAULT_REPLAY_CONFIG: ReplayConfig = {
 
 type ReplayContextType = {
   config: Readonly<ReplayConfig>;
-  updateConfig: (updater: (config: ReplayConfig) => ReplayConfig) => void;
-  mapDefinition: Readonly<MapDefinition>;
-  playing: Readonly<boolean>;
   currentTick: number;
-  onTick: () => void;
+  isFullscreen: boolean;
+  mapDefinition: Readonly<MapDefinition>;
+  onResetAvailable: (resetFn: () => void) => void;
+  onTick: () => number | null;
+  playbackTick: RefObject<number | null>;
+  playing: Readonly<boolean>;
+  referenceHeight: number | null;
+  referenceWidth: number | null;
   replayTime: RefObject<number>;
   resetCamera: () => void;
-  onResetAvailable: (resetFn: () => void) => void;
-  referenceWidth: number | null;
-  referenceHeight: number | null;
-  isFullscreen: boolean;
+  updateConfig: (updater: (config: ReplayConfig) => ReplayConfig) => void;
 };
 
 export const ReplayContext = createContext<ReplayContextType>({
   config: DEFAULT_REPLAY_CONFIG,
-  updateConfig: () => {
-    /* noop */
-  },
-  playing: false,
   currentTick: 0,
-  onTick: () => undefined,
-  replayTime: { current: 0 },
+  isFullscreen: false,
   mapDefinition: {
     baseX: 0,
     baseY: 0,
     width: 0,
     height: 0,
   },
-  resetCamera: () => {
-    /* noop */
-  },
   onResetAvailable: () => {
     /* noop */
   },
-  referenceWidth: null,
+  onTick: () => null,
+  playbackTick: { current: null },
+  playing: false,
   referenceHeight: null,
-  isFullscreen: false,
+  referenceWidth: null,
+  replayTime: { current: 0 },
+  resetCamera: () => {
+    /* noop */
+  },
+  updateConfig: () => {
+    /* noop */
+  },
 });
 
 export function useReplayContext(): ReplayContextType {
@@ -68,6 +70,16 @@ export function isInterpolating({
   playing,
 }: ReplayContextType): boolean {
   return playing && config.interpolationEnabled;
+}
+
+/** Returns whether entities move from their previous to current state. */
+export function interpolatesFromPreviousTick(
+  replay: ReplayContextType,
+): boolean {
+  return (
+    isInterpolating(replay) &&
+    replay.playbackTick.current === replay.currentTick
+  );
 }
 
 /**

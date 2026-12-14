@@ -7,7 +7,7 @@ import { useReplayContext } from './replay-context';
 
 /** Advances a tick timer based on Three.js's internal clock. */
 export default function ReplayClock() {
-  const { config, playing, currentTick, onTick, replayTime } =
+  const { config, playing, currentTick, onTick, playbackTick, replayTime } =
     useReplayContext();
   const lastTickTime = useRef<number | null>(null);
 
@@ -22,8 +22,11 @@ export default function ReplayClock() {
     if (seekRef.current.tick !== currentTick) {
       seekRef.current = { hasSeeked: true, tick: currentTick };
     }
+    if (playbackTick.current !== currentTick) {
+      playbackTick.current = null;
+    }
     replayTime.current = currentTick * tickDuration;
-  }, [currentTick, tickDuration, replayTime]);
+  }, [currentTick, tickDuration, playbackTick, replayTime]);
 
   useFrame((state, delta) => {
     const currentTime = state.clock.getElapsedTime() * 1000;
@@ -39,6 +42,7 @@ export default function ReplayClock() {
       // If paused, keep pushing the timer's start time forward so there isn't
       // a time gap when resuming playback.
       lastTickTime.current = currentTime;
+      playbackTick.current = null;
       return;
     }
 
@@ -51,7 +55,7 @@ export default function ReplayClock() {
     if (elapsed >= config.tickDuration) {
       seekRef.current.tick++;
       lastTickTime.current += config.tickDuration;
-      onTick();
+      playbackTick.current = onTick();
     }
   });
 

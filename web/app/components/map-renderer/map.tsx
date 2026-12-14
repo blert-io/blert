@@ -24,7 +24,12 @@ export type MapProps = {
   /** Whether the replay is currently playing. */
   playing: boolean;
   currentTick: number;
-  onTick: () => void;
+
+  /**
+   * Advances playback, returning the new tick, or `null` if it did not
+   * step forward.
+   */
+  onTick: () => number | null;
 
   /** Container width in px. */
   width?: number;
@@ -49,6 +54,7 @@ export default function Map({
   isFullscreen = false,
 }: MapProps) {
   const replayTime = useRef(0);
+  const playbackTick = useRef<number | null>(null);
   const [cameraResetFn, setCameraResetFn] = useState<(() => void) | null>(null);
 
   const referenceWidth = width;
@@ -75,31 +81,33 @@ export default function Map({
   const contextValue = useMemo(
     () => ({
       config,
-      updateConfig,
-      playing,
       currentTick,
-      onTick,
+      isFullscreen,
       mapDefinition,
+      onResetAvailable,
+      onTick,
+      playbackTick,
+      playing,
+      referenceHeight,
+      referenceWidth,
       replayTime,
       resetCamera,
-      onResetAvailable,
-      referenceWidth,
-      referenceHeight,
-      isFullscreen,
+      updateConfig,
     }),
     [
       config,
-      updateConfig,
-      playing,
       currentTick,
-      onTick,
+      isFullscreen,
       mapDefinition,
+      onResetAvailable,
+      onTick,
+      playbackTick,
+      playing,
+      referenceHeight,
+      referenceWidth,
       replayTime,
       resetCamera,
-      onResetAvailable,
-      referenceWidth,
-      referenceHeight,
-      isFullscreen,
+      updateConfig,
     ],
   );
 

@@ -10,17 +10,10 @@ let mockTime = 0;
 
 describe('Animation System', () => {
   const createTestPlayer = (
-    x: number,
-    y: number,
-    nextX?: number,
-    nextY?: number,
-  ): PlayerEntity => {
-    let nextPosition: Coords | undefined;
-    if (nextX !== undefined && nextY !== undefined) {
-      nextPosition = { x: nextX, y: nextY };
-    }
-    return new PlayerEntity({ x, y }, 'TestPlayer', 0, undefined, nextPosition);
-  };
+    position: Coords,
+    previousPosition?: Coords,
+  ): PlayerEntity =>
+    new PlayerEntity(position, 'TestPlayer', 0, undefined, previousPosition);
 
   const createTestConfig = (
     overrides?: Partial<ReplayConfig>,
@@ -37,7 +30,7 @@ describe('Animation System', () => {
 
   describe('createInterpolationState', () => {
     it('should create initial state for stationary entity', () => {
-      const player = createTestPlayer(5, 5);
+      const player = createTestPlayer({ x: 5, y: 5 });
       const config = createTestConfig();
 
       const state = createInterpolationState(player, config, mockTime);
@@ -48,7 +41,7 @@ describe('Animation System', () => {
     });
 
     it('should create state with waypoints for moving entity', () => {
-      const player = createTestPlayer(0, 0, 1, 1);
+      const player = createTestPlayer({ x: 1, y: 1 }, { x: 0, y: 0 });
       const config = createTestConfig();
 
       const state = createInterpolationState(player, config, mockTime);
@@ -62,26 +55,29 @@ describe('Animation System', () => {
   });
 
   describe('updateInterpolation', () => {
-    it('should snap to position when not playing', () => {
-      const player = createTestPlayer(0, 0, 2, 2);
+    it('stands on the current tile when not interpolating', () => {
+      const player = createTestPlayer({ x: 1, y: 0 }, { x: 0, y: 0 });
       const config = createTestConfig();
 
       const result = updateInterpolation(player, null, config, false, mockTime);
 
-      expect(result.position).toEqual({ x: 0, y: 0 });
-    });
-
-    it('should snap to position when interpolation disabled', () => {
-      const player = createTestPlayer(0, 0, 2, 2);
-      const config = createTestConfig({ interpolationEnabled: false });
-
-      const result = updateInterpolation(player, null, config, true, mockTime);
-
-      expect(result.position).toEqual({ x: 0, y: 0 });
+      expect(result).toEqual({
+        position: { x: 1, y: 0 },
+        interpolationState: {
+          from: { x: 0, y: 0 },
+          to: { x: 1, y: 0 },
+          waypoints: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+          ],
+          startTime: 0,
+          tickDuration: 600,
+        },
+      });
     });
 
     it('should interpolate position during movement', () => {
-      const player = createTestPlayer(0, 0, 2, 0);
+      const player = createTestPlayer({ x: 2, y: 0 }, { x: 0, y: 0 });
       const config = createTestConfig();
 
       const initialResult = updateInterpolation(
@@ -115,7 +111,7 @@ describe('Animation System', () => {
     });
 
     it('should handle complex multi-waypoint movement', () => {
-      const player = createTestPlayer(0, 0, 2, 2);
+      const player = createTestPlayer({ x: 2, y: 2 }, { x: 0, y: 0 });
       const config = createTestConfig();
 
       const initialResult = updateInterpolation(
@@ -147,14 +143,14 @@ describe('Animation System', () => {
       expect(endResult.position).toEqual({ x: 2, y: 2 });
     });
 
-    it('keeps the interpolation state of a teleport for the whole tick', () => {
+    it('shows the current tile for the whole tick of a teleport', () => {
       const guardian = new NpcEntity(
-        { x: 4125, y: 5597 },
+        { x: 4130, y: 5593 },
         16659,
         44854,
         SkillLevel.fromRaw(0),
         PrayerSet.fromRaw(0),
-        { x: 4130, y: 5593 },
+        { x: 4125, y: 5597 },
       );
       const config = createTestConfig();
 
@@ -173,16 +169,17 @@ describe('Animation System', () => {
         300,
       );
 
-      expect(midResult).toEqual({
-        position: { x: 4125, y: 5597 },
+      const expected = {
+        position: { x: 4130, y: 5593 },
         interpolationState: {
           from: { x: 4125, y: 5597 },
           to: { x: 4130, y: 5593 },
-          waypoints: [{ x: 4125, y: 5597 }],
+          waypoints: [{ x: 4130, y: 5593 }],
           startTime: 0,
           tickDuration: 600,
         },
-      });
+      };
+      expect([initialResult, midResult]).toEqual([expected, expected]);
     });
   });
 

@@ -160,10 +160,10 @@ export function leapInterpolation(
     ) === true;
 
   let leapTick: number;
-  if (isLeap(tick + 1)) {
-    leapTick = tick + 1;
-  } else if (isLeap(tick)) {
+  if (isLeap(tick)) {
     leapTick = tick;
+  } else if (isLeap(tick - 1)) {
+    leapTick = tick - 1;
   } else {
     return undefined;
   }
@@ -185,7 +185,7 @@ export function leapInterpolation(
     y: start.y + (destination.y - start.y) * firstTickFraction,
   };
 
-  if (leapTick === tick + 1) {
+  if (leapTick === tick) {
     return { from: start, to: partway };
   }
 

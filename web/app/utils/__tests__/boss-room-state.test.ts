@@ -34,13 +34,13 @@ import {
 } from '@/utils/boss-room-state';
 
 describe('useMapEntities', () => {
-  it('builds players with their subsequent state', () => {
+  it('builds players with their previous state', () => {
     const challenge = {
       party: [{ username: '715' }, { username: '1Ogp' }],
     } as unknown as Challenge;
     const events: PlayerUpdateEvent[] = [
       {
-        tick: 140,
+        tick: 0,
         type: EventType.PLAYER_UPDATE as const,
         stage: Stage.TFA_EZEKIEL,
         xCoord: 4065,
@@ -53,7 +53,7 @@ describe('useMapEntities', () => {
         },
       },
       {
-        tick: 140,
+        tick: 0,
         type: EventType.PLAYER_UPDATE as const,
         stage: Stage.TFA_EZEKIEL,
         xCoord: 4061,
@@ -67,7 +67,7 @@ describe('useMapEntities', () => {
         },
       },
       {
-        tick: 141,
+        tick: 1,
         type: EventType.PLAYER_UPDATE as const,
         stage: Stage.TFA_EZEKIEL,
         xCoord: 4064,
@@ -80,7 +80,7 @@ describe('useMapEntities', () => {
         },
       },
       {
-        tick: 141,
+        tick: 1,
         type: EventType.PLAYER_UPDATE as const,
         stage: Stage.TFA_EZEKIEL,
         xCoord: 4062,
@@ -97,33 +97,30 @@ describe('useMapEntities', () => {
     const [eventsByTick, eventsByType] = buildEventMaps(events);
     const playerState = computePlayerState(
       ['715', '1Ogp'],
-      142,
+      2,
       eventsByTick,
       eventsByType,
     );
 
     const { result } = renderHook(() =>
-      useMapEntities(challenge, playerState, new Map(), 142),
+      useMapEntities(challenge, playerState, new Map(), 2),
     );
 
-    expect([140, 141].map((tick) => result.current(tick))).toMatchObject([
+    expect([0, 1].map((tick) => result.current(tick))).toMatchObject([
       [
         {
           name: '715',
           orb: 0,
           position: { x: 4065, y: 5538 },
-          nextPosition: { x: 4064, y: 5537 },
+          previousPosition: undefined,
           hitpoints: null,
         },
         {
           name: '1Ogp',
           orb: 1,
           position: { x: 4061, y: 5537 },
-          nextPosition: { x: 4062, y: 5537 },
-          hitpoints: {
-            current: new SkillLevel(88, 99),
-            next: new SkillLevel(93, 99),
-          },
+          previousPosition: undefined,
+          hitpoints: { current: new SkillLevel(88, 99), previous: undefined },
         },
       ],
       [
@@ -131,21 +128,24 @@ describe('useMapEntities', () => {
           name: '715',
           orb: 0,
           position: { x: 4064, y: 5537 },
-          nextPosition: undefined,
+          previousPosition: { x: 4065, y: 5538 },
           hitpoints: null,
         },
         {
           name: '1Ogp',
           orb: 1,
           position: { x: 4062, y: 5537 },
-          nextPosition: undefined,
-          hitpoints: { current: new SkillLevel(93, 99), next: undefined },
+          previousPosition: { x: 4061, y: 5537 },
+          hitpoints: {
+            current: new SkillLevel(93, 99),
+            previous: new SkillLevel(88, 99),
+          },
         },
       ],
     ]);
   });
 
-  it('builds NPCs with their subsequent state', () => {
+  it('builds NPCs with their previous state', () => {
     const challenge = { party: [] } as unknown as Challenge;
     const events: NpcUpdateEvent[] = [
       {
@@ -220,11 +220,8 @@ describe('useMapEntities', () => {
           id: 14707,
           roomId: 56656,
           position: { x: 3421, y: 6435 },
-          nextPosition: { x: 3421, y: 6435 },
-          hitpoints: {
-            current: new SkillLevel(479, 550),
-            next: new SkillLevel(436, 550),
-          },
+          previousPosition: undefined,
+          hitpoints: { current: new SkillLevel(479, 550), previous: undefined },
           prayers: PrayerSet.fromRaw(0),
           shield: null,
         },
@@ -232,11 +229,8 @@ describe('useMapEntities', () => {
           id: 14710,
           roomId: 56698,
           position: { x: 3425, y: 6430 },
-          nextPosition: { x: 3425, y: 6431 },
-          hitpoints: {
-            current: new SkillLevel(2, 2),
-            next: new SkillLevel(2, 2),
-          },
+          previousPosition: undefined,
+          hitpoints: { current: new SkillLevel(2, 2), previous: undefined },
           prayers: PrayerSet.fromRaw(262144),
           shield: null,
         },
@@ -246,8 +240,11 @@ describe('useMapEntities', () => {
           id: 14707,
           roomId: 56656,
           position: { x: 3421, y: 6435 },
-          nextPosition: undefined,
-          hitpoints: { current: new SkillLevel(436, 550), next: undefined },
+          previousPosition: { x: 3421, y: 6435 },
+          hitpoints: {
+            current: new SkillLevel(436, 550),
+            previous: new SkillLevel(479, 550),
+          },
           prayers: PrayerSet.fromRaw(0),
           shield: null,
         },
@@ -255,8 +252,11 @@ describe('useMapEntities', () => {
           id: 14710,
           roomId: 56698,
           position: { x: 3425, y: 6431 },
-          nextPosition: undefined,
-          hitpoints: { current: new SkillLevel(2, 2), next: undefined },
+          previousPosition: { x: 3425, y: 6430 },
+          hitpoints: {
+            current: new SkillLevel(2, 2),
+            previous: new SkillLevel(2, 2),
+          },
           prayers: PrayerSet.fromRaw(262144),
           shield: null,
         },
@@ -477,16 +477,16 @@ describe('useMapEntities', () => {
       [
         {
           roomId: 46703,
-          shield: {
-            current: new SkillLevel(400, 500),
-            next: new SkillLevel(351, 500),
-          },
+          shield: { current: new SkillLevel(400, 500), previous: undefined },
         },
       ],
       [
         {
           roomId: 46703,
-          shield: { current: new SkillLevel(351, 500), next: undefined },
+          shield: {
+            current: new SkillLevel(351, 500),
+            previous: new SkillLevel(400, 500),
+          },
         },
       ],
     ]);
@@ -614,6 +614,34 @@ describe('usePlayingState', () => {
       expect(result.current.playing).toBe(false);
       document.body.removeChild(button);
     });
+  });
+
+  it('returns the new tick from advanceTick', () => {
+    const recorded = renderHook(() => usePlayingState(1, 4, false));
+    act(() => {
+      recorded.result.current.setPlaying(true);
+    });
+    const newTicks: (number | null)[] = [];
+    for (let step = 0; step < 3; step++) {
+      act(() => {
+        newTicks.push(recorded.result.current.advanceTick());
+      });
+    }
+
+    expect(newTicks).toEqual([2, 3, null]);
+    expect(recorded.result.current.currentTick).toBe(1);
+    expect(recorded.result.current.playing).toBe(false);
+    recorded.unmount();
+
+    const live = renderHook(() => usePlayingState(0, 100, true));
+    let liveTick: number | null = 0;
+    act(() => {
+      liveTick = live.result.current.advanceTick();
+    });
+
+    expect(liveTick).toBeNull();
+    expect(live.result.current.following).toBe(true);
+    expect(live.result.current.currentTick).toBe(99);
   });
 });
 

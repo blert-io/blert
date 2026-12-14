@@ -135,24 +135,26 @@ export const usePlayingState = (
     [firstTick, maxTick],
   );
 
-  const advanceTick = useCallback(() => {
+  /** Returns new tick, or `null` if playback did not step forward. */
+  const advanceTick = useCallback((): number | null => {
     const tick = effectiveTickRef.current;
 
     if (tick < maxTick) {
       const nextTick = tick + 1;
       effectiveTickRef.current = nextTick;
       setCurrentTick(nextTick);
-      return;
+      return nextTick;
     }
 
     if (isStreaming) {
       setFollowing(true);
-      return;
+      return null;
     }
 
     setPlaying(false);
     effectiveTickRef.current = firstTick;
     setCurrentTick(firstTick);
+    return null;
   }, [firstTick, maxTick, isStreaming]);
 
   const jumpToLive = useCallback(() => {
@@ -587,7 +589,6 @@ type CustomEntitiesOptions = {
 
 function buildEntitiesForTick(
   tick: number,
-  totalTicks: number,
   partyOrb: Record<string, number>,
   playerState: PlayerStateMap,
   npcState: RoomNpcMap,
@@ -604,13 +605,13 @@ function buildEntitiesForTick(
 
     const orb = partyOrb[playerName] ?? 7;
 
-    let nextPosition: Coords | undefined = undefined;
-    let nextHitpoints: SkillLevel | undefined = undefined;
-    if (tick < totalTicks - 1) {
-      const nextState = player.stateByTick.at(tick + 1);
-      if (nextState) {
-        nextPosition = { x: nextState.xCoord, y: nextState.yCoord };
-        nextHitpoints = nextState.skills[Skill.HITPOINTS];
+    let previousPosition: Coords | undefined = undefined;
+    let previousHitpoints: SkillLevel | undefined = undefined;
+    if (tick > 0) {
+      const previousState = player.stateByTick.at(tick - 1);
+      if (previousState) {
+        previousPosition = { x: previousState.xCoord, y: previousState.yCoord };
+        previousHitpoints = previousState.skills[Skill.HITPOINTS];
       }
     }
 
@@ -618,8 +619,8 @@ function buildEntitiesForTick(
       { x: ps.xCoord, y: ps.yCoord },
       playerName,
       orb,
-      { current: ps.skills[Skill.HITPOINTS], next: nextHitpoints },
-      nextPosition,
+      { current: ps.skills[Skill.HITPOINTS], previous: previousHitpoints },
+      previousPosition,
     );
 
     entitiesForTick.push(modifyEntity(tick, playerEntity));
@@ -631,15 +632,15 @@ function buildEntitiesForTick(
       continue;
     }
 
-    let nextPosition: Coords | undefined = undefined;
-    let nextHitpoints: SkillLevel | undefined = undefined;
-    let nextShield: SkillLevel | undefined = undefined;
-    if (tick < totalTicks - 1) {
-      const nextState = npc.stateByTick[tick + 1];
-      if (nextState) {
-        nextPosition = nextState.position;
-        nextHitpoints = nextState.hitpoints;
-        nextShield = npcShield(nextState.properties);
+    let previousPosition: Coords | undefined = undefined;
+    let previousHitpoints: SkillLevel | undefined = undefined;
+    let previousShield: SkillLevel | undefined = undefined;
+    if (tick > 0) {
+      const previousState = npc.stateByTick[tick - 1];
+      if (previousState) {
+        previousPosition = previousState.position;
+        previousHitpoints = previousState.hitpoints;
+        previousShield = npcShield(previousState.properties);
       }
     }
 
@@ -647,14 +648,14 @@ function buildEntitiesForTick(
       ns.position,
       ns.id,
       roomId,
-      { current: ns.hitpoints, next: nextHitpoints },
+      { current: ns.hitpoints, previous: previousHitpoints },
       ns.prayers,
-      nextPosition,
+      previousPosition,
     );
 
     const shield = npcShield(ns.properties);
     if (shield !== undefined) {
-      npcEntity.shield = { current: shield, next: nextShield };
+      npcEntity.shield = { current: shield, previous: previousShield };
     }
 
     npcEntity = modifyEntity(tick, npcEntity) as NpcEntity;
@@ -724,7 +725,6 @@ export function useMapEntities(
       }
       return buildEntitiesForTick(
         tick,
-        totalTicks,
         partyOrb,
         playerState,
         npcState,
