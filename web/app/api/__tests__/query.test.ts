@@ -8,6 +8,7 @@ import {
   normalizeSortAggregation,
   integerComparatorParam,
   parseAggregateParams,
+  partyParam,
   restoreAggregateAliases,
   spawnQueryValue,
   stringListParam,
@@ -265,6 +266,36 @@ describe('stringListParam', () => {
     expect(stringListParam({}, 'group', 2)).toBeUndefined();
     expect(() => stringListParam({ vals: 'foo,bar,baz' }, 'vals', 2)).toThrow(
       new InvalidQueryError('vals: Expected at most 2 values'),
+    );
+  });
+});
+
+describe('partyParam', () => {
+  it('returns undefined when absent', () => {
+    expect(partyParam({})).toBeUndefined();
+  });
+
+  it('trims entries and drops empty segments', () => {
+    expect(partyParam({ party: ' Caps lock13 , , Yieldofin ' })).toEqual([
+      'Caps lock13',
+      'Yieldofin',
+    ]);
+  });
+
+  it('accepts up to 8 players', () => {
+    const players = Array.from({ length: 8 }, (_, i) => `p${i + 1}`);
+    expect(partyParam({ party: players.join(',') })).toEqual(players);
+  });
+
+  it('rejects empty lists and lists with more than 8 players', () => {
+    expect(() => partyParam({ party: '' })).toThrow(InvalidQueryError);
+    expect(() => partyParam({ party: ' , ' })).toThrow(InvalidQueryError);
+
+    const ninePlayers = Array.from({ length: 9 }, (_, i) => `p${i + 1}`).join(
+      ',',
+    );
+    expect(() => partyParam({ party: ninePlayers })).toThrow(
+      new InvalidQueryError('party: Expected at most 8 players'),
     );
   });
 });

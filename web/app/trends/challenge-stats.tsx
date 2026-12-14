@@ -103,7 +103,9 @@ export default function ChallengeStats({
                 });
               },
             ),
-          fetch(`/api/v1/challenges/stats?type=${challenge}&group=stage,status`)
+          fetch(
+            `/api/v1/challenges/stats?type=${challenge}&group=stage,status&limit=300`,
+          )
             .then((res) => res.json())
             .then(
               async (

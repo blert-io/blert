@@ -5,7 +5,7 @@ import { getTrustedRequestIp } from '@/utils/headers';
 import logger, { runWithLogContext } from '@/utils/log';
 import { observeHttpRequest } from '@/utils/metrics';
 import { acquireConcurrencySlot } from '@/utils/rate-limit';
-import { requestParams } from '@/utils/url';
+import { NextSearchParams, requestParams } from '@/utils/url';
 
 type RouteHandlerContext = {
   params?: Promise<Record<string, string | string[] | undefined>>;
@@ -20,6 +20,7 @@ type HandlerContext = {
 /** Most requests one client IP can have in flight in each group. */
 const CONCURRENCY_LIMITS = {
   stats: 16,
+  statsHeavy: 2,
 } as const;
 
 const CONCURRENCY_MAX_HOLD_SEC = 60;
@@ -30,7 +31,12 @@ type ApiRouteOptions = {
   /** The route template, e.g. '/api/v1/players/[username]'. */
   route: string;
   /** Group whose in-flight limit the route's requests count toward. */
-  concurrencyGroup?: ConcurrencyGroup;
+  concurrencyGroup?:
+    | ConcurrencyGroup
+    | ((
+        request: NextRequest,
+        params: NextSearchParams,
+      ) => ConcurrencyGroup | undefined);
 };
 
 const SLOW_REQUEST_THRESHOLD_MS = parseInt(
@@ -78,8 +84,13 @@ export function withApiRoute(
 
     return runWithLogContext({ route: options.route, method }, async () => {
       let response: Response;
-      const release = await acquireSlot(request, options.concurrencyGroup);
+      let release: (() => void) | null = null;
       try {
+        const group =
+          typeof options.concurrencyGroup === 'function'
+            ? options.concurrencyGroup(request, params)
+            : options.concurrencyGroup;
+        release = await acquireSlot(request, group);
         if (release === null) {
           response = Response.json(
             {

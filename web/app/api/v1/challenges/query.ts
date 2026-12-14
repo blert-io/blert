@@ -28,6 +28,7 @@ import {
   integerComparatorParam,
   integerComparatorValue,
   isValidEnumValue,
+  partyParam,
   spawnQueryValue,
 } from '@/api/query';
 import { handicapFromToken } from '@/utils/colosseum';
@@ -134,7 +135,7 @@ export function parseChallengeQueryParams(
 export function parseChallengeQuery(
   searchParams: NextSearchParams,
 ): ChallengeQuery {
-  const party = expectSingle(searchParams, 'party')?.split(',') ?? undefined;
+  const party = partyParam(searchParams);
   const mode = enumListParam(ChallengeMode, searchParams, 'mode');
 
   const query: ChallengeQuery = {

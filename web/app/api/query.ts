@@ -478,6 +478,45 @@ export function stringListParam(
   return values;
 }
 
+// TODO(frolv): This works currently given that all API routes that take a party
+// currently use "match all" semantics, and no raid can be larger than 8.
+// If APIs ever allow "match any", this limit will have to be adjusted.
+const MAX_PARTY_SIZE = 8;
+
+/**
+ * Parses a comma-separated list of player names from a search parameter,
+ * trimming whitespace and rejecting empty or oversized lists.
+ *
+ * @param obj The search params object.
+ * @param key The parameter key.
+ * @returns The list of player names, or `undefined` if the parameter is not
+ *   present.
+ * @throws InvalidQueryError If the list is empty or exceeds the max party size.
+ */
+export function partyParam(
+  obj: NextSearchParams,
+  key: string = 'party',
+): string[] | undefined {
+  const raw = expectSingle(obj, key);
+  if (raw === undefined) {
+    return undefined;
+  }
+
+  const members = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+  if (members.length === 0) {
+    throw new InvalidQueryError(`${key}: Expected at least one player`);
+  }
+  if (members.length > MAX_PARTY_SIZE) {
+    throw new InvalidQueryError(
+      `${key}: Expected at most ${MAX_PARTY_SIZE} players`,
+    );
+  }
+  return members;
+}
+
 /**
  * Parses a comma-separated list of integers from a search parameter.
  *

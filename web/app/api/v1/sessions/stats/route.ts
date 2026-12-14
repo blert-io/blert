@@ -1,44 +1,92 @@
 import { NextRequest } from 'next/server';
 
-import { AggregationKey, SortQuery } from '@/actions/query';
 import {
   aggregateSessions,
   SessionAggregationOptions,
 } from '@/actions/challenge';
+import { InvalidQueryError } from '@/actions/errors';
+import { AggregationKey, Comparator, SortQuery } from '@/actions/query';
 import { withApiRoute } from '@/api/handler';
 import {
-  restoreAggregateAliases,
-  parseAggregateParams,
+  expectSingle,
+  integerParam,
   normalizeSortAggregation,
+  parseAggregateParams,
+  restoreAggregateAliases,
   stringListParam,
 } from '@/api/query';
-import { requestParams } from '@/utils/url';
+import { MS_PER_DAY } from '@/utils/time';
+import { NextSearchParams, requestParams } from '@/utils/url';
 
-import { parseSessionQueryParams } from '../query';
+import { parseSessionQuery } from '../query';
 
 const MAX_GROUPINGS = 2;
+const DEFAULT_LIMIT = 10;
+const MAX_LIMIT = 100;
+const MAX_PARTY_TIME_RANGE_DAYS = 31;
+const MAX_PARTY_TIME_RANGE_MS = MAX_PARTY_TIME_RANGE_DAYS * MS_PER_DAY;
 
-export const GET = withApiRoute(
-  { route: '/api/v1/sessions/stats', concurrencyGroup: 'stats' },
-  async (request: NextRequest) => {
-    const searchParams = request.nextUrl.searchParams;
+function parseGroupings(params: NextSearchParams): string[] {
+  return stringListParam(params, 'group', MAX_GROUPINGS) ?? [];
+}
 
-    const options: SessionAggregationOptions = {};
+function startTimeLowerBound(startTime: Comparator<Date>): Date | null {
+  switch (startTime[0]) {
+    case '==':
+    case '>':
+    case '>=':
+      return startTime[1];
 
-    if (searchParams.has('limit')) {
-      const limit = parseInt(searchParams.get('limit')!);
-      if (isNaN(limit) || limit < 0) {
-        return new Response(null, { status: 400 });
+    case 'range': {
+      const [start, end] = startTime[1];
+      if (end.getTime() < start.getTime()) {
+        throw new InvalidQueryError('startTime: Range starts after it ends');
       }
-      options.limit = limit;
+      return start;
     }
 
-    if (searchParams.has('sort')) {
-      const raw = searchParams.get('sort')!;
-      if (!raw.startsWith('-') && !raw.startsWith('+')) {
+    default:
+      return null;
+  }
+}
+
+function assertBoundedStartTime(
+  startTime: Comparator<Date> | undefined,
+  now: number = Date.now(),
+): void {
+  const lowerBound =
+    startTime === undefined ? null : startTimeLowerBound(startTime);
+  if (
+    lowerBound === null ||
+    now - lowerBound.getTime() > MAX_PARTY_TIME_RANGE_MS
+  ) {
+    throw new InvalidQueryError(
+      `startTime: Grouping by party requires a party filter or a startTime within the last ${MAX_PARTY_TIME_RANGE_DAYS} days`,
+    );
+  }
+}
+
+export const GET = withApiRoute(
+  {
+    route: '/api/v1/sessions/stats',
+    concurrencyGroup: (_req, params) =>
+      parseGroupings(params).includes('party') ? 'statsHeavy' : 'stats',
+  },
+  async (request: NextRequest) => {
+    const searchParams = request.nextUrl.searchParams;
+    const params = requestParams(searchParams);
+
+    const limit = integerParam(params, 'limit', 1, MAX_LIMIT) ?? DEFAULT_LIMIT;
+    const options: SessionAggregationOptions = { limit };
+
+    const rawSort = expectSingle(params, 'sort');
+    if (rawSort !== undefined) {
+      if (!rawSort.startsWith('-') && !rawSort.startsWith('+')) {
         return new Response(null, { status: 400 });
       }
-      options.sort = normalizeSortAggregation(raw) as SortQuery<AggregationKey>;
+      options.sort = normalizeSortAggregation(
+        rawSort,
+      ) as SortQuery<AggregationKey>;
     }
 
     const parsed = parseAggregateParams(searchParams.getAll('aggregate'));
@@ -47,11 +95,13 @@ export const GET = withApiRoute(
     }
     const { aggregations, aliases } = parsed;
 
-    const groupings =
-      stringListParam(requestParams(searchParams), 'group', MAX_GROUPINGS) ??
-      [];
+    const groupings = parseGroupings(params);
 
-    const query = parseSessionQueryParams(searchParams);
+    const query = parseSessionQuery(params);
+    if (groupings.includes('party') && query.party === undefined) {
+      assertBoundedStartTime(query.startTime);
+    }
+
     const result = await aggregateSessions(
       query,
       aggregations,
