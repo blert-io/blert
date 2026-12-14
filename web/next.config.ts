@@ -6,14 +6,6 @@ const emptyModulePath = './config/empty-browser-module.js';
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: process.env.BLERT_ALLOWED_DEV_ORIGINS?.split(','),
-  output: 'standalone',
-  outputFileTracingRoot: repoRoot,
-  serverExternalPackages: [
-    '@react-email/components',
-    '@react-email/render',
-    'prom-client',
-    'winston',
-  ],
   images: {
     remotePatterns: [
       {
@@ -23,6 +15,8 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  output: 'standalone',
+  outputFileTracingRoot: repoRoot,
   redirects: () => {
     return [
       {
@@ -87,6 +81,12 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  serverExternalPackages: [
+    '@react-email/components',
+    '@react-email/render',
+    'prom-client',
+    'winston',
+  ],
   turbopack: {
     resolveExtensions: ['.ts', '.tsx', '.js', '.jsx'],
     resolveAlias: {
@@ -107,6 +107,9 @@ const nextConfig: NextConfig = {
         as: '*.js',
       },
     },
+  },
+  typescript: {
+    ignoreBuildErrors: process.env.BLERT_SKIP_BUILD_TYPECHECK === 'true',
   },
 };
 

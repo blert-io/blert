@@ -44,6 +44,8 @@ jobs:
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          key: live-server
 
       - name: Format check
         run: cargo fmt -p live-server -- --check

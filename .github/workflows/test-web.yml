@@ -45,9 +45,9 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd pg_isready
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 25
 
       redis:
         image: redis:7
@@ -55,9 +55,9 @@ jobs:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 10s
+          --health-interval 2s
           --health-timeout 5s
-          --health-retries 5
+          --health-retries 25
 
     steps:
       - name: Checkout code
@@ -101,18 +101,20 @@ jobs:
       - name: Lint
         run: npm run -w web lint
 
-      - name: Type check
-        run: npm run -w web typecheck
-
       - name: Build web
         run: npm run -w web build
         env:
+          # Checked separately below, once the build has generated its routes.
+          BLERT_SKIP_BUILD_TYPECHECK: 'true'
           NODE_ENV: test
           BLERT_DATABASE_URI: postgres://blert:blert@localhost:5432/blert_test
           BLERT_REDIS_URI: redis://localhost:6379
           AUTH_SECRET: blert
           BLERT_DATA_REPOSITORY: file://${{ github.workspace }}/.data/challenges
           BLERT_WEB_REPOSITORY: file://${{ github.workspace }}/.data/web
+
+      - name: Type check
+        run: npm run -w web typecheck
 
       - name: Run tests with coverage
         run: npm run -w web test:coverage
