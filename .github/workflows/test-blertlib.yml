@@ -42,6 +42,8 @@ jobs:
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
+        with:
+          key: blertlib
 
       - name: Format check
         run: cargo fmt -p blert -- --check
