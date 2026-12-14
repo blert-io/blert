@@ -143,7 +143,7 @@ jobs:
         uses: codecov/codecov-action@v7
         if: always()
         with:
-          files: ./web/coverage/lcov.info
+          files: ./web/coverage/unit/lcov.info,./web/coverage/integration/lcov.info
           flags: web
           token: ${{ secrets.CODECOV_TOKEN }}
         continue-on-error: true

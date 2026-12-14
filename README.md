@@ -214,6 +214,17 @@ npm run -w socket-server test
 cargo test -p challenge-harder
 ```
 
+web, effect-runner and blertbank run only unit tests under `test`. Their
+database-backed tests run under `test:integration`, and `test:all` runs both.
+The database-backed tests need a migrated `blert_test` database
+(`blertbank_test` for blertbank):
+
+```bash
+BLERT_DATABASE_URI='postgres://blert:blert@localhost:5433/blert_test' \
+  npm run -w common migration:run
+npm run -w web test:all
+```
+
 ---
 
 ## License
