@@ -701,6 +701,43 @@ function splitsTableName(split: SplitType) {
   return `challenge_splits_${split}`;
 }
 
+const CHALLENGE_STATS_TABLES = new Set([
+  'tob_challenge_stats',
+  'tfa_challenge_stats',
+  'mokhaiotl_challenge_stats',
+]);
+
+const tableColumnCache = new Map<string, Promise<Set<string>>>();
+
+function tableColumns(table: string): Promise<Set<string>> {
+  let cached = tableColumnCache.get(table);
+  if (cached === undefined) {
+    cached = sql`SELECT * FROM ${sql(table)}`
+      .describe()
+      .then((statement) => new Set(statement.columns.map((c) => c.name)))
+      .catch((e: unknown) => {
+        tableColumnCache.delete(table);
+        throw e;
+      });
+    tableColumnCache.set(table, cached);
+  }
+  return cached;
+}
+
+async function assertValidStatsColumn(
+  field: string,
+  table: string,
+  column: string,
+): Promise<void> {
+  if (!CHALLENGE_STATS_TABLES.has(table)) {
+    return;
+  }
+  const columns = await tableColumns(table);
+  if (column === 'id' || column === 'challenge_id' || !columns.has(column)) {
+    throw new InvalidQueryError(`Unknown field: ${field}`);
+  }
+}
+
 function shorthandToFullField(field: string): [string, string] {
   if (field.startsWith('splits:')) {
     const split = field.slice(7);
@@ -708,18 +745,15 @@ function shorthandToFullField(field: string): [string, string] {
   }
 
   if (field.startsWith('tob:')) {
-    const tobField = field.slice(4);
-    return [tobField, 'tob_challenge_stats'];
+    return [field.slice(4), 'tob_challenge_stats'];
   }
 
   if (field.startsWith('tfa:')) {
-    const tfaField = field.slice(4);
-    return [tfaField, 'tfa_challenge_stats'];
+    return [field.slice(4), 'tfa_challenge_stats'];
   }
 
   if (field.startsWith('mok:')) {
-    const mokField = field.slice(4);
-    return [mokField, 'mokhaiotl_challenge_stats'];
+    return [field.slice(4), 'mokhaiotl_challenge_stats'];
   }
 
   switch (field) {
@@ -1358,6 +1392,11 @@ export async function findChallenges(
 
   const { baseTable, queryTable, joins, conditions } = components;
   const sort = searchQuery.sort ?? DEFAULT_SORT;
+  for (const s of Array.isArray(sort) ? sort : [sort]) {
+    const { field } = parseSort(s);
+    const [column, table] = shorthandToFullField(camelToSnake(field));
+    await assertValidStatsColumn(field, table, column);
+  }
 
   const promises: Promise<any>[] = [
     sql<ChallengeRowWithSessionUuid[]>`
@@ -1719,7 +1758,8 @@ export async function aggregateChallenges<
   const aliases: AggregateAliases = {};
   let hasCount = false;
 
-  const aggregateFields = Object.entries(fields).flatMap(([field, aggs]) => {
+  const aggregateFields: postgres.Fragment[] = [];
+  for (const [field, aggs] of Object.entries(fields)) {
     if (field === '*') {
       if (Array.isArray(aggs) || aggs.type !== 'count') {
         throw new InvalidQueryError(
@@ -1727,13 +1767,15 @@ export async function aggregateChallenges<
         );
       }
       hasCount = true;
-      return sql`COUNT(*) as count`;
+      aggregateFields.push(sql`COUNT(*) as count`);
+      continue;
     }
 
     const aggregations = Array.isArray(aggs) ? aggs : [aggs];
     assertValidAggregations(aggregations);
 
     const [tableField, table] = shorthandToFullField(camelToSnake(field));
+    await assertValidStatsColumn(field, table, tableField);
     const sqlTable = table === 'challenges' ? queryTable : sql(table);
 
     // Per-aggregate filter so a split's accuracy restriction applies only to
@@ -1767,15 +1809,19 @@ export async function aggregateChallenges<
       filter,
     );
     Object.assign(aliases, fieldAliases);
-    return fragments;
-  });
+    aggregateFields.push(...fragments);
+  }
 
   const groupFields: GroupField[] = [];
 
   if (grouping !== undefined) {
     const fields: string[] = Array.isArray(grouping) ? grouping : [grouping];
-    fields.forEach((field) => {
+    for (const field of fields) {
+      if (field === 'uuid' || field.startsWith('splits:')) {
+        throw new InvalidQueryError(`Invalid grouping field: ${field}`);
+      }
       const [f, table] = shorthandToFullField(camelToSnake(field));
+      await assertValidStatsColumn(field, table, f);
       const sqlTable = table === 'challenges' ? queryTable : sql(table);
 
       if (table !== 'challenges') {
@@ -1793,7 +1839,7 @@ export async function aggregateChallenges<
       }
 
       const column = sql`${sqlTable}.${sql(f)}`;
-      if (field === 'startTime') {
+      if (f === 'start_time') {
         groupFields.push({
           renamed: 'start_date',
           expression: sql`${column}::date`,
@@ -1820,7 +1866,7 @@ export async function aggregateChallenges<
       } else {
         groupFields.push({ renamed: f, expression: column });
       }
-    });
+    }
   }
 
   let sortClause: postgres.Fragment = sql``;
@@ -1844,6 +1890,11 @@ export async function aggregateChallenges<
     }
     const suffix = sortOptions === undefined ? '' : `#${sortOptions}`;
     sortClause = order(`${direction}${column}${suffix}`);
+  } else if (groupFields.length > 0 && options.limit !== undefined) {
+    const fallbackSorts = groupFields.map((g) =>
+      g.renamed === 'start_date' ? `-${g.renamed}` : `+${g.renamed}`,
+    );
+    sortClause = order(fallbackSorts);
   }
 
   const aggregate = sql`
@@ -1865,7 +1916,7 @@ export async function aggregateChallenges<
         : sql``
     }
     ${sortClause}
-    ${options.limit ? sql`LIMIT ${options.limit}` : sql``}
+    ${options.limit !== undefined ? sql`LIMIT ${options.limit}` : sql``}
   `;
 
   const rows = await withGroupLabels(aggregate, groupFields, sortClause);
@@ -2916,7 +2967,7 @@ export async function aggregateSessions<
   }
   const joins = groupFields.flatMap((g) => g.join ?? []);
 
-  let sort = undefined;
+  let sort: SingleOrArray<string> | undefined = undefined;
   if (options.sort) {
     const { direction, field } = parseSort(options.sort);
     const [fieldName, agg] = field.split(':');
@@ -2933,6 +2984,8 @@ export async function aggregateSessions<
       }
       sort = `${direction}${aggregateAlias(aggregationKey(parsed), fieldName)}#nl`;
     }
+  } else if (groupFields.length > 0 && options.limit !== undefined) {
+    sort = groupFields.map((g) => `+${g.renamed}`);
   }
 
   const aggregate = sql`
@@ -2956,7 +3009,7 @@ export async function aggregateSessions<
         : sql``
     }
     ${sort ? order(sort) : sql``}
-    ${options.limit ? sql`LIMIT ${options.limit}` : sql``}
+    ${options.limit !== undefined ? sql`LIMIT ${options.limit}` : sql``}
   `;
 
   const rows = await withGroupLabels(
@@ -3645,17 +3698,8 @@ export async function findBestSplitTimes(
   return rankedSplits;
 }
 
-let playerStatsColumnSet: Promise<Set<string>> | null = null;
-
 function playerStatsColumns(): Promise<Set<string>> {
-  playerStatsColumnSet ??= sql`SELECT * FROM player_stats`
-    .describe()
-    .then((statement) => new Set(statement.columns.map((c) => c.name)))
-    .catch((e: unknown) => {
-      playerStatsColumnSet = null;
-      throw e;
-    });
-  return playerStatsColumnSet;
+  return tableColumns('player_stats');
 }
 
 export type PlayerStatsFilter = {

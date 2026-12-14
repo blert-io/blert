@@ -1,36 +1,47 @@
 import { NextRequest } from 'next/server';
 
-import { AggregationKey, SortQuery } from '@/actions/query';
 import { QueryOptions, aggregateChallenges } from '@/actions/challenge';
+import { AggregationKey, SortQuery } from '@/actions/query';
 import { withApiRoute } from '@/api/handler';
 import {
-  restoreAggregateAliases,
+  expectSingle,
+  integerParam,
+  normalizeSortAggregation,
   parseAggregateParams,
   parseAggregationParam,
-  normalizeSortAggregation,
+  restoreAggregateAliases,
   stringListParam,
 } from '@/api/query';
-import { requestParams } from '@/utils/url';
+import { NextSearchParams, requestParams } from '@/utils/url';
 
-import { parseChallengeQueryParams } from '../query';
+import { parseChallengeQuery } from '../query';
 
 const MAX_GROUPINGS = 2;
+const DEFAULT_LIMIT = 100;
+const MAX_LIMIT = 1000;
+
+function parseGroupings(params: NextSearchParams): string[] {
+  return stringListParam(params, 'group', MAX_GROUPINGS) ?? [];
+}
 
 export const GET = withApiRoute(
-  { route: '/api/v1/challenges/stats', concurrencyGroup: 'stats' },
+  {
+    route: '/api/v1/challenges/stats',
+    concurrencyGroup: (_req, params) =>
+      parseGroupings(params).includes('username') ? 'statsHeavy' : 'stats',
+  },
   async (request: NextRequest) => {
     const searchParams = request.nextUrl.searchParams;
+    const params = requestParams(searchParams);
 
-    const query = parseChallengeQueryParams(searchParams);
+    const query = parseChallengeQuery(params);
+    const groupings = parseGroupings(params);
 
-    const groupings =
-      stringListParam(requestParams(searchParams), 'group', MAX_GROUPINGS) ??
-      [];
+    const limit = integerParam(params, 'limit', 1, MAX_LIMIT) ?? DEFAULT_LIMIT;
+    const options: QueryOptions = { accurateSplits: true, limit };
 
-    const options: QueryOptions = { accurateSplits: true };
-
-    const optionsParam = searchParams.get('options');
-    if (optionsParam !== null) {
+    const optionsParam = expectSingle(params, 'options');
+    if (optionsParam !== undefined) {
       const opts = optionsParam.split(',');
       for (const opt of opts) {
         switch (opt) {
@@ -48,20 +59,12 @@ export const GET = withApiRoute(
       }
     }
 
-    if (searchParams.has('limit')) {
-      const limit = parseInt(searchParams.get('limit')!);
-      if (isNaN(limit) || limit < 0) {
+    const rawSort = expectSingle(params, 'sort');
+    if (rawSort !== undefined) {
+      if (!rawSort.startsWith('-') && !rawSort.startsWith('+')) {
         return new Response(null, { status: 400 });
       }
-      options.limit = limit;
-    }
-
-    if (searchParams.has('sort')) {
-      const raw = searchParams.get('sort')!;
-      if (!raw.startsWith('-') && !raw.startsWith('+')) {
-        return new Response(null, { status: 400 });
-      }
-      const sort = normalizeSortAggregation(raw);
+      const sort = normalizeSortAggregation(rawSort);
       if (parseAggregationParam(sort.slice(1)) === null) {
         return new Response(null, { status: 400 });
       }

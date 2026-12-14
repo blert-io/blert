@@ -8,6 +8,7 @@ import {
   expectSingle,
   integerComparatorParam,
   isValidEnumValue,
+  partyParam,
 } from '@/api/query';
 import { NextSearchParams } from '@/utils/url';
 
@@ -63,9 +64,7 @@ export function parseSessionQuery(params: NextSearchParams): SessionQuery {
     scale: integerComparatorParam(params, 'scale', 1, 8),
     startTime: dateComparatorParam(params, 'startTime'),
     status,
-    party: expectSingle(params, 'party')
-      ?.split(',')
-      .map((p) => p.trim()),
+    party: partyParam(params),
     challengeCount: integerComparatorParam(params, 'challengeCount'),
     duration: integerComparatorParam(params, 'duration'),
     before,

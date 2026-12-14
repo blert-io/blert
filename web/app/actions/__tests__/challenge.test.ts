@@ -538,7 +538,7 @@ describe('sessions', () => {
         expect(result!['1'].duration.max).toBe(1800);
       });
 
-      it('should limit the number of results', async () => {
+      it('should limit the number of results deterministically', async () => {
         const query: SessionQuery = {};
         const result = await aggregateSessions(
           query,
@@ -547,7 +547,7 @@ describe('sessions', () => {
           'scale',
         );
 
-        expect(Object.keys(result!)).toHaveLength(2);
+        expect(Object.keys(result!)).toEqual(['1', '2']);
       });
     });
   });
@@ -1864,6 +1864,41 @@ describe('challenges', () => {
       });
     });
 
+    describe('grouping validation', () => {
+      it.each([
+        'uuid',
+        'splits:1',
+        'tob:id',
+        'tob:challengeId',
+        'tob:ctid',
+        'tob:xmin',
+        'tob:notAColumn',
+        'tfa:id',
+        'tfa:challengeId',
+        'tfa:ctid',
+        'mok:id',
+        'mok:challengeId',
+        'mok:ctid',
+      ])('rejects invalid grouping field %s', async (field) => {
+        await expect(
+          aggregateChallenges({}, { '*': { type: 'count' } }, {}, field),
+        ).rejects.toThrow(InvalidQueryError);
+      });
+
+      it('allows grouping by valid stats columns', async () => {
+        const result = await aggregateChallenges(
+          {},
+          { '*': { type: 'count' } },
+          {},
+          'tob:xarpusHealing',
+        );
+        expect(result).toEqual({
+          '50': { '*': { count: 1 } },
+          '200': { '*': { count: 1 } },
+        });
+      });
+    });
+
     it('groups tob:xarpusHealing by scale', async () => {
       const result = await aggregateChallenges(
         { type: ['==', ChallengeType.TOB] },
@@ -1962,6 +1997,24 @@ describe('challenges', () => {
 
       expect(result).toEqual({
         '2024-01-01': { '*': { count: 3 } },
+        '2026-06-28': { '*': { count: 2 } },
+      });
+
+      const snakeCase = await aggregateChallenges(
+        {},
+        { '*': { type: 'count' } },
+        {},
+        'start_time',
+      );
+      expect(snakeCase).toEqual(result);
+
+      const limited = await aggregateChallenges(
+        {},
+        { '*': { type: 'count' } },
+        { limit: 1 },
+        'startTime',
+      );
+      expect(limited).toEqual({
         '2026-06-28': { '*': { count: 2 } },
       });
     });
