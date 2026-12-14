@@ -500,8 +500,17 @@ async function main(): Promise<void> {
   let requestId = 0;
 
   server.on('upgrade', (request, socket, head) => {
-    ++requestId;
-    void runWithLogContext({ requestId }, async () => {
+    const currentRequestId = ++requestId;
+
+    socket.on('error', (err) => {
+      logger.error('websocket_socket_error', {
+        requestId: currentRequestId,
+        error: err instanceof Error ? err : new Error(String(err)),
+      });
+      socket.destroy();
+    });
+
+    void runWithLogContext({ requestId: currentRequestId }, async () => {
       const reject = (statusLine: string, reason: AuthFailureReason) => {
         recordAuthFailure(reason);
         socket.write(`${statusLine}\r\n\r\n`);
