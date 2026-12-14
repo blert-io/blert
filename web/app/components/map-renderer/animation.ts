@@ -17,12 +17,12 @@ export function createInterpolationState(
   currentTime: number,
   terrain?: Terrain,
 ): InterpolationState {
-  const from = entity.position;
-  const to = entity.nextPosition ?? entity.position;
+  const from = entity.previousPosition ?? entity.position;
+  const to = entity.position;
 
   // TODO(frolv): Actually handle the entity's movement speed instead of this hack.
   const allowTeleport = entity.maxSpeed > 1;
-  const waypoints = visualPath(from, to, terrain, allowTeleport) ?? [from];
+  const waypoints = visualPath(from, to, terrain, allowTeleport) ?? [to];
 
   return {
     from,
@@ -46,17 +46,16 @@ export function updateInterpolation(
   entity: PlayerEntity | NpcEntity,
   interpolationState: InterpolationState | null,
   config: ReplayConfig,
-  playing: boolean,
+  interpolate: boolean,
   currentTime: number,
   terrain?: Terrain,
 ): { position: Coords; interpolationState: InterpolationState } {
-  const from = entity.position;
-  const to = entity.nextPosition ?? entity.position;
+  const from = entity.previousPosition ?? entity.position;
+  const to = entity.position;
 
-  // Snap to the position if not playing or interpolation is disabled.
-  if (!playing || !config.interpolationEnabled) {
+  if (!interpolate) {
     return {
-      position: from,
+      position: to,
       interpolationState: createInterpolationState(
         entity,
         config,
@@ -71,14 +70,15 @@ export function updateInterpolation(
     !coordsEqual(interpolationState.from, from) ||
     !coordsEqual(interpolationState.to, to)
   ) {
+    const newInterpolationState = createInterpolationState(
+      entity,
+      config,
+      currentTime,
+      terrain,
+    );
     return {
-      position: from,
-      interpolationState: createInterpolationState(
-        entity,
-        config,
-        currentTime,
-        terrain,
-      ),
+      position: newInterpolationState.waypoints[0],
+      interpolationState: newInterpolationState,
     };
   }
 

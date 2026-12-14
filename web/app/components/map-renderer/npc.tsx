@@ -24,6 +24,7 @@ import { useEntityPositions } from './entity-position-context';
 import HealthBar from './health-bar';
 import {
   cycleToTick,
+  interpolatesFromPreviousTick,
   isInterpolating,
   replayCycle,
   useReplayContext,
@@ -459,7 +460,8 @@ export default function Npc({
   const debugTextRef = useRef<TroikaText>(null);
   const [aspect, setAspect] = useState(1);
   const { updateEntityPosition } = useEntityPositions();
-  const { config, playing, mapDefinition } = useReplayContext();
+  const replay = useReplayContext();
+  const { config, mapDefinition } = replay;
 
   const npcEntity = entity;
   const healthBar = npcEntity.shield ?? npcEntity.hitpoints;
@@ -533,6 +535,7 @@ export default function Npc({
     }
 
     const currentTime = state.clock.getElapsedTime() * 1000;
+    const interpolate = interpolatesFromPreviousTick(replay);
 
     const {
       position: basePosition,
@@ -541,7 +544,7 @@ export default function Npc({
       entity,
       interpolationStateRef.current,
       config,
-      playing,
+      interpolate,
       currentTime,
       mapDefinition.terrain,
     );
@@ -555,16 +558,15 @@ export default function Npc({
       y: basePosition.y + sizeOffset,
     };
 
-    if (
-      playing &&
-      config.interpolationEnabled &&
-      npcEntity.options.customInterpolation
-    ) {
+    if (isInterpolating(replay) && npcEntity.options.customInterpolation) {
       const { from, to, fromHeight, toHeight, ease } =
         npcEntity.options.customInterpolation;
-      const elapsed = currentTime - interpolationStateRef.current.startTime;
-      const progress = Math.min(elapsed / config.tickDuration, 1);
-      const easedProgress = ease ? ease(progress) : progress;
+      let easedProgress = 1;
+      if (interpolate) {
+        const elapsed = currentTime - interpolationStateRef.current.startTime;
+        const progress = Math.min(elapsed / config.tickDuration, 1);
+        easedProgress = ease ? ease(progress) : progress;
+      }
 
       const start = new THREE.Vector3(
         ...osrsToThreePosition(
@@ -732,7 +734,7 @@ export default function Npc({
               <group position={[0, (entity.size - 1) * 0.5, 0]}>
                 <HealthBar
                   hitpoints={healthBar.current}
-                  nextHitpoints={healthBar.next}
+                  previousHitpoints={healthBar.previous}
                   width={2 * entity.size}
                   colors={
                     npcEntity.shield !== null ? SHIELD_BAR_COLORS : undefined
@@ -790,7 +792,7 @@ export default function Npc({
               outlineWidth={0.02}
               outlineColor="#000000"
             >
-              {`Next: ${entity.nextPosition?.x ?? 'N/A'}, ${entity.nextPosition?.y ?? 'N/A'}`}
+              {`Previous: ${entity.previousPosition?.x ?? 'N/A'}, ${entity.previousPosition?.y ?? 'N/A'}`}
             </Text>
 
             <Text

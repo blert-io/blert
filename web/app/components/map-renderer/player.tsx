@@ -16,7 +16,10 @@ import {
 } from './animation';
 import { useEntityPositions } from './entity-position-context';
 import HealthBar from './health-bar';
-import { useReplayContext } from './replay-context';
+import {
+  interpolatesFromPreviousTick,
+  useReplayContext,
+} from './replay-context';
 import {
   EntityType,
   InteractiveEntityProps,
@@ -48,7 +51,8 @@ export default function Player({
   const interpolationStateRef = useRef<InterpolationState | null>(null);
   const currentPositionRef = useRef<Coords | null>(null);
   const debugTextRef = useRef<TroikaText>(null);
-  const { config, playing, mapDefinition } = useReplayContext();
+  const replay = useReplayContext();
+  const { config, mapDefinition } = replay;
   const { updateEntityPosition } = useEntityPositions();
 
   useFrame((state) => {
@@ -65,7 +69,7 @@ export default function Player({
       entity,
       interpolationStateRef.current,
       config,
-      playing,
+      interpolatesFromPreviousTick(replay),
       currentTime,
       mapDefinition.terrain,
     );
@@ -240,7 +244,7 @@ export default function Player({
         {entity.hitpoints && (
           <HealthBar
             hitpoints={entity.hitpoints.current}
-            nextHitpoints={entity.hitpoints.next}
+            previousHitpoints={entity.hitpoints.previous}
             width={2.0}
             height={0.25}
             position={[0, 0.8, 0]}
@@ -290,9 +294,9 @@ export default function Player({
               outlineWidth={0.02}
               outlineColor="#000000"
             >
-              {entity.nextPosition
-                ? `Next: ${entity.nextPosition.x}, ${entity.nextPosition.y}`
-                : 'Next: N/A'}
+              {entity.previousPosition
+                ? `Previous: ${entity.previousPosition.x}, ${entity.previousPosition.y}`
+                : 'Previous: N/A'}
             </Text>
 
             <Text
