@@ -1,5 +1,3 @@
-'use server';
-
 import { ChallengeType } from '@blert/common';
 
 import { sql } from './db';

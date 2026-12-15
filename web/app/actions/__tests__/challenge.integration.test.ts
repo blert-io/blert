@@ -7,7 +7,6 @@ import {
   Stage,
   SessionStatus,
   normalizeRsn,
-  stagesForChallenge,
 } from '@blert/common';
 import { ChallengeData } from '@blert/common/generated/challenge_storage_pb';
 
@@ -2850,12 +2849,11 @@ describe('getTotalDeathsByStage', () => {
 
   afterEach(async () => {
     await sql`DELETE FROM challenges`;
+    await sql`DELETE FROM players`;
   });
 
   it('adds up the deaths on each tfa boss across raids', async () => {
-    expect(
-      await getTotalDeathsByStage(stagesForChallenge(ChallengeType.TFA)),
-    ).toEqual({
+    expect(await getTotalDeathsByStage(ChallengeType.TFA)).toEqual({
       [Stage.TFA_GUARDIAN]: 2,
       [Stage.TFA_EZEKIEL]: 2,
       [Stage.TFA_BORK]: 7,
@@ -2864,6 +2862,78 @@ describe('getTotalDeathsByStage', () => {
       [Stage.TFA_DAGONHAI]: 0,
       [Stage.TFA_XARTH]: 0,
       [Stage.TFA_OCELLUS]: 5,
+    });
+  });
+
+  it('returns zeros for tob when no player stats exist', async () => {
+    expect(await getTotalDeathsByStage(ChallengeType.TOB)).toEqual({
+      [Stage.TOB_MAIDEN]: 0,
+      [Stage.TOB_BLOAT]: 0,
+      [Stage.TOB_NYLOCAS]: 0,
+      [Stage.TOB_SOTETSEG]: 0,
+      [Stage.TOB_XARPUS]: 0,
+      [Stage.TOB_VERZIK]: 0,
+    });
+  });
+
+  it('sums only the latest player_stats snapshot per player for tob', async () => {
+    const players = await sql<{ id: number }[]>`
+      INSERT INTO players ${sql([
+        {
+          username: 'Caps lock13',
+          normalized_username: normalizeRsn('Caps lock13'),
+        },
+        { username: 'vShawneh', normalized_username: normalizeRsn('vShawneh') },
+        {
+          username: 'TobDataEgirl',
+          normalized_username: normalizeRsn('TobDataEgirl'),
+        },
+      ])}
+      RETURNING id
+    `;
+
+    await sql`
+      INSERT INTO player_stats ${sql([
+        {
+          player_id: players[0].id,
+          date: new Date('2026-12-13T00:00:00Z'),
+          deaths_maiden: 1,
+          deaths_bloat: 2,
+          deaths_nylocas: 3,
+          deaths_sotetseg: 4,
+          deaths_xarpus: 5,
+          deaths_verzik: 6,
+        },
+        {
+          player_id: players[0].id,
+          date: new Date('2026-12-14T00:00:00Z'),
+          deaths_maiden: 10,
+          deaths_bloat: 20,
+          deaths_nylocas: 30,
+          deaths_sotetseg: 40,
+          deaths_xarpus: 50,
+          deaths_verzik: 60,
+        },
+        {
+          player_id: players[1].id,
+          date: new Date('2026-12-13T00:00:00Z'),
+          deaths_maiden: 2,
+          deaths_bloat: 3,
+          deaths_nylocas: 4,
+          deaths_sotetseg: 5,
+          deaths_xarpus: 6,
+          deaths_verzik: 7,
+        },
+      ])}
+    `;
+
+    expect(await getTotalDeathsByStage(ChallengeType.TOB)).toEqual({
+      [Stage.TOB_MAIDEN]: 12,
+      [Stage.TOB_BLOAT]: 23,
+      [Stage.TOB_NYLOCAS]: 34,
+      [Stage.TOB_SOTETSEG]: 45,
+      [Stage.TOB_XARPUS]: 56,
+      [Stage.TOB_VERZIK]: 67,
     });
   });
 });

@@ -1,5 +1,3 @@
-'use server';
-
 import { ChallengeMode } from '@blert/common';
 import postgres from 'postgres';
 

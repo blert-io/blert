@@ -31,7 +31,7 @@ export default function Statistic(props: StatisticProps) {
 
   let value = props.value;
   if (typeof value === 'number') {
-    value = value.toLocaleString();
+    value = value.toLocaleString('en-US');
   }
   if (props.unit !== undefined) {
     value += unit;

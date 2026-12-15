@@ -1,5 +1,3 @@
-'use server';
-
 import {
   BloatDown,
   CamelToSnakeCase,
@@ -33,6 +31,7 @@ import {
   TfaStage,
   TobChallengeStats,
   TobRaid,
+  TobStage,
   WaveSpawn,
   allSplitModes,
   anonymousPlayerName,
@@ -3337,24 +3336,14 @@ export const loadPbsForPlayer = cache(
   },
 );
 
-function stageToStatsField(stage: Stage): string | null {
-  switch (stage) {
-    case Stage.TOB_MAIDEN:
-      return 'deaths_maiden';
-    case Stage.TOB_BLOAT:
-      return 'deaths_bloat';
-    case Stage.TOB_NYLOCAS:
-      return 'deaths_nylocas';
-    case Stage.TOB_SOTETSEG:
-      return 'deaths_sotetseg';
-    case Stage.TOB_XARPUS:
-      return 'deaths_xarpus';
-    case Stage.TOB_VERZIK:
-      return 'deaths_verzik';
-    default:
-      return null;
-  }
-}
+const TOB_DEATHS_FIELDS: Record<TobStage, string> = {
+  [Stage.TOB_MAIDEN]: 'deaths_maiden',
+  [Stage.TOB_BLOAT]: 'deaths_bloat',
+  [Stage.TOB_NYLOCAS]: 'deaths_nylocas',
+  [Stage.TOB_SOTETSEG]: 'deaths_sotetseg',
+  [Stage.TOB_XARPUS]: 'deaths_xarpus',
+  [Stage.TOB_VERZIK]: 'deaths_verzik',
+};
 
 const TFA_DEATHS_FIELDS: Record<TfaStage, string> = {
   [Stage.TFA_GUARDIAN]: 'guardian_deaths',
@@ -3368,91 +3357,83 @@ const TFA_DEATHS_FIELDS: Record<TfaStage, string> = {
 };
 
 export async function getTotalDeathsByStage(
-  stages: Stage[],
+  challenge: ChallengeType,
 ): Promise<Record<Stage, number>> {
-  const statsFields: [Stage, string][] = [];
-  const tfaStages: TfaStage[] = [];
-  const otherStages: Stage[] = [];
-
+  const stages = stagesForChallenge(challenge);
   const deathsByStage = {} as Record<Stage, number>;
-
   for (const stage of stages) {
-    const field = stageToStatsField(stage);
-    if (field !== null) {
-      statsFields.push([stage, field]);
-    } else if (isTfaStage(stage)) {
-      tfaStages.push(stage);
-    } else {
-      otherStages.push(stage);
-    }
     deathsByStage[stage] = 0;
   }
 
-  const promises: Promise<void>[] = [];
+  if (stages.length === 0) {
+    return deathsByStage;
+  }
 
-  if (statsFields.length > 0) {
-    const baseColumns = statsFields.map(([, field]) => field);
-    const aggregateColumns = statsFields.flatMap(([stage, field], i) => {
-      const sum = sql`SUM(${sql(field)}) AS ${sql(stage.toString())}`;
-      return i > 0 ? [sql`, `, sum] : sum;
-    });
+  switch (challenge) {
+    case ChallengeType.TOB: {
+      const baseColumns = stages.map((stage) => TOB_DEATHS_FIELDS[stage]);
+      const aggregateColumns = stages.flatMap((stage, i) => {
+        const field = TOB_DEATHS_FIELDS[stage];
+        const sum = sql`SUM(ps.${sql(field)}) AS ${sql(stage.toString())}`;
+        return i > 0 ? [sql`, `, sum] : sum;
+      });
 
-    promises.push(
-      sql<Record<string, string>[]>`
-        SELECT ${aggregateColumns} FROM (
-          SELECT DISTINCT ON (player_id) ${sql(baseColumns)}
+      const [stagesAndDeaths] = await sql<Record<string, string | null>[]>`
+        SELECT ${aggregateColumns}
+        FROM players p
+        CROSS JOIN LATERAL (
+          SELECT ${sql(baseColumns)}
           FROM player_stats
-          ORDER BY player_id, date DESC
-        );
-      `.then(([stagesAndDeaths]) => {
-        Object.entries(stagesAndDeaths).forEach(([stage, deaths]) => {
+          WHERE player_id = p.id
+          ORDER BY date DESC
+          LIMIT 1
+        ) ps
+      `;
+      Object.entries(stagesAndDeaths).forEach(([stage, deaths]) => {
+        if (deaths !== null) {
           deathsByStage[parseInt(stage)] = parseInt(deaths);
-        });
-      }),
-    );
-  }
+        }
+      });
+      break;
+    }
 
-  if (tfaStages.length > 0) {
-    const aggregateColumns = tfaStages.flatMap((stage, i) => {
-      const field = TFA_DEATHS_FIELDS[stage];
-      const sum = sql`SUM(${sql(field)}) AS ${sql(stage.toString())}`;
-      return i > 0 ? [sql`, `, sum] : sum;
-    });
+    case ChallengeType.TFA: {
+      const aggregateColumns = stages.flatMap((stage, i) => {
+        const field = TFA_DEATHS_FIELDS[stage];
+        const sum = sql`SUM(${sql(field)}) AS ${sql(stage.toString())}`;
+        return i > 0 ? [sql`, `, sum] : sum;
+      });
 
-    promises.push(
-      sql<Record<string, string | null>[]>`
+      const [stagesAndDeaths] = await sql<Record<string, string | null>[]>`
         SELECT ${aggregateColumns} FROM tfa_challenge_stats
-      `.then(([stagesAndDeaths]) => {
-        Object.entries(stagesAndDeaths).forEach(([stage, deaths]) => {
-          if (deaths !== null) {
-            deathsByStage[parseInt(stage)] = parseInt(deaths);
-          }
-        });
-      }),
-    );
-  }
+      `;
+      Object.entries(stagesAndDeaths).forEach(([stage, deaths]) => {
+        if (deaths !== null) {
+          deathsByStage[parseInt(stage)] = parseInt(deaths);
+        }
+      });
+      break;
+    }
 
-  if (otherStages.length > 0) {
-    // TODO(frolv): The only other challenge recorded currently are solo only,
-    // so this hack works for now. Eventually, all deaths should be tracked
-    // with player stats.
-    promises.push(
-      sql<{ stage: Stage; deaths: string }[]>`
+    default: {
+      // TODO(frolv): The only other challenges recorded currently are solo
+      // only, so this hack works for now. Eventually, all deaths should be
+      // tracked with player stats.
+      const stagesAndDeaths = await sql<{ stage: Stage; deaths: string }[]>`
         SELECT stage, COUNT(*) as deaths
         FROM challenges
         WHERE
-          stage = ANY(${otherStages})
+          stage = ANY(${stages})
           AND status = ${ChallengeStatus.WIPED}
         GROUP BY stage
-      `.then((stagesAndDeaths) => {
-        for (const row of stagesAndDeaths) {
-          deathsByStage[row.stage] = parseInt(row.deaths);
-        }
-      }),
-    );
+      `;
+      for (const row of stagesAndDeaths) {
+        deathsByStage[row.stage] = parseInt(row.deaths);
+      }
+      break;
+    }
   }
 
-  await Promise.all(promises);
   return deathsByStage;
 }
 

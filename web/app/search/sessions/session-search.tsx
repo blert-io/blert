@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { SessionWithChallenges } from '@/actions/challenge';
 import Button from '@/components/button';
 import Card from '@/components/card';
-import { SessionList } from '@/components/session-history';
+import { SessionList } from '@/components/session-history/session-history';
 import { isEditableTarget } from '@/utils/dom';
 import { queryString } from '@/utils/url';
 
