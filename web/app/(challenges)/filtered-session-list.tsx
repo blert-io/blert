@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import Card from '@/components/card';
 import RadioInput from '@/components/radio-input';
-import { ClientSessionHistory } from '@/components/session-history';
+import ClientSessionHistory from '@/components/session-history/session-history';
 import { scaleNameAndColor } from '@/utils/challenge';
 
 import styles from './filtered-session-list.module.scss';
