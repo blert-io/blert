@@ -165,45 +165,6 @@
           }
         }
       }
-
-      .filterSelect {
-        padding: 8px 12px;
-        border: 1px solid var(--blert-divider-color);
-        background: var(--blert-surface-dark);
-        color: var(--blert-font-color-primary);
-        border-radius: 6px;
-        font-size: 0.9rem;
-        transition: all 0.2s ease;
-        cursor: pointer;
-        min-height: 38px;
-        width: 100%;
-        max-width: 100%;
-        box-sizing: border-box;
-
-        &:focus {
-          outline: none;
-          border-color: var(--blert-purple);
-          background: var(--blert-surface-light);
-        }
-
-        &:hover {
-          border-color: var(--blert-purple);
-        }
-
-        option {
-          background: var(--blert-surface-dark);
-          color: var(--blert-font-color-primary);
-          padding: 4px 8px;
-        }
-
-        :global([data-theme='aero']) & {
-          @include aeroField(8px);
-
-          &:hover {
-            border-color: rgba(120, 165, 200, 0.8);
-          }
-        }
-      }
     }
   }
 }

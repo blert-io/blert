@@ -1,0 +1,99 @@
+@use '@/mixins.scss' as *;
+
+.wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+
+  &.fluid {
+    display: flex;
+    width: 100%;
+  }
+
+  &.disabled {
+    opacity: 0.6;
+  }
+
+  &:not(.disabled):hover .caret,
+  &:focus-within .caret {
+    color: var(--blert-font-color-primary);
+  }
+}
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 8px 32px 8px 12px;
+  border: 1px solid var(--blert-divider-color);
+  border-radius: 6px;
+  background: var(--blert-surface-dark);
+  color: var(--blert-font-color-primary);
+  font-size: 0.9rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--blert-purple);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--blert-purple);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  option {
+    background: var(--blert-surface-dark);
+    color: var(--blert-font-color-primary);
+  }
+
+  .compact & {
+    min-height: 0;
+    padding: 6px 30px 6px 10px;
+    font-size: 0.875rem;
+    background: var(--blert-panel-background-color);
+  }
+
+  :global([data-theme='aero']) & {
+    @include aeroField(6px);
+    padding-right: 32px;
+
+    &:hover:not(:disabled) {
+      border-color: rgba(74, 154, 216, 0.9);
+    }
+
+    option {
+      background: #fff;
+      color: var(--blert-font-color-primary);
+    }
+  }
+
+  :global([data-theme='aero']) .compact & {
+    padding-right: 30px;
+  }
+}
+
+.caret {
+  position: absolute;
+  right: 11px;
+  font-size: 0.72rem;
+  color: var(--blert-font-color-secondary);
+  pointer-events: none;
+  transition: color 0.15s ease;
+
+  .compact & {
+    right: 10px;
+    font-size: 0.7rem;
+  }
+}

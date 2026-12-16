@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState, useTransition } from 'react';
 
 import { SetupCursor, SetupList, SetupState } from '@/actions/setup';
+import Select from '@/components/select';
 import { useToast } from '@/components/toast';
 import VoteBar from '@/components/vote-bar';
 import { SETUP_CHALLENGE_TYPES } from '@/setups/setup';
@@ -243,9 +244,9 @@ export function FilterableSetupList({
                 <i className="fas fa-flag" />
                 State
               </label>
-              <select
+              <Select
                 id="state-filter"
-                className={styles.filterSelect}
+                fluid
                 value={state ?? ''}
                 onChange={(e) =>
                   setState(
@@ -260,7 +261,7 @@ export function FilterableSetupList({
                 <option value="published">Published</option>
                 <option value="unlisted">Unlisted</option>
                 <option value="archived">Archived</option>
-              </select>
+              </Select>
             </div>
           )}
 
@@ -269,9 +270,9 @@ export function FilterableSetupList({
               <i className="fas fa-users" />
               Scale
             </label>
-            <select
+            <Select
               id="scale-filter"
-              className={styles.filterSelect}
+              fluid
               value={scale}
               onChange={(e) => {
                 setScale(e.target.value);
@@ -284,7 +285,7 @@ export function FilterableSetupList({
                   {scaleName(i + 1)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className={styles.filter}>
@@ -292,9 +293,9 @@ export function FilterableSetupList({
               <i className="fas fa-shield" />
               Challenge
             </label>
-            <select
+            <Select
               id="challenge-filter"
-              className={styles.filterSelect}
+              fluid
               value={challenge}
               onChange={(e) => {
                 setChallenge(e.target.value);
@@ -307,7 +308,7 @@ export function FilterableSetupList({
                   {challengeName(type)}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className={styles.filter}>
@@ -315,9 +316,9 @@ export function FilterableSetupList({
               <i className="fas fa-sort" />
               Sort by
             </label>
-            <select
+            <Select
               id="sort-filter"
-              className={styles.filterSelect}
+              fluid
               value={sort}
               onChange={(e) => {
                 setSort(e.target.value);
@@ -327,7 +328,7 @@ export function FilterableSetupList({
               <option value="latest">Latest</option>
               <option value="score">Score</option>
               <option value="views">Views</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>

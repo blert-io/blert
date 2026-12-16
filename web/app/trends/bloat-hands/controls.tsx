@@ -2,6 +2,7 @@ import { ChallengeMode } from '@blert/common';
 import { Dispatch, SetStateAction } from 'react';
 
 import DatePicker from '@/components/date-picker';
+import Select from '@/components/select';
 
 import styles from './controls.module.scss';
 
@@ -38,7 +39,7 @@ export default function BloatHandsControls({
         <div>
           <div className={styles.filterGroup}>
             <label htmlFor="display-mode">Data Display</label>
-            <select
+            <Select
               id="display-mode"
               className={styles.filterSelect}
               value={displayMode}
@@ -49,7 +50,7 @@ export default function BloatHandsControls({
             >
               <option value="percentage">Percentage of Total Hands</option>
               <option value="relative">Relative to Average</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>
@@ -58,7 +59,7 @@ export default function BloatHandsControls({
         <div className={styles.filterGrid}>
           <div className={styles.filterGroup}>
             <label htmlFor="mode-filter">Raid Mode</label>
-            <select
+            <Select
               id="mode-filter"
               className={styles.filterSelect}
               value={filters.mode ?? ChallengeMode.TOB_REGULAR}
@@ -75,12 +76,12 @@ export default function BloatHandsControls({
             >
               <option value={ChallengeMode.TOB_REGULAR}>Regular Mode</option>
               <option value={ChallengeMode.TOB_HARD}>Hard Mode</option>
-            </select>
+            </Select>
           </div>
 
           <div className={styles.filterGroup}>
             <label htmlFor="order-filter">Spawn Order</label>
-            <select
+            <Select
               id="order-filter"
               className={styles.filterSelect}
               value={filters.intraChunkOrder ?? ''}
@@ -99,7 +100,7 @@ export default function BloatHandsControls({
               <option value="3">Fourth in Chunk</option>
               <option value="4">Fifth in Chunk</option>
               <option value="5">Sixth in Chunk</option>
-            </select>
+            </Select>
           </div>
         </div>
       </div>
