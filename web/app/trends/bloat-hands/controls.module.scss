@@ -49,38 +49,7 @@
     }
 
     .filterSelect {
-      padding: 0.4rem 0.6rem;
-      border: 1px solid var(--blert-font-color-secondary);
-      background: var(--blert-surface-dark);
-      color: var(--blert-font-color-primary);
-      border-radius: 5px;
-      font-size: 0.85rem;
-      transition: border-color 0.2s ease;
       height: 42px;
-      cursor: pointer;
-
-      &:focus {
-        outline: none;
-        border-color: var(--blert-purple);
-      }
-
-      &:hover {
-        border-color: var(--blert-purple);
-      }
-
-      option {
-        background: var(--blert-surface-dark);
-        color: var(--blert-font-color-primary);
-      }
-
-      :global([data-theme='aero']) & {
-        @include aeroField;
-        height: 42px;
-
-        &:hover {
-          border-color: rgba(74, 154, 216, 0.9);
-        }
-      }
     }
   }
 }

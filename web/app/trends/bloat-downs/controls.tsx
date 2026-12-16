@@ -3,6 +3,7 @@ import { Dispatch, SetStateAction } from 'react';
 
 import ComparableInput, { Comparator } from '@/components/comparable-input';
 import DatePicker from '@/components/date-picker';
+import Select from '@/components/select';
 
 import styles from './controls.module.scss';
 
@@ -44,7 +45,7 @@ export default function BloatDownsControls({
         <div className={styles.filterGrid}>
           <div className={styles.filterGroup}>
             <label htmlFor={`${idPrefix}-mode`}>Raid Mode</label>
-            <select
+            <Select
               id={`${idPrefix}-mode`}
               className={styles.filterSelect}
               value={filters.mode}
@@ -54,12 +55,12 @@ export default function BloatDownsControls({
             >
               <option value={ChallengeMode.TOB_REGULAR}>Regular Mode</option>
               <option value={ChallengeMode.TOB_HARD}>Hard Mode</option>
-            </select>
+            </Select>
           </div>
 
           <div className={styles.filterGroup}>
             <label htmlFor={`${idPrefix}-scale`}>Scale</label>
-            <select
+            <Select
               id={`${idPrefix}-scale`}
               className={styles.filterSelect}
               value={filters.scale ?? ''}
@@ -77,7 +78,7 @@ export default function BloatDownsControls({
               <option value="3">Trio</option>
               <option value="4">4s</option>
               <option value="5">5s</option>
-            </select>
+            </Select>
           </div>
 
           <div className={styles.downInput}>
