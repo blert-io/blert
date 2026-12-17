@@ -43,7 +43,7 @@
     "katex": "^0.19.1",
     "kysely-postgres-js": "^5.1.0",
     "next": "^16.5.0",
-    "next-mdx-remote-client": "^2.1.14",
+    "next-mdx-remote-client": "^3.0.0",
     "postcss": "^8.5.34",
     "postgres": "^3.4.9",
     "prom-client": "^15.1.3",
