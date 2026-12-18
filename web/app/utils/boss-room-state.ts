@@ -671,6 +671,7 @@ function npcShield(properties: NpcProperties): SkillLevel | undefined {
   switch (properties.type) {
     case RoomNpcType.BASIC:
     case RoomNpcType.MOIA:
+    case RoomNpcType.OCELLUS:
       return undefined;
 
     case RoomNpcType.MOKHAIOTL:

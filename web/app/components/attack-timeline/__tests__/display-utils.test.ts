@@ -321,4 +321,86 @@ describe('TimelineDisplay', () => {
       ]);
     });
   });
+
+  describe('Ocellus splits', () => {
+    it('labels each phase start and end with their phase types', () => {
+      const phases: [number, string][] = [
+        [225, 'TFA_OCELLUS_P1_END'],
+        [241, 'TFA_OCELLUS_P2'],
+        [340, 'TFA_OCELLUS_P2_END'],
+        [356, 'TFA_OCELLUS_P3_QUADRANT_1_START'],
+        [400, 'TFA_OCELLUS_P3_QUADRANT_1_END'],
+        [425, 'TFA_OCELLUS_P3_QUADRANT_2_START'],
+        [545, 'TFA_OCELLUS_P3_QUADRANT_2_END'],
+        [570, 'TFA_OCELLUS_P3_QUADRANT_3_START'],
+        [680, 'TFA_OCELLUS_P3_QUADRANT_3_END'],
+        [700, 'TFA_OCELLUS_P4'],
+      ];
+      const doc: BlertChartFormat = {
+        version: '1.0',
+        config: { totalTicks: 830, startTick: 1 },
+        timeline: {
+          actors: [
+            { type: 'player', id: 'player1', name: 'Player 1' },
+            { type: 'player', id: 'player2', name: 'Player 2' },
+            {
+              type: 'npc',
+              id: 'npc-12345',
+              name: 'Ocellus',
+              npcId: NpcId.OCELLUS_P1,
+              spawnTick: 0,
+            },
+          ],
+          ticks: phases.map(([tick, phaseType]) => ({
+            tick,
+            cells: [
+              {
+                actorId: 'npc-12345',
+                actions: [{ type: 'npcPhase', phaseType }],
+              },
+            ],
+          })),
+        },
+      };
+
+      const display = new TimelineDisplay(new BCFResolver(doc));
+
+      expect(display.getSplits()).toEqual([
+        { tick: 225, splitName: 'P1 End', phaseType: 'TFA_OCELLUS_P1_END' },
+        { tick: 241, splitName: 'P2', phaseType: 'TFA_OCELLUS_P2' },
+        { tick: 340, splitName: 'P2 End', phaseType: 'TFA_OCELLUS_P2_END' },
+        {
+          tick: 356,
+          splitName: 'P3 Q1',
+          phaseType: 'TFA_OCELLUS_P3_QUADRANT_1_START',
+        },
+        {
+          tick: 400,
+          splitName: 'P3 Q1 End',
+          phaseType: 'TFA_OCELLUS_P3_QUADRANT_1_END',
+        },
+        {
+          tick: 425,
+          splitName: 'P3 Q2',
+          phaseType: 'TFA_OCELLUS_P3_QUADRANT_2_START',
+        },
+        {
+          tick: 545,
+          splitName: 'P3 Q2 End',
+          phaseType: 'TFA_OCELLUS_P3_QUADRANT_2_END',
+        },
+        {
+          tick: 570,
+          splitName: 'P3 Q3',
+          phaseType: 'TFA_OCELLUS_P3_QUADRANT_3_START',
+        },
+        {
+          tick: 680,
+          splitName: 'P3 Q3 End',
+          phaseType: 'TFA_OCELLUS_P3_QUADRANT_3_END',
+        },
+        { tick: 700, splitName: 'P4', phaseType: 'TFA_OCELLUS_P4' },
+      ]);
+    });
+  });
 });

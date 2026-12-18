@@ -323,6 +323,150 @@
       "tags": ["tfa", "xarth"]
     },
     {
+      "id": "TFA_OCELLUS_P1_MAGE",
+      "status": "active",
+      "summary": "Ocellus P1 magic attack",
+      "introduced": "2026-12-05",
+      "details": "Ocellus performs a magic attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P1_RANGE",
+      "status": "active",
+      "summary": "Ocellus P1 ranged attack",
+      "introduced": "2026-12-05",
+      "details": "Ocellus performs a ranged attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P1_VINE",
+      "status": "active",
+      "summary": "Ocellus P1 vine",
+      "introduced": "2026-12-05",
+      "details": "Ocellus draws a crack in the ground to charge himself.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P1_SLAM",
+      "status": "active",
+      "summary": "Ocellus P1 slam",
+      "introduced": "2026-12-05",
+      "details": "Ocellus slams the ground, creating a burst around him.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P1_UNLEASH",
+      "status": "active",
+      "summary": "Ocellus P1 unleash",
+      "introduced": "2026-12-05",
+      "details": "Ocellus unleashed his charged energy at players.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P2_PORTALS",
+      "status": "active",
+      "summary": "Ocellus P2 portals",
+      "introduced": "2026-12-09",
+      "details": "Portals during Ocellus P2 launched projectiles.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_MELEE",
+      "status": "active",
+      "summary": "Ocellus P3 melee attack",
+      "introduced": "2026-12-11",
+      "details": "Ocellus performs a melee attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_MAGE",
+      "status": "active",
+      "summary": "Ocellus P3 magic attack",
+      "introduced": "2026-12-11",
+      "details": "Ocellus performs a magic attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_SLASH",
+      "status": "active",
+      "summary": "Ocellus P3 slash",
+      "introduced": "2026-12-11",
+      "details": "Ocellus slashes in the direction of the tank.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_PARRY",
+      "status": "active",
+      "summary": "Ocellus P3 melee parry",
+      "introduced": "2026-12-11",
+      "details": "Ocellus spins and melees every player.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_INSOLENCE",
+      "status": "active",
+      "summary": "Ocellus P3 insolence",
+      "introduced": "2026-12-11",
+      "details": "Ocellus slashes in the direction of a player.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_UNTETHER",
+      "status": "active",
+      "summary": "Ocellus P3 Untether start",
+      "introduced": "2026-12-11",
+      "details": "Ocellus begins his untether sequence.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_UNTETHER_POOL",
+      "status": "active",
+      "summary": "Ocellus P3 Untether pool set",
+      "introduced": "2026-12-11",
+      "details": "A set of pools spawned during Untether explode.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_UNTETHER_OUT",
+      "status": "active",
+      "summary": "Ocellus P3 Untether void",
+      "introduced": "2026-12-11",
+      "details": "Ocellus hits the entire quadrant outside of his area with a void attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_UNTETHER_UNDER",
+      "status": "active",
+      "summary": "Ocellus P3 Untether slam",
+      "introduced": "2026-12-11",
+      "details": "Ocellus slams the ground under him at the end of Untether.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P4_MAGE",
+      "status": "active",
+      "summary": "Ocellus P4 magic attack",
+      "introduced": "2026-12-13",
+      "details": "Ocellus performs a magic attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P4_RANGE",
+      "status": "active",
+      "summary": "Ocellus P4 ranged attack",
+      "introduced": "2026-12-13",
+      "details": "Ocellus performs a ranged attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P4_MELEE",
+      "status": "active",
+      "summary": "Ocellus P4 melee attack",
+      "introduced": "2026-12-13",
+      "details": "Ocellus performs a melee attack.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
       "id": "COLOSSEUM_BERSERKER_AUTO",
       "status": "active",
       "summary": "Fremennik Berserker auto attack",

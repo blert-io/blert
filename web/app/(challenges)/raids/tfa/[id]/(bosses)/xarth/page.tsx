@@ -284,7 +284,9 @@ export default function XarthPage() {
   );
 
   useEffect(() => {
-    useGLTF.preload(ENTITY_MODELS);
+    for (const url of ENTITY_MODELS) {
+      useGLTF.preload(url);
+    }
   }, []);
 
   if (loading || challenge === null) {

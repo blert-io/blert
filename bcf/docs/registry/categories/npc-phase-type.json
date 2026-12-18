@@ -1,6 +1,6 @@
 {
   "category": "npcPhaseType",
-  "updatedAt": "2026-01-30",
+  "updatedAt": "2026-12-04",
   "items": [
     {
       "id": "TOB_BLOAT_DOWN",
@@ -113,6 +113,110 @@
       "introduced": "2026-11-01",
       "details": "Occurs on the tick the Archive Guardian enters its enraged phase.",
       "tags": ["tfa", "guardian"]
+    },
+    {
+      "id": "TFA_MOIA_ENRAGE",
+      "status": "active",
+      "summary": "Moia enrage",
+      "introduced": "2026-11-28",
+      "details": "Occurs on the tick that Moia's main phase ends, right before she teleports.",
+      "tags": ["tfa", "moia"]
+    },
+    {
+      "id": "TFA_MOIA_CHANT",
+      "status": "active",
+      "summary": "Moia chant",
+      "introduced": "2026-11-28",
+      "details": "Occurs on each tick that Moia starts a new skeleton phase during enrage.",
+      "tags": ["tfa", "moia"]
+    },
+    {
+      "id": "TFA_OCELLUS_P1",
+      "status": "active",
+      "summary": "Ocellus phase 1",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the first tick of a complete Ocellus recording.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P1_END",
+      "status": "active",
+      "summary": "End of Ocellus phase 1",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus announces the end of phase 1.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P2",
+      "status": "active",
+      "summary": "Ocellus phase 2",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick Ocellus becomes attackable in phase 2.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P2_END",
+      "status": "active",
+      "summary": "End of Ocellus phase 2",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that phase 2 ends and Ocellus begins transitioning.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_QUADRANT_1_START",
+      "status": "active",
+      "summary": "Ocellus phase 3 quadrant 1 start",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus P3 appears in its first quadrant.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_QUADRANT_1_END",
+      "status": "active",
+      "summary": "Ocellus phase 3 quadrant 1 end",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus P3 procs the quadrant transition.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_QUADRANT_2_START",
+      "status": "active",
+      "summary": "Ocellus phase 3 quadrant 2 start",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus P3 appears in its second quadrant.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_QUADRANT_2_END",
+      "status": "active",
+      "summary": "Ocellus phase 3 quadrant 2 end",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus P3 procs the quadrant transition.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_QUADRANT_3_START",
+      "status": "active",
+      "summary": "Ocellus phase 3 quadrant 3 start",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus P3 appears in its third quadrant.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P3_QUADRANT_3_END",
+      "status": "active",
+      "summary": "Ocellus phase 3 quadrant 3 end",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus P3 procs the quadrant transition.",
+      "tags": ["tfa", "ocellus"]
+    },
+    {
+      "id": "TFA_OCELLUS_P4",
+      "status": "active",
+      "summary": "Ocellus phase 4",
+      "introduced": "2026-12-04",
+      "details": "Occurs on the tick that Ocellus P4 appears in the final quadrant.",
+      "tags": ["tfa", "ocellus"]
     }
   ]
 }

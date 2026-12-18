@@ -141,24 +141,33 @@ export function drawCell(
   pos: Point,
   size: number,
   style: CellStyle,
-): void {
+  drawContent?: () => boolean,
+): boolean {
   const prevAlpha = ctx.globalAlpha;
-  if (style.opacity !== undefined) {
-    ctx.globalAlpha = style.opacity;
-  }
+  const frameAlpha = style.opacity ?? prevAlpha;
+  const frame = new Path2D();
+  frame.roundRect(pos.x, pos.y, size, size, CELL_RADIUS);
 
+  ctx.globalAlpha = frameAlpha;
   ctx.fillStyle = style.background;
-  ctx.beginPath();
-  ctx.roundRect(pos.x, pos.y, size, size, CELL_RADIUS);
-  ctx.fill();
+  ctx.fill(frame);
+  ctx.globalAlpha = prevAlpha;
+
+  let pending = false;
+  if (drawContent !== undefined) {
+    ctx.save();
+    ctx.clip(frame);
+    pending = drawContent();
+    ctx.restore();
+  }
 
   if (style.outline !== undefined) {
+    ctx.globalAlpha = frameAlpha;
     ctx.strokeStyle = style.outline;
     ctx.lineWidth = 1;
-    ctx.stroke();
-  }
-
-  if (style.opacity !== undefined) {
+    ctx.stroke(frame);
     ctx.globalAlpha = prevAlpha;
   }
+
+  return pending;
 }

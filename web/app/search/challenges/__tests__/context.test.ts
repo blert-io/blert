@@ -158,6 +158,9 @@ describe('challenges filter URL round-trip', () => {
         moiaBindersKilledPostEnrage: [Comparator.LESS_THAN, 10],
         moiaChantCount: [Comparator.EQUAL, 2],
         xarthCorpsesLeaked: [Comparator.GREATER_THAN_OR_EQUAL, 1],
+        ocellusP3StartHpPercent: [Comparator.LESS_THAN, 85.4],
+        ocellusP3UntetherCount: [Comparator.EQUAL, 1],
+        ocellusP4MeleePhases: [Comparator.GREATER_THAN_OR_EQUAL, 2],
       },
     };
     const params = filtersToUrlParams(filters);
@@ -175,6 +178,9 @@ describe('challenges filter URL round-trip', () => {
     expect(params['tfa.moiaBindersKilledPostEnrage']).toBe('lt10');
     expect(params['tfa.moiaChantCount']).toBe('eq2');
     expect(params['tfa.xarthCorpsesLeaked']).toBe('ge1');
+    expect(params['tfa.ocellusP3StartHpPercent']).toBe('lt85.4');
+    expect(params['tfa.ocellusP3UntetherCount']).toBe('eq1');
+    expect(params['tfa.ocellusP4MeleePhases']).toBe('ge2');
     expect(roundTrip(filters).tfa).toEqual({
       route: [
         Stage.TFA_GUARDIAN,
@@ -190,6 +196,9 @@ describe('challenges filter URL round-trip', () => {
       moiaBindersKilledPostEnrage: [Comparator.LESS_THAN, 10],
       moiaChantCount: [Comparator.EQUAL, 2],
       xarthCorpsesLeaked: [Comparator.GREATER_THAN_OR_EQUAL, 1],
+      ocellusP3StartHpPercent: [Comparator.LESS_THAN, 85.4],
+      ocellusP3UntetherCount: [Comparator.EQUAL, 1],
+      ocellusP4MeleePhases: [Comparator.GREATER_THAN_OR_EQUAL, 2],
     });
   });
 
@@ -313,9 +322,12 @@ describe('countActiveFilters', () => {
         moiaBindersKilledPostEnrage: [Comparator.EQUAL, 8],
         moiaChantCount: [Comparator.EQUAL, 2],
         xarthCorpsesLeaked: [Comparator.EQUAL, 0],
+        ocellusP3StartHpPercent: [Comparator.EQUAL, 90],
+        ocellusP3UntetherCount: [Comparator.EQUAL, 1],
+        ocellusP4MeleePhases: [Comparator.EQUAL, 2],
       },
     };
-    expect(countActiveFilters(filters)).toBe(9);
+    expect(countActiveFilters(filters)).toBe(12);
   });
 
   it('counts Mokhaiotl sub-filters individually', () => {

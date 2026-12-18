@@ -234,6 +234,18 @@ const COLUMN_GROUPS: ColumnGroup[] = [
       Column.TFA_XARTH_CORPSES_LEAKED,
       Column.TFA_OCELLUS_ENTRY,
       Column.TFA_OCELLUS,
+      Column.TFA_OCELLUS_P1,
+      Column.TFA_OCELLUS_P2_END,
+      Column.TFA_OCELLUS_P3_END,
+      Column.TFA_OCELLUS_P2,
+      Column.TFA_OCELLUS_P3Q1,
+      Column.TFA_OCELLUS_P3Q2,
+      Column.TFA_OCELLUS_P3Q3,
+      Column.TFA_OCELLUS_P3,
+      Column.TFA_OCELLUS_P4,
+      Column.TFA_OCELLUS_P3_START_HP_PERCENT,
+      Column.TFA_OCELLUS_P3_UNTETHER_COUNT,
+      Column.TFA_OCELLUS_P4_MELEE_PHASES,
     ],
   },
   {
@@ -1027,6 +1039,84 @@ const COLUMNS: Record<Column, ColumnInfo> = {
     100,
     'Ocellus Time',
   ),
+  [Column.TFA_OCELLUS_P1]: splitColumn(
+    'Ocellus - P1',
+    SplitType.TFA_OCELLUS_P1,
+    120,
+  ),
+  [Column.TFA_OCELLUS_P2_END]: splitColumn(
+    'Ocellus - P2 End',
+    SplitType.TFA_OCELLUS_P2_END,
+    150,
+  ),
+  [Column.TFA_OCELLUS_P3_END]: splitColumn(
+    'Ocellus - P3 End',
+    SplitType.TFA_OCELLUS_P3_END,
+    150,
+  ),
+  [Column.TFA_OCELLUS_P2]: splitColumn(
+    'Ocellus - P2',
+    SplitType.TFA_OCELLUS_P2,
+    120,
+  ),
+  [Column.TFA_OCELLUS_P3Q1]: splitColumn(
+    'Ocellus - P3 Q1',
+    SplitType.TFA_OCELLUS_P3Q1,
+    140,
+  ),
+  [Column.TFA_OCELLUS_P3Q2]: splitColumn(
+    'Ocellus - P3 Q2',
+    SplitType.TFA_OCELLUS_P3Q2,
+    140,
+  ),
+  [Column.TFA_OCELLUS_P3Q3]: splitColumn(
+    'Ocellus - P3 Q3',
+    SplitType.TFA_OCELLUS_P3Q3,
+    140,
+  ),
+  [Column.TFA_OCELLUS_P3]: splitColumn(
+    'Ocellus - P3',
+    SplitType.TFA_OCELLUS_P3,
+    120,
+  ),
+  [Column.TFA_OCELLUS_P4]: splitColumn(
+    'Ocellus - P4',
+    SplitType.TFA_OCELLUS_P4,
+    120,
+  ),
+  [Column.TFA_OCELLUS_P3_START_HP_PERCENT]: {
+    name: 'P3 start HP',
+    fullName: 'Ocellus P3 start HP',
+    align: 'right',
+    renderer: (challenge) => {
+      const hpPercent = challenge.tfaStats?.ocellusP3StartHpPercent ?? null;
+      return hpPercent !== null ? `${hpPercent.toFixed(1)}%` : '-';
+    },
+    field: 'tfa:ocellusP3StartHpPercent',
+    sortable: true,
+    aggregate: { renderer: (value) => `${aggregateNumber(value)}%` },
+    toggleFields: includeStats,
+  },
+  [Column.TFA_OCELLUS_P3_UNTETHER_COUNT]: {
+    name: 'Untether count',
+    fullName: 'Ocellus untether count',
+    align: 'right',
+    renderer: (challenge) => challenge.tfaStats?.ocellusP3UntetherCount ?? '-',
+    field: 'tfa:ocellusP3UntetherCount',
+    sortable: true,
+    aggregate: { renderer: aggregateNumber },
+    toggleFields: includeStats,
+  },
+  [Column.TFA_OCELLUS_P4_MELEE_PHASES]: {
+    name: 'P4 melee phases',
+    fullName: 'Ocellus P4 melee phases',
+    align: 'right',
+    renderer: (challenge) => challenge.tfaStats?.ocellusP4MeleePhases ?? '-',
+    field: 'tfa:ocellusP4MeleePhases',
+    sortable: true,
+    aggregate: { renderer: aggregateNumber },
+    toggleFields: includeStats,
+  },
 };
 
 type ContextMenu = {

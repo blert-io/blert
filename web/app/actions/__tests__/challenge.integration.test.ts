@@ -1599,6 +1599,94 @@ describe('challenges', () => {
       });
     });
 
+    describe('tfa ocellus stat filters', () => {
+      const WITH_UNTETHER = 'e4e4e4e4-e4e4-e4e4-e4e4-e4e4e4e4e4e4';
+      const WITHOUT_UNTETHER = 'e5e5e5e5-e5e5-e5e5-e5e5-e5e5e5e5e5e5';
+      const XARTH = 'e6e6e6e6-e6e6-e6e6-e6e6-e6e6e6e6e6e6';
+
+      beforeEach(async () => {
+        const raids = [
+          [WITH_UNTETHER, 0b100, 62.5, 1, 2],
+          [WITHOUT_UNTETHER, 0b100, 91.25, 0, 0],
+          [XARTH, 0b000, null, null, null],
+        ] as const;
+
+        const rows = await sql`
+          INSERT INTO challenges ${sql(
+            raids.map(([uuid], i) => ({
+              session_id: sessionId,
+              uuid,
+              type: ChallengeType.TFA,
+              status: ChallengeStatus.COMPLETED,
+              stage: Stage.TFA_OCELLUS,
+              start_time: new Date(`2026-12-15T${14 + i}:00:00Z`),
+              scale: 4,
+            })),
+            [
+              'session_id',
+              'uuid',
+              'type',
+              'status',
+              'stage',
+              'start_time',
+              'scale',
+            ],
+          )} RETURNING id
+        `;
+
+        await sql`
+          INSERT INTO tfa_challenge_stats ${sql(
+            raids.map(
+              (
+                [, route, p3StartHpPercent, p3UntetherCount, p4MeleePhases],
+                i,
+              ) => ({
+                challenge_id: rows[i].id,
+                route,
+                ocellus_p3_start_hp_percent: p3StartHpPercent,
+                ocellus_p3_untether_count: p3UntetherCount,
+                ocellus_p4_melee_phases: p4MeleePhases,
+              }),
+            ),
+            [
+              'challenge_id',
+              'route',
+              'ocellus_p3_start_hp_percent',
+              'ocellus_p3_untether_count',
+              'ocellus_p4_melee_phases',
+            ],
+          )}
+        `;
+      });
+
+      it('matches raids by each ocellus stat', async () => {
+        const [p3StartHp] = await findChallenges(10, {
+          tfa: { ocellusP3StartHpPercent: ['<', 70] },
+        });
+        expect(p3StartHp.map((c) => c.uuid)).toEqual([WITH_UNTETHER]);
+
+        const [untethers] = await findChallenges(10, {
+          tfa: { ocellusP3UntetherCount: ['==', 1] },
+        });
+        expect(untethers.map((c) => c.uuid)).toEqual([WITH_UNTETHER]);
+
+        const [meleePhases] = await findChallenges(10, {
+          tfa: { ocellusP4MeleePhases: ['==', 2] },
+        });
+        expect(meleePhases.map((c) => c.uuid)).toEqual([WITH_UNTETHER]);
+      });
+
+      it('excludes raids without ocellus stats', async () => {
+        const [challenges] = await findChallenges(10, {
+          tfa: { ocellusP3UntetherCount: ['>=', 0] },
+        });
+        expect(challenges.map((c) => c.uuid).sort()).toEqual([
+          WITH_UNTETHER,
+          WITHOUT_UNTETHER,
+        ]);
+      });
+    });
+
     describe('colosseum handicap filters', () => {
       // dddd: bees III, quartet
       // ffff: quartet, doom I

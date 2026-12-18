@@ -719,6 +719,36 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
           },
         ],
       },
+      {
+        label: 'Ocellus',
+        subMenu: [
+          {
+            label: 'P3 start HP%',
+            value: def('Ocellus P3 start HP%', {
+              path: 'tfa.ocellusP3StartHpPercent',
+              inputKind: 'percent',
+              min: 0,
+              max: 100,
+            }).id,
+          },
+          {
+            label: 'Untether count',
+            value: def('Ocellus untether count', {
+              path: 'tfa.ocellusP3UntetherCount',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+          {
+            label: 'P4 melee phases',
+            value: def('Ocellus P4 melee phases', {
+              path: 'tfa.ocellusP4MeleePhases',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+        ],
+      },
     ],
   },
   {
@@ -979,6 +1009,42 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
               {
                 label: 'Room time',
                 value: s('Ocellus room', SplitType.TFA_OCELLUS).id,
+              },
+              {
+                label: 'P1 time',
+                value: s('Ocellus P1', SplitType.TFA_OCELLUS_P1).id,
+              },
+              {
+                label: 'P2 end',
+                value: s('Ocellus P2 end', SplitType.TFA_OCELLUS_P2_END).id,
+              },
+              {
+                label: 'P3 end',
+                value: s('Ocellus P3 end', SplitType.TFA_OCELLUS_P3_END).id,
+              },
+              {
+                label: 'P2 time',
+                value: s('Ocellus P2', SplitType.TFA_OCELLUS_P2).id,
+              },
+              {
+                label: 'P3 Q1 time',
+                value: s('Ocellus P3 Q1', SplitType.TFA_OCELLUS_P3Q1).id,
+              },
+              {
+                label: 'P3 Q2 time',
+                value: s('Ocellus P3 Q2', SplitType.TFA_OCELLUS_P3Q2).id,
+              },
+              {
+                label: 'P3 Q3 time',
+                value: s('Ocellus P3 Q3', SplitType.TFA_OCELLUS_P3Q3).id,
+              },
+              {
+                label: 'P3 time',
+                value: s('Ocellus P3', SplitType.TFA_OCELLUS_P3).id,
+              },
+              {
+                label: 'P4 time',
+                value: s('Ocellus P4', SplitType.TFA_OCELLUS_P4).id,
               },
             ],
           },

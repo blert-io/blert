@@ -49,7 +49,7 @@ function processNpcTick(
     .filter((event) => event.npc.roomId === roomId);
 
   if (eventsForThisNpc.length > 0) {
-    const { mokhaiotl, guardian, moia } = eventsForThisNpc[0].npc;
+    const { mokhaiotl, guardian, moia, ocellus } = eventsForThisNpc[0].npc;
     let properties: NpcProperties;
     if (mokhaiotl !== undefined) {
       properties = { type: RoomNpcType.MOKHAIOTL, value: mokhaiotl };
@@ -57,6 +57,8 @@ function processNpcTick(
       properties = { type: RoomNpcType.GUARDIAN, value: guardian };
     } else if (moia !== undefined) {
       properties = { type: RoomNpcType.MOIA, value: moia };
+    } else if (ocellus !== undefined) {
+      properties = { type: RoomNpcType.OCELLUS, value: ocellus };
     } else if (cursor.lastActiveTick !== -1) {
       properties = npc.stateByTick[cursor.lastActiveTick]!.properties;
     } else {

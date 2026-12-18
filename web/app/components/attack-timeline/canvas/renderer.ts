@@ -106,17 +106,18 @@ export function drawTimeline(
             isHovered,
             chartBg,
           );
-          drawCell(ctx, cellPos, cellSize, style);
-
           const npcLabel = display.getNpcLabel(rowId, tick);
           const externalStates = data.stateProvider?.(tick, rowId) ?? [];
 
-          pending ||= drawNpcCell(ctx, cellPos, cellSize, imageCache, {
-            cell,
-            npcLabel,
-            externalStates,
-            palette,
-          });
+          const cellPending = drawCell(ctx, cellPos, cellSize, style, () =>
+            drawNpcCell(ctx, cellPos, cellSize, imageCache, {
+              cell,
+              npcLabel,
+              externalStates,
+              palette,
+            }),
+          );
+          pending ||= cellPending;
         } else {
           // Player cell.
           const state = resolver.getPlayerState(rowId, tick);
@@ -162,19 +163,20 @@ export function drawTimeline(
             isHovered,
             chartBg,
           );
-          drawCell(ctx, cellPos, cellSize, style);
-
           const externalStates = data.stateProvider?.(tick, rowId) ?? [];
 
-          pending ||= drawPlayerCell(ctx, cellPos, cellSize, imageCache, {
-            actions: cell?.actions ?? [],
-            diedThisTick,
-            blunder: evaluation.blunder ?? false,
-            externalStates,
-            letterMode: data.letterMode,
-            showInventoryTags: data.showInventoryTags,
-            palette,
-          });
+          const cellPending = drawCell(ctx, cellPos, cellSize, style, () =>
+            drawPlayerCell(ctx, cellPos, cellSize, imageCache, {
+              actions: cell?.actions ?? [],
+              diedThisTick,
+              blunder: evaluation.blunder ?? false,
+              externalStates,
+              letterMode: data.letterMode,
+              showInventoryTags: data.showInventoryTags,
+              palette,
+            }),
+          );
+          pending ||= cellPending;
         }
       } else {
         // For custom rows, only draw the background, highlighting cells if they

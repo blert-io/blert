@@ -7,7 +7,7 @@ import {
 import { Npc, NpcAttack } from '@blert/common';
 
 import { bcfToNpcAttack } from './attack-metadata';
-import { BackgroundColor, ChartColor, TimelineSplit } from './types';
+import { BackgroundColor, ChartColor } from './types';
 
 const BLOAT_DOWN_TICKS = 32;
 
@@ -77,6 +77,24 @@ const RELEVANT_NPC_PHASE_SPLIT_NAMES: Record<string, string> = {
 
   TFA_MOIA_ENRAGE: 'Enrage',
   TFA_MOIA_CHANT: 'Chant',
+
+  TFA_OCELLUS_P1_END: 'P1 End',
+  TFA_OCELLUS_P2: 'P2',
+  TFA_OCELLUS_P2_END: 'P2 End',
+  TFA_OCELLUS_P3_QUADRANT_1_START: 'P3 Q1',
+  TFA_OCELLUS_P3_QUADRANT_1_END: 'P3 Q1 End',
+  TFA_OCELLUS_P3_QUADRANT_2_START: 'P3 Q2',
+  TFA_OCELLUS_P3_QUADRANT_2_END: 'P3 Q2 End',
+  TFA_OCELLUS_P3_QUADRANT_3_START: 'P3 Q3',
+  TFA_OCELLUS_P3_QUADRANT_3_END: 'P3 Q3 End',
+  TFA_OCELLUS_P4: 'P4',
+};
+
+/** A split that gets shown on the timeline. */
+export type TimelineDisplaySplit = {
+  tick: number;
+  splitName: string;
+  phaseType?: string;
 };
 
 /**
@@ -89,7 +107,7 @@ export class TimelineDisplay {
   private readonly resolver: BCFResolver;
   private readonly backgroundColors: BackgroundColor[];
   private readonly npcLabels: Map<string, string>;
-  private readonly splits: Map<number, TimelineSplit>;
+  private readonly splits: Map<number, TimelineDisplaySplit>;
 
   constructor(resolver: BCFResolver) {
     this.resolver = resolver;
@@ -125,7 +143,7 @@ export class TimelineDisplay {
   }
 
   /** Returns every timeline split, ordered by tick. */
-  getSplits(): TimelineSplit[] {
+  getSplits(): TimelineDisplaySplit[] {
     return Array.from(this.splits.values()).sort((a, b) => a.tick - b.tick);
   }
 
@@ -264,6 +282,7 @@ export class TimelineDisplay {
       case NpcAttack.TOB_VERZIK_P2_ZAP:
       case NpcAttack.TOB_VERZIK_P2_PURPLE:
       case NpcAttack.TOB_VERZIK_P2_MAGE:
+      case NpcAttack.TFA_OCELLUS_P3_SLASH:
         this.backgroundColors.push({
           startTick: tick - 1,
           endTick: tick - 1,
