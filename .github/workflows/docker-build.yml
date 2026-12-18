@@ -118,6 +118,19 @@ jobs:
           tag="$(printf '%s\n' "${{ steps.meta.outputs.tags }}" | head -n 1)"
           docker run --rm "$tag" challenge-harder --help
 
+      # The web image reads its models from web/resources/model_names.json, so
+      # they must be in the bucket before the image can be deployed.
+      - name: Upload models
+        if: matrix.service == 'web' && github.event_name != 'pull_request'
+        env:
+          MODELS_BUCKET: blert-sprites
+          S3_ENDPOINT_URL: https://nyc3.digitaloceanspaces.com
+          AWS_ACCESS_KEY_ID: ${{ secrets.SPRITES_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SPRITES_SECRET_ACCESS_KEY }}
+        run: >-
+          scripts/ci/upload-models.sh
+          web/public/models web/resources/model_names.json
+
       - name: Push
         if: github.event_name != 'pull_request'
         uses: docker/build-push-action@v7

@@ -28,6 +28,7 @@ import {
 } from '@/components/map-renderer';
 import { EnhancedRoomNpc, PlayerStateMap } from '@/utils/boss-room-state';
 import { centerOf, pseudoRandomQuarterTurns } from '@/utils/coords';
+import { getModelUrl } from '@/utils/model';
 
 const DUST_SHEET: SpriteSheet = {
   url: '/images/objects/bork-dust.webp',
@@ -149,7 +150,7 @@ export const BORK_STUN: SpriteSheetAnimation = {
 };
 
 const SMORKS_RANGED: ProjectileDefinition = {
-  modelUrl: '/models/smorks-ranged.glb',
+  modelUrl: getModelUrl('tfa/bork/smorks-ranged.glb'),
   startHeight: 270,
   endHeight: 100,
   slope: 20,
@@ -157,7 +158,7 @@ const SMORKS_RANGED: ProjectileDefinition = {
 };
 
 const SMORKS_MAGIC: ProjectileDefinition = {
-  modelUrl: '/models/smorks-magic.glb',
+  modelUrl: getModelUrl('tfa/bork/smorks-magic.glb'),
   startHeight: 270,
   endHeight: 100,
   slope: 20,
@@ -170,7 +171,7 @@ const CANNON_AUTOS = new Map([
 ]);
 
 const CANNONBALL: ProjectileDefinition = {
-  modelUrl: '/models/smorks-cannonball.glb',
+  modelUrl: getModelUrl('tfa/bork/smorks-cannonball.glb'),
   startHeight: 270,
   endHeight: 0,
   slope: 30,
@@ -179,7 +180,7 @@ const CANNONBALL: ProjectileDefinition = {
 const CANNONBALL_LAUNCH_CYCLE = 15;
 
 const SMORKS_NAPALM: ProjectileDefinition = {
-  modelUrl: '/models/smorks-napalm.glb',
+  modelUrl: getModelUrl('tfa/bork/smorks-napalm.glb'),
   startHeight: 270,
   endHeight: 0,
   slope: 30,

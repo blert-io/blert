@@ -15,8 +15,10 @@
   ],
   "scripts": {
     "check:deps": "node scripts/ci/check-peer-ranges.mjs",
+    "check:models": "scripts/ci/upload-models.sh --check-manifest web/public/models web/resources/model_names.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
+    "models:manifest": "scripts/ci/upload-models.sh --refresh-manifest web/public/models web/resources/model_names.json",
     "postinstall": "patch-package"
   },
   "devDependencies": {

@@ -21,6 +21,7 @@ import {
   useSheetTexture,
 } from '@/components/map-renderer';
 import { pseudoRandomQuarterTurns } from '@/utils/coords';
+import { getModelUrl } from '@/utils/model';
 
 export enum ExhumedState {
   RISING,
@@ -50,7 +51,7 @@ const POISON_COLOR = '#c7e917';
 const DANGER_COLOR = '#ef4444';
 
 export const ACID_BALL_FROM_XARPUS: ProjectileDefinition = {
-  modelUrl: '/models/xarpus-acid-ball.glb',
+  modelUrl: getModelUrl('tob/xarpus/acid-ball.glb'),
   startHeight: 400,
   endHeight: 0,
   slope: 16,
@@ -58,7 +59,7 @@ export const ACID_BALL_FROM_XARPUS: ProjectileDefinition = {
 };
 
 export const ACID_BALL_FROM_BOUNCE: ProjectileDefinition = {
-  modelUrl: '/models/xarpus-acid-ball.glb',
+  modelUrl: getModelUrl('tob/xarpus/acid-ball.glb'),
   startHeight: 0,
   endHeight: 0,
   slope: 45,
@@ -66,7 +67,7 @@ export const ACID_BALL_FROM_BOUNCE: ProjectileDefinition = {
 };
 
 export const POISON_BALL: ProjectileDefinition = {
-  modelUrl: '/models/xarpus-poison-ball.glb',
+  modelUrl: getModelUrl('tob/xarpus/poison-ball.glb'),
   startHeight: 0,
   endHeight: 270,
   slope: 50,
