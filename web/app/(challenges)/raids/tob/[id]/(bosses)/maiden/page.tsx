@@ -344,11 +344,14 @@ export default function Maiden() {
         (coords) =>
           new ObjectEntity(
             coords,
-            '/images/objects/maiden-blood-splat.png',
+            {
+              kind: 'image',
+              url: '/images/objects/maiden-blood-splat.png',
+              layFlat: true,
+            },
             'Blood Splat',
             1,
             BLOOD_SPLAT_COLOR,
-            true,
           ),
       ),
     );

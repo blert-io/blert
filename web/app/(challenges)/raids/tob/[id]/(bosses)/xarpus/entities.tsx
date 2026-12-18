@@ -1,10 +1,11 @@
 import { Coords } from '@blert/common';
-import { useTexture, Text, Billboard, Line } from '@react-three/drei';
+import { useTexture, Text, Billboard } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef, Suspense } from 'react';
 import * as THREE from 'three';
 
 import {
+  AreaEntity,
   cellAt,
   CustomEntity,
   CYCLES_PER_TICK,
@@ -33,11 +34,6 @@ export type ExhumedData = {
   healCount: number;
 };
 
-export type DangerQuadrantData = {
-  from: Coords;
-  to: Coords;
-};
-
 export type AcidSplashData = {
   position: Coords;
   tick: number;
@@ -52,7 +48,6 @@ export type AcidPoolData = {
 
 const POISON_COLOR = '#c7e917';
 const DANGER_COLOR = '#ef4444';
-const DANGER_QUADRANT_HEIGHT = 0.0005;
 
 export const ACID_BALL_FROM_XARPUS: ProjectileDefinition = {
   modelUrl: '/models/xarpus-acid-ball.glb',
@@ -131,19 +126,15 @@ export class ExhumedEntity extends CustomEntity<ExhumedData> {
   }
 }
 
-export class DangerQuadrantEntity extends CustomEntity<DangerQuadrantData> {
+export class DangerQuadrantEntity extends AreaEntity {
   constructor(center: Coords, corner: Coords) {
     super(
-      'Danger Quadrant',
-      1,
-      DangerQuadrantRenderer,
+      { x: center.x + 0.5, y: center.y + 0.5 },
       {
-        from: { x: center.x + 0.5, y: center.y + 0.5 },
-        to: {
-          x: corner.x + 0.5 + Math.sign(corner.x - center.x) / 2,
-          y: corner.y + 0.5 + Math.sign(corner.y - center.y) / 2,
-        },
+        x: corner.x + 0.5 + Math.sign(corner.x - center.x) / 2,
+        y: corner.y + 0.5 + Math.sign(corner.y - center.y) / 2,
       },
+      DANGER_COLOR,
       'danger-quadrant',
     );
   }
@@ -347,52 +338,6 @@ function ExhumedRenderer({ entity }: { entity: CustomEntity<ExhumedData> }) {
           )}
         </Billboard>
       )}
-    </group>
-  );
-}
-
-function DangerQuadrantRenderer({
-  entity,
-}: {
-  entity: CustomEntity<DangerQuadrantData>;
-}) {
-  const { from, to } = entity.data;
-  const outline: [number, number, number][] = [
-    [from.x, DANGER_QUADRANT_HEIGHT, -from.y],
-    [to.x, DANGER_QUADRANT_HEIGHT, -from.y],
-    [to.x, DANGER_QUADRANT_HEIGHT, -to.y],
-    [from.x, DANGER_QUADRANT_HEIGHT, -to.y],
-    [from.x, DANGER_QUADRANT_HEIGHT, -from.y],
-  ];
-
-  return (
-    <group>
-      <mesh
-        position={[
-          (from.x + to.x) / 2,
-          DANGER_QUADRANT_HEIGHT,
-          -(from.y + to.y) / 2,
-        ]}
-        rotation={[-Math.PI / 2, 0, 0]}
-      >
-        <planeGeometry
-          args={[Math.abs(to.x - from.x), Math.abs(to.y - from.y)]}
-        />
-        <meshBasicMaterial
-          color={DANGER_COLOR}
-          transparent
-          opacity={0.11}
-          depthWrite={false}
-        />
-      </mesh>
-      <Line
-        points={outline}
-        color={DANGER_COLOR}
-        lineWidth={2}
-        transparent
-        opacity={0.34}
-        depthWrite={false}
-      />
     </group>
   );
 }

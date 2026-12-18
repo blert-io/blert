@@ -381,11 +381,8 @@ export default function VerzikPage() {
         entities.push(
           new ObjectEntity(
             dawnState.position,
-            getItemImageUrl(22516),
+            { kind: 'image', url: getItemImageUrl(22516), layFlat: true },
             'Dawnbringer',
-            1,
-            undefined,
-            true,
           ),
         );
       }
@@ -398,11 +395,12 @@ export default function VerzikPage() {
           entities.push(
             new ObjectEntity(
               yellow,
-              '/images/objects/verzik-yellow-pool.png',
+              {
+                kind: 'image',
+                url: '/images/objects/verzik-yellow-pool.png',
+                layFlat: true,
+              },
               'Verzik yellow pool',
-              1,
-              undefined,
-              true,
             ),
           );
         }
