@@ -80,6 +80,9 @@ export type TfaChallengeStats = {
   xarthCorpsesDoused: number | null;
   xarthP2Blasts: number | null;
   ocellusDeaths: number | null;
+  ocellusP3StartHpPercent: number | null;
+  ocellusP3UntetherCount: number | null;
+  ocellusP4MeleePhases: number | null;
 };
 
 export type SpawnedNpc = Coords & {
@@ -505,6 +508,7 @@ export enum RoomNpcType {
   BORK = 18,
   SMORKS = 19,
   MOIA = 20,
+  OCELLUS = 23,
 }
 
 export interface RoomNpc {
@@ -877,6 +881,25 @@ export enum NpcAttack {
   TFA_XARTH_BLAST = NpcAttackProto.TFA_XARTH_BLAST,
   TFA_XARTH_CORPSE = NpcAttackProto.TFA_XARTH_CORPSE,
 
+  TFA_OCELLUS_P1_MAGE = NpcAttackProto.TFA_OCELLUS_P1_MAGE,
+  TFA_OCELLUS_P1_RANGE = NpcAttackProto.TFA_OCELLUS_P1_RANGE,
+  TFA_OCELLUS_P1_VINE = NpcAttackProto.TFA_OCELLUS_P1_VINE,
+  TFA_OCELLUS_P1_SLAM = NpcAttackProto.TFA_OCELLUS_P1_SLAM,
+  TFA_OCELLUS_P1_UNLEASH = NpcAttackProto.TFA_OCELLUS_P1_UNLEASH,
+  TFA_OCELLUS_P2_PORTALS = NpcAttackProto.TFA_OCELLUS_P2_PORTALS,
+  TFA_OCELLUS_P3_MELEE = NpcAttackProto.TFA_OCELLUS_P3_MELEE,
+  TFA_OCELLUS_P3_MAGE = NpcAttackProto.TFA_OCELLUS_P3_MAGE,
+  TFA_OCELLUS_P3_SLASH = NpcAttackProto.TFA_OCELLUS_P3_SLASH,
+  TFA_OCELLUS_P3_PARRY = NpcAttackProto.TFA_OCELLUS_P3_PARRY,
+  TFA_OCELLUS_P3_INSOLENCE = NpcAttackProto.TFA_OCELLUS_P3_INSOLENCE,
+  TFA_OCELLUS_P3_UNTETHER = NpcAttackProto.TFA_OCELLUS_P3_UNTETHER,
+  TFA_OCELLUS_P3_UNTETHER_POOL = NpcAttackProto.TFA_OCELLUS_P3_UNTETHER_POOL,
+  TFA_OCELLUS_P3_UNTETHER_OUT = NpcAttackProto.TFA_OCELLUS_P3_UNTETHER_OUT,
+  TFA_OCELLUS_P3_UNTETHER_UNDER = NpcAttackProto.TFA_OCELLUS_P3_UNTETHER_UNDER,
+  TFA_OCELLUS_P4_MAGE = NpcAttackProto.TFA_OCELLUS_P4_MAGE,
+  TFA_OCELLUS_P4_RANGE = NpcAttackProto.TFA_OCELLUS_P4_RANGE,
+  TFA_OCELLUS_P4_MELEE = NpcAttackProto.TFA_OCELLUS_P4_MELEE,
+
   MOKHAIOTL_AUTO = NpcAttackProto.MOKHAIOTL_AUTO,
   MOKHAIOTL_RANGED_AUTO = NpcAttackProto.MOKHAIOTL_RANGED_AUTO,
   MOKHAIOTL_MAGE_AUTO = NpcAttackProto.MOKHAIOTL_MAGE_AUTO,
@@ -1008,6 +1031,35 @@ export enum BorkSpeed {
   FASTER = EventProto.BorkSpeed.BORK_FASTER,
   FASTEST = EventProto.BorkSpeed.BORK_FASTEST,
   ENRAGE = EventProto.BorkSpeed.BORK_ENRAGE,
+}
+
+export enum OcellusPhase {
+  UNKNOWN = EventProto.OcellusPhase.OCELLUS_UNKNOWN,
+  P1 = EventProto.OcellusPhase.OCELLUS_P1,
+  P1_END = EventProto.OcellusPhase.OCELLUS_P1_END,
+  P2 = EventProto.OcellusPhase.OCELLUS_P2,
+  P2_END = EventProto.OcellusPhase.OCELLUS_P2_END,
+  P3_QUADRANT_START = EventProto.OcellusPhase.OCELLUS_P3_QUADRANT_START,
+  P3_QUADRANT_END = EventProto.OcellusPhase.OCELLUS_P3_QUADRANT_END,
+  P4 = EventProto.OcellusPhase.OCELLUS_P4,
+}
+
+export enum Direction {
+  NORTH = EventProto.TfaOcellusVine.Direction.NORTH,
+  NORTHEAST = EventProto.TfaOcellusVine.Direction.NORTHEAST,
+  EAST = EventProto.TfaOcellusVine.Direction.EAST,
+  SOUTHEAST = EventProto.TfaOcellusVine.Direction.SOUTHEAST,
+  SOUTH = EventProto.TfaOcellusVine.Direction.SOUTH,
+  SOUTHWEST = EventProto.TfaOcellusVine.Direction.SOUTHWEST,
+  WEST = EventProto.TfaOcellusVine.Direction.WEST,
+  NORTHWEST = EventProto.TfaOcellusVine.Direction.NORTHWEST,
+}
+
+export enum OcellusCenser {
+  BANDOSIAN = EventProto.TfaOcellusCenser.Censer.BANDOSIAN,
+  ARMADYLEAN = EventProto.TfaOcellusCenser.Censer.ARMADYLEAN,
+  ZAROSIAN = EventProto.TfaOcellusCenser.Censer.ZAROSIAN,
+  SARADOMIN = EventProto.TfaOcellusCenser.Censer.SARADOMIN,
 }
 
 export enum EquipmentSlot {

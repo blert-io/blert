@@ -29,6 +29,20 @@ pub enum ObjectKind {
     XarthBlastFull,
     XarthBlastPartial,
     XarthFire,
+
+    OcellusBandosianCenser,
+    OcellusBandosianCenserInactive,
+    OcellusArmadyleanCenser,
+    OcellusArmadyleanCenserInactive,
+    OcellusZarosianCenser,
+    OcellusZarosianCenserInactive,
+    OcellusSaradominCenser,
+    OcellusSaradominCenserInactive,
+    OcellusTeleport,
+    OcellusPool,
+    OcellusVoid,
+    OcellusDebris,
+    OcellusCrack,
 }
 
 /// The set of objects present in the world on a tick.

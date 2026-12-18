@@ -11,7 +11,6 @@ use crate::{NpcAttack, Recording, SkillLevel, Source, TickState, npc};
 
 use super::{
     HitpointsVarbits, InterpretContext, Interpreter, ObjectDef, RawNpc, SPOT_ANIMS_PLUGIN_VERSION,
-    SpotAnimPlacement,
 };
 
 const BORK_HITPOINTS_VARBIT: u32 = 6099;
@@ -124,7 +123,7 @@ impl<'a> BorkInterpreter<'a> {
             && self.ctx.config_version >= DUST_CONFIG_VERSION
             && let Some(next_state) = next_state
         {
-            next_state.raw_spot_anims.contains_key(&DUST_SPOT_ANIM)
+            next_state.raw_spot_anims.contains([DUST_SPOT_ANIM])
         } else {
             matches!(tick - raw.animation_start_tick, Ticks(0 | 3))
         }
@@ -333,15 +332,7 @@ impl<'a> BorkInterpreter<'a> {
         state.objects.insert(
             ObjectKind::BorkDust,
             Source::Client(self.ctx.client_id),
-            state
-                .raw_spot_anims
-                .get(&DUST_SPOT_ANIM)
-                .into_iter()
-                .flatten()
-                .filter_map(|spot_anim| match spot_anim.placement {
-                    SpotAnimPlacement::Tile(point) => Some(point),
-                    SpotAnimPlacement::Actor(_) => None,
-                }),
+            state.raw_spot_anims.tiles_of([DUST_SPOT_ANIM]),
         );
 
         state.objects.clear(ObjectKind::BorkNapalm);

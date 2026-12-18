@@ -201,7 +201,7 @@ mod tests {
     use crate::objects::TickObjects;
     use crate::prayer::{PrayerBook, PrayerSet};
     use crate::skill::SkillLevel;
-    use crate::timeline::interpret::{RawObjects, Vars};
+    use crate::timeline::interpret::{RawObjects, RawSpotAnims, Vars};
     use crate::{ClientId, NpcAttack, Point, Rect, Source};
 
     #[test]
@@ -230,7 +230,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -265,7 +265,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -349,7 +349,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -377,7 +377,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: vec![Event::recorded(
                     ClientId(14),
@@ -431,7 +431,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: vec![Event::recorded(
                     ClientId(1),
@@ -453,7 +453,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: vec![Event::recorded(
                     ClientId(1),

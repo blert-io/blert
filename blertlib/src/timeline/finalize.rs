@@ -1,17 +1,21 @@
 //! Conversions from working state to a complete timeline.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-use crate::actor::{Guardian, Moia, NpcProperties, PartyIndex, RoomId, Rsn};
+use crate::actor::{Guardian, Moia, NpcProperties, OcellusProperties, PartyIndex, RoomId, Rsn};
 use crate::event::{
-    BorkSpeed, Event, EventKind, Exhumed, GuardianShrooms, NyloWave, Shroom, ShroomState,
-    XarpusExhumedEvent, XarpusExhumes, XarthBlast, XarthBombs, XarthFires,
+    BorkSpeed, Event, EventKind, Exhumed, GuardianShrooms, NyloWave, OcellusPhase,
+    OcellusUnleashStacks, Shroom, ShroomState, XarpusExhumedEvent, XarpusExhumes, XarthBombs,
 };
 use crate::objects::ObjectKind;
 use crate::tick::{Tick, Ticks};
 use crate::{ChallengeMode, NpcAttack, Point, SkillLevel, Stage, npc};
 
 use super::{RawActor, StageData, StageNpc, TickState, Timeline, XarpusExhumed};
+
+/// List of NPC IDs which to remove from the finalized timeline, typically
+/// because they only exist to assist in interpretation of the stage.
+const NPCS_TO_EXCLUDE: [u32; 1] = [npc::id::OCELLUS_LANE];
 
 struct FinalizeContext<'a> {
     party: &'a [Rsn],
@@ -60,7 +64,10 @@ impl TimelineFinalizer {
             Stage::TfaGuardian => finalizers.push(Box::new(GuardianFinalizer::default())),
             Stage::TfaBork => finalizers.push(Box::new(BorkFinalizer::default())),
             Stage::TfaMoia => finalizers.push(Box::new(MoiaFinalizer::new(&timeline.states))),
-            Stage::TfaXarth => finalizers.push(Box::new(XarthFinalizer::default())),
+            Stage::TfaXarth => finalizers.push(Box::new(XarthFinalizer)),
+            Stage::TfaOcellus => {
+                finalizers.push(Box::new(OcellusFinalizer::new(&timeline.states)));
+            }
             _ => {}
         }
         Self {
@@ -105,6 +112,9 @@ impl TimelineFinalizer {
 
         for (tick, state) in self.start.through(end).zip(states) {
             if let Some(state) = state {
+                state
+                    .npcs
+                    .retain(|_, npc| !NPCS_TO_EXCLUDE.contains(&npc.id));
                 for &room_id in state.npcs.keys() {
                     timeline.npcs.entry(room_id).or_insert(StageNpc {
                         spawn: tick,
@@ -858,10 +868,7 @@ impl Finalizer for MoiaFinalizer {
     }
 }
 
-#[derive(Default)]
-struct XarthFinalizer {
-    fires: BTreeSet<Point>,
-}
+struct XarthFinalizer;
 
 impl XarthFinalizer {
     const BOMB_PROJECTILE: u32 = 4378;
@@ -870,9 +877,6 @@ impl XarthFinalizer {
 
 impl Finalizer for XarthFinalizer {
     fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
-        if let Some(state) = history.iter().rev().flatten().next() {
-            self.fires = state.objects.iter_of(ObjectKind::XarthFire).collect();
-        }
         Tick::from_usize(history.len())
     }
 
@@ -880,39 +884,6 @@ impl Finalizer for XarthFinalizer {
         let Some(state) = state else {
             return;
         };
-
-        let full = state
-            .objects
-            .iter_of(ObjectKind::XarthBlastFull)
-            .collect::<Vec<_>>();
-        let partial = state
-            .objects
-            .iter_of(ObjectKind::XarthBlastPartial)
-            .collect::<Vec<_>>();
-        if !full.is_empty() || !partial.is_empty() {
-            state
-                .events
-                .push(Event::synthetic(EventKind::XarthBlast(XarthBlast {
-                    full,
-                    partial,
-                })));
-        }
-
-        let fires = state
-            .objects
-            .iter_of(ObjectKind::XarthFire)
-            .collect::<BTreeSet<_>>();
-        let added = fires.difference(&self.fires).copied().collect::<Vec<_>>();
-        let removed = self.fires.difference(&fires).copied().collect::<Vec<_>>();
-        if !added.is_empty() || !removed.is_empty() {
-            state
-                .events
-                .push(Event::synthetic(EventKind::XarthFires(XarthFires {
-                    added,
-                    removed,
-                })));
-        }
-        self.fires = fires;
 
         let leaks = state
             .npcs
@@ -955,5 +926,74 @@ impl Finalizer for XarthFinalizer {
                     .collect(),
                 landing_tick,
             })));
+    }
+}
+
+struct OcellusFinalizer {
+    unleash_stacks: BTreeMap<Tick, OcellusUnleashStacks>,
+}
+
+impl OcellusFinalizer {
+    /// Number of ticks before the unleash attack that the final charge count
+    /// is reflected in the varbit.
+    const CHARGE_TICKS_BEFORE_UNLEASH: Ticks = Ticks(3);
+
+    fn new(states: &[Option<TickState>]) -> Self {
+        let mut unleash_stacks = BTreeMap::new();
+        let recorded_states = states
+            .iter()
+            .enumerate()
+            .filter_map(|(tick, state)| Some((Tick::from_usize(tick), state.as_ref()?)));
+        for (tick, state) in recorded_states {
+            let p1_ended = state.events.iter().any(|event| {
+                matches!(event.kind, EventKind::OcellusPhase(phase) if phase != OcellusPhase::P1)
+            });
+            if p1_ended {
+                break;
+            }
+
+            let unleash_attacked = state.events.iter().any(|event| {
+                matches!(
+                    &event.kind,
+                    EventKind::NpcAttack(attack) if attack.attack == NpcAttack::TfaOcellusP1Unleash
+                )
+            });
+            if !unleash_attacked {
+                continue;
+            }
+
+            let Some(charge_tick) = tick.checked_sub(Self::CHARGE_TICKS_BEFORE_UNLEASH) else {
+                continue;
+            };
+
+            let charge = states[charge_tick.as_usize()].as_ref().and_then(|state| {
+                state.npcs.values().find_map(|npc| match npc.properties {
+                    Some(NpcProperties::Ocellus(OcellusProperties::P1 { charge })) => charge,
+                    _ => None,
+                })
+            });
+            if let Some(charge) = charge {
+                unleash_stacks.insert(tick, OcellusUnleashStacks::from_varbit(charge));
+            }
+        }
+        Self { unleash_stacks }
+    }
+}
+
+impl Finalizer for OcellusFinalizer {
+    fn initialize(&mut self, history: &[Option<TickState>]) -> Tick {
+        Tick::from_usize(history.len())
+    }
+
+    fn tick(&mut self, _ctx: &FinalizeContext, tick: Tick, state: &mut Option<TickState>) {
+        let Some(state) = state else {
+            return;
+        };
+
+        if let Some(&stacks) = self.unleash_stacks.get(&tick) {
+            state
+                .events
+                .push(Event::synthetic(EventKind::OcellusUnleash(stacks)));
+        }
     }
 }

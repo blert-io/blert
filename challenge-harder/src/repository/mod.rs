@@ -157,6 +157,10 @@ impl DataRepository {
             if let Some(auto) = &mut event.tfa_bork_cannon_auto {
                 auto.targets.clear();
             }
+
+            if let Some(voids) = &mut event.tfa_ocellus_voids {
+                voids.targets.clear();
+            }
         }
 
         let contents = ChallengeEvents {
@@ -218,6 +222,16 @@ impl DataRepository {
                 && auto.targets.is_empty()
             {
                 auto.targets = auto
+                    .target_party_indices
+                    .iter()
+                    .map(|&index| party.get(index as usize).cloned().unwrap_or_default())
+                    .collect();
+            }
+
+            if let Some(voids) = &mut event.tfa_ocellus_voids
+                && voids.targets.is_empty()
+            {
+                voids.targets = voids
                     .target_party_indices
                     .iter()
                     .map(|&index| party.get(index as usize).cloned().unwrap_or_default())
@@ -401,6 +415,16 @@ mod tests {
                 }),
                 ..Default::default()
             },
+            Event {
+                r#type: event::Type::TfaOcellusVoids as i32,
+                stage: Stage::TfaOcellus as i32,
+                tick: 305,
+                tfa_ocellus_voids: Some(event::TfaOcellusVoids {
+                    targets: vec!["WWWWWWWWWWQQ".into()],
+                    target_party_indices: vec![1],
+                }),
+                ..Default::default()
+            },
         ]
     }
 
@@ -528,6 +552,16 @@ mod tests {
                     tfa_guardian_rocks: Some(event::TfaGuardianRocks {
                         targets: Vec::new(),
                         target_party_indices: vec![1, 0],
+                    }),
+                    ..Default::default()
+                },
+                Event {
+                    r#type: event::Type::TfaOcellusVoids as i32,
+                    stage: Stage::TfaOcellus as i32,
+                    tick: 305,
+                    tfa_ocellus_voids: Some(event::TfaOcellusVoids {
+                        targets: Vec::new(),
+                        target_party_indices: vec![1],
                     }),
                     ..Default::default()
                 },

@@ -1,10 +1,10 @@
 //! Encoding of a timeline to proto events.
 
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::actor::{Actor, DataSource, NpcProperties, NpcState, PartyIndex, PlayerState, RoomId};
-use crate::event::{EventKind, Maze, SolDust, XarpusSplatSource};
+use crate::event::{EventKind, Maze, OcellusCenser, OcellusPhase, SolDust, XarpusSplatSource};
 use crate::item::{EQUIPMENT_SLOTS, Item, ItemDelta, Slot};
 use crate::objects::{ObjectKind, TickObjects};
 use crate::tick::Tick;
@@ -36,7 +36,7 @@ impl<'a> Encoder<'a> {
             next: start,
             pending: Vec::new().into_iter(),
             players: vec![None; timeline.party.len()],
-            cooldowns: PlayerCooldowns::new(timeline.party.len()),
+            cooldowns: PlayerCooldowns::new(timeline.stage, timeline.party.len()),
             npcs: HashMap::new(),
             dead_players: HashSet::new(),
             stage: StageContext::new(timeline.stage),
@@ -209,132 +209,136 @@ impl<'a> Encoder<'a> {
                 .map_or(&empty, |previous| &previous.objects)
         };
 
-        let kinds = state.objects.kinds().chain(
-            previous
-                .kinds()
-                .filter(|&kind| !state.objects.contains_kind(kind)),
-        );
-        for kind in kinds {
-            let points = || {
-                state
-                    .objects
-                    .iter_of(kind)
-                    .map(proto::Coords::from)
-                    .collect::<Vec<_>>()
-            };
+        let current = &state.objects;
+        let points = |kind| {
+            current
+                .iter_of(kind)
+                .map(proto::Coords::from)
+                .collect::<Vec<_>>()
+        };
 
-            match kind {
-                ObjectKind::MaidenBloodSplats
-                | ObjectKind::SoteMazeTiles
-                | ObjectKind::VerzikYellows
-                | ObjectKind::MokhaiotlShockwave
-                | ObjectKind::BorkDust
-                    if !state.objects.contains_kind(kind) => {}
-                ObjectKind::MaidenBloodSplats => {
-                    let mut event =
-                        self.event(proto::event::Type::TobMaidenBloodSplats, tick, None);
-                    event.maiden_blood_splats = points();
-                    events.push(event);
+        let event_types_to_send = current
+            .kinds()
+            .chain(previous.kinds())
+            .filter_map(|kind| {
+                let (event_type, encoding) = object_encoding(kind)?;
+                let should_send = match encoding {
+                    ObjectEncoding::Snapshot => current.contains_kind(kind),
+                    ObjectEncoding::SnapshotOnChange | ObjectEncoding::Delta => {
+                        !current.iter_of(kind).eq(previous.iter_of(kind))
+                    }
+                };
+                should_send.then_some(event_type)
+            })
+            .collect::<BTreeSet<_>>();
+
+        for event_type in event_types_to_send {
+            let mut event = self.event(event_type, tick, None);
+            match event_type {
+                proto::event::Type::TobMaidenBloodSplats => {
+                    event.maiden_blood_splats = points(ObjectKind::MaidenBloodSplats);
                 }
-                ObjectKind::SoteMazeTiles => {
+                proto::event::Type::TobSoteMazePath => {
                     let StageContext::Sotetseg { maze: Some(maze) } = self.stage else {
                         continue;
                     };
                     let Point(maze_x, maze_y) = SOTETSEG_OVERWORLD_MAZE.point;
-                    let maze_tiles = state
-                        .objects
-                        .iter_of(kind)
+                    let maze_tiles = current
+                        .iter_of(ObjectKind::SoteMazeTiles)
                         .map(|Point(x, y)| proto::Coords {
                             x: i32::from(x) - i32::from(maze_x),
                             y: i32::from(y) - i32::from(maze_y),
                         })
                         .collect();
-                    let mut event = self.event(proto::event::Type::TobSoteMazePath, tick, None);
                     event.sote_maze = Some(proto::event::SoteMaze {
                         maze: maze as i32,
                         overworld_tiles: maze_tiles,
                         ..Default::default()
                     });
-                    events.push(event);
                 }
-                ObjectKind::VerzikYellows => {
-                    let mut event = self.event(proto::event::Type::TobVerzikYellows, tick, None);
-                    event.verzik_yellows = points();
-                    events.push(event);
+                proto::event::Type::TobVerzikYellows => {
+                    event.verzik_yellows = points(ObjectKind::VerzikYellows);
                 }
-                ObjectKind::ColosseumReentryPrimaryPool
-                | ObjectKind::ColosseumReentrySecondaryPool => {
-                    let (spawned, despawned) = diff_objects(previous, &state.objects, kind);
-                    if spawned.is_empty() && despawned.is_empty() {
-                        continue;
-                    }
-                    let mut event =
-                        self.event(proto::event::Type::ColosseumReentryPools, tick, None);
-                    event.colosseum_reentry_pools =
-                        Some(if kind == ObjectKind::ColosseumReentryPrimaryPool {
-                            proto::event::ColosseumReentryPools {
-                                primary_spawned: spawned,
-                                primary_despawned: despawned,
-                                ..Default::default()
-                            }
-                        } else {
-                            proto::event::ColosseumReentryPools {
-                                secondary_spawned: spawned,
-                                secondary_despawned: despawned,
-                                ..Default::default()
-                            }
-                        });
-                    events.push(event);
-                }
-                ObjectKind::MokhaiotlRock | ObjectKind::MokhaiotlSplat => {
-                    let (spawned, despawned) = diff_objects(previous, &state.objects, kind);
-                    if spawned.is_empty() && despawned.is_empty() {
-                        continue;
-                    }
-                    let mut event = self.event(proto::event::Type::MokhaiotlObjects, tick, None);
-                    event.mokhaiotl_objects = Some(if kind == ObjectKind::MokhaiotlRock {
-                        proto::event::MokhaiotlObjects {
-                            rocks_spawned: spawned,
-                            rocks_despawned: despawned,
-                            ..Default::default()
-                        }
-                    } else {
-                        proto::event::MokhaiotlObjects {
-                            splats_spawned: spawned,
-                            splats_despawned: despawned,
-                            ..Default::default()
-                        }
+                proto::event::Type::ColosseumReentryPools => {
+                    let (primary_spawned, primary_despawned) =
+                        diff_objects(previous, current, ObjectKind::ColosseumReentryPrimaryPool);
+                    let (secondary_spawned, secondary_despawned) =
+                        diff_objects(previous, current, ObjectKind::ColosseumReentrySecondaryPool);
+                    event.colosseum_reentry_pools = Some(proto::event::ColosseumReentryPools {
+                        primary_spawned,
+                        secondary_spawned,
+                        primary_despawned,
+                        secondary_despawned,
                     });
-                    events.push(event);
                 }
-                ObjectKind::MokhaiotlShockwave => {
-                    let mut event = self.event(proto::event::Type::MokhaiotlShockwave, tick, None);
-                    event.mokhaiotl_shockwave =
-                        Some(proto::event::MokhaiotlShockwave { tiles: points() });
-                    events.push(event);
+                proto::event::Type::MokhaiotlObjects => {
+                    let (rocks_spawned, rocks_despawned) =
+                        diff_objects(previous, current, ObjectKind::MokhaiotlRock);
+                    let (splats_spawned, splats_despawned) =
+                        diff_objects(previous, current, ObjectKind::MokhaiotlSplat);
+                    event.mokhaiotl_objects = Some(proto::event::MokhaiotlObjects {
+                        rocks_spawned,
+                        rocks_despawned,
+                        splats_spawned,
+                        splats_despawned,
+                    });
                 }
-                ObjectKind::BorkDust => {
-                    let mut event = self.event(proto::event::Type::TfaBorkDust, tick, None);
-                    event.tfa_bork_dust = Some(proto::event::TfaBorkDust { tiles: points() });
-                    events.push(event);
+                proto::event::Type::MokhaiotlShockwave => {
+                    event.mokhaiotl_shockwave = Some(proto::event::MokhaiotlShockwave {
+                        tiles: points(ObjectKind::MokhaiotlShockwave),
+                    });
                 }
-                ObjectKind::BorkNapalm => {
-                    let (added, removed) = diff_objects(previous, &state.objects, kind);
-                    if added.is_empty() && removed.is_empty() {
-                        continue;
-                    }
-                    let mut event = self.event(proto::event::Type::TfaBorkNapalm, tick, None);
+                proto::event::Type::TfaBorkDust => {
+                    event.tfa_bork_dust = Some(proto::event::TfaBorkDust {
+                        tiles: points(ObjectKind::BorkDust),
+                    });
+                }
+                proto::event::Type::TfaBorkNapalm => {
+                    let (added, removed) = diff_objects(previous, current, ObjectKind::BorkNapalm);
                     event.tfa_bork_napalm = Some(proto::event::TfaBorkNapalm { added, removed });
-                    events.push(event);
                 }
-                ObjectKind::XarpusExhumes
-                | ObjectKind::GuardianShroomSpawning
-                | ObjectKind::GuardianShroomGrown
-                | ObjectKind::GuardianShroomPopped
-                | ObjectKind::XarthBlastFull
-                | ObjectKind::XarthBlastPartial
-                | ObjectKind::XarthFire => {}
+                proto::event::Type::TfaXarthBlast => {
+                    event.tfa_xarth_blast = Some(proto::event::TfaXarthBlast {
+                        full: points(ObjectKind::XarthBlastFull),
+                        partial: points(ObjectKind::XarthBlastPartial),
+                    });
+                }
+                proto::event::Type::TfaXarthFires => {
+                    let (added, removed) = diff_objects(previous, current, ObjectKind::XarthFire);
+                    event.tfa_xarth_fires = Some(proto::event::TfaXarthFires { added, removed });
+                }
+                proto::event::Type::TfaOcellusObjects => {
+                    let censers = OcellusCenser::ALL
+                        .into_iter()
+                        .flat_map(|censer| {
+                            [
+                                (censer.object_kind(), true),
+                                (censer.inactive_object_kind(), false),
+                            ]
+                            .into_iter()
+                            .flat_map(move |(kind, active)| {
+                                current.iter_of(kind).map(move |point| {
+                                    proto::event::tfa_ocellus_objects::Censer {
+                                        censer: censer as i32,
+                                        position: Some(proto::Coords::from(point)),
+                                        active,
+                                    }
+                                })
+                            })
+                        })
+                        .collect();
+                    event.tfa_ocellus_objects = Some(proto::event::TfaOcellusObjects {
+                        censers,
+                        teleports: points(ObjectKind::OcellusTeleport),
+                        pools: points(ObjectKind::OcellusPool),
+                        voids: points(ObjectKind::OcellusVoid),
+                        debris: points(ObjectKind::OcellusDebris),
+                        cracks: points(ObjectKind::OcellusCrack),
+                    });
+                }
+                _ => continue,
             }
+            events.push(event);
         }
     }
 
@@ -887,28 +891,87 @@ impl<'a> Encoder<'a> {
                 Some(event)
             }
 
-            EventKind::XarthBlast(blast) => {
-                let mut event = self.event(proto::event::Type::TfaXarthBlast, tick, None);
-                event.tfa_xarth_blast = Some(proto::event::TfaXarthBlast {
-                    full: coords(&blast.full),
-                    partial: coords(&blast.partial),
-                });
-                Some(event)
-            }
-
-            EventKind::XarthFires(fires) => {
-                let mut event = self.event(proto::event::Type::TfaXarthFires, tick, None);
-                event.tfa_xarth_fires = Some(proto::event::TfaXarthFires {
-                    added: coords(&fires.added),
-                    removed: coords(&fires.removed),
-                });
-                Some(event)
-            }
-
             EventKind::XarthCorpseLeak(room_id) => {
                 let mut event = self.event(proto::event::Type::TfaXarthCorpseLeak, tick, None);
                 event.tfa_xarth_corpse_leak =
                     Some(proto::event::TfaXarthCorpseLeak { room_id: room_id.0 });
+                Some(event)
+            }
+
+            EventKind::OcellusPhase(phase) => {
+                let (wire_phase, quadrant_number) = match *phase {
+                    OcellusPhase::P1 => (proto::event::OcellusPhase::OcellusP1, 0),
+                    OcellusPhase::P1End => (proto::event::OcellusPhase::OcellusP1End, 0),
+                    OcellusPhase::P2 => (proto::event::OcellusPhase::OcellusP2, 0),
+                    OcellusPhase::P2End => (proto::event::OcellusPhase::OcellusP2End, 0),
+                    OcellusPhase::P3QuadrantStart(quadrant) => (
+                        proto::event::OcellusPhase::OcellusP3QuadrantStart,
+                        quadrant as u8,
+                    ),
+                    OcellusPhase::P3QuadrantEnd(quadrant) => (
+                        proto::event::OcellusPhase::OcellusP3QuadrantEnd,
+                        quadrant as u8,
+                    ),
+                    OcellusPhase::P4 => (proto::event::OcellusPhase::OcellusP4, 0),
+                };
+                let mut event = self.event(proto::event::Type::TfaOcellusPhase, tick, None);
+                event.tfa_ocellus_phase = Some(proto::event::TfaOcellusPhase {
+                    phase: wire_phase as i32,
+                    quadrant_number: u32::from(quadrant_number),
+                });
+                Some(event)
+            }
+
+            EventKind::OcellusVine(vine) => {
+                let mut event =
+                    self.event(proto::event::Type::TfaOcellusVine, tick, Some(vine.point));
+                event.tfa_ocellus_vine = Some(proto::event::TfaOcellusVine {
+                    direction: proto::event::tfa_ocellus_vine::Direction::from(vine.direction)
+                        as i32,
+                });
+                Some(event)
+            }
+
+            EventKind::OcellusUnleash(stacks) => {
+                let mut event = self.event(proto::event::Type::TfaOcellusUnleash, tick, None);
+                event.tfa_ocellus_unleash = Some(proto::event::TfaOcellusUnleash {
+                    stacks: u32::from(stacks.count()),
+                });
+                Some(event)
+            }
+
+            EventKind::OcellusCenser(censer) => {
+                let position = state.objects.iter_of(censer.object_kind()).next();
+                let mut event = self.event(proto::event::Type::TfaOcellusCenser, tick, position);
+                event.tfa_ocellus_censer = Some(proto::event::TfaOcellusCenser {
+                    censer: *censer as i32,
+                });
+                Some(event)
+            }
+
+            EventKind::OcellusPortals { safe_area } => {
+                let mut event = self.event(proto::event::Type::TfaOcellusPortals, tick, None);
+                event.tfa_ocellus_portals = Some(proto::event::TfaOcellusPortals {
+                    safe_area: safe_area.map(proto::Coords::from),
+                });
+                Some(event)
+            }
+
+            EventKind::OcellusSlash { tiles, insolence } => {
+                let mut event = self.event(proto::event::Type::TfaOcellusSlash, tick, None);
+                event.tfa_ocellus_slash = Some(proto::event::TfaOcellusSlash {
+                    tiles: coords(tiles),
+                    insolence: *insolence,
+                });
+                Some(event)
+            }
+
+            EventKind::OcellusVoids(targets) => {
+                let mut event = self.event(proto::event::Type::TfaOcellusVoids, tick, None);
+                event.tfa_ocellus_voids = Some(proto::event::TfaOcellusVoids {
+                    targets: targets.iter().map(|&index| self.name(index)).collect(),
+                    target_party_indices: targets.iter().map(|index| u32::from(index.0)).collect(),
+                });
                 Some(event)
             }
 
@@ -1002,6 +1065,69 @@ fn encode_equipment_deltas(
         deltas.push(delta.to_raw());
     }
     deltas
+}
+
+#[derive(Clone, Copy)]
+enum ObjectEncoding {
+    Snapshot,
+    SnapshotOnChange,
+    Delta,
+}
+
+fn object_encoding(kind: ObjectKind) -> Option<(proto::event::Type, ObjectEncoding)> {
+    match kind {
+        ObjectKind::MaidenBloodSplats => Some((
+            proto::event::Type::TobMaidenBloodSplats,
+            ObjectEncoding::Snapshot,
+        )),
+        ObjectKind::SoteMazeTiles => Some((
+            proto::event::Type::TobSoteMazePath,
+            ObjectEncoding::Snapshot,
+        )),
+        ObjectKind::VerzikYellows => Some((
+            proto::event::Type::TobVerzikYellows,
+            ObjectEncoding::Snapshot,
+        )),
+        ObjectKind::ColosseumReentryPrimaryPool | ObjectKind::ColosseumReentrySecondaryPool => {
+            Some((
+                proto::event::Type::ColosseumReentryPools,
+                ObjectEncoding::Delta,
+            ))
+        }
+        ObjectKind::MokhaiotlRock | ObjectKind::MokhaiotlSplat => {
+            Some((proto::event::Type::MokhaiotlObjects, ObjectEncoding::Delta))
+        }
+        ObjectKind::MokhaiotlShockwave => Some((
+            proto::event::Type::MokhaiotlShockwave,
+            ObjectEncoding::Snapshot,
+        )),
+        ObjectKind::BorkDust => Some((proto::event::Type::TfaBorkDust, ObjectEncoding::Snapshot)),
+        ObjectKind::BorkNapalm => Some((proto::event::Type::TfaBorkNapalm, ObjectEncoding::Delta)),
+        ObjectKind::XarthBlastFull | ObjectKind::XarthBlastPartial => {
+            Some((proto::event::Type::TfaXarthBlast, ObjectEncoding::Snapshot))
+        }
+        ObjectKind::XarthFire => Some((proto::event::Type::TfaXarthFires, ObjectEncoding::Delta)),
+        ObjectKind::OcellusBandosianCenser
+        | ObjectKind::OcellusBandosianCenserInactive
+        | ObjectKind::OcellusArmadyleanCenser
+        | ObjectKind::OcellusArmadyleanCenserInactive
+        | ObjectKind::OcellusZarosianCenser
+        | ObjectKind::OcellusZarosianCenserInactive
+        | ObjectKind::OcellusSaradominCenser
+        | ObjectKind::OcellusSaradominCenserInactive
+        | ObjectKind::OcellusTeleport
+        | ObjectKind::OcellusPool
+        | ObjectKind::OcellusVoid
+        | ObjectKind::OcellusDebris
+        | ObjectKind::OcellusCrack => Some((
+            proto::event::Type::TfaOcellusObjects,
+            ObjectEncoding::SnapshotOnChange,
+        )),
+        ObjectKind::XarpusExhumes
+        | ObjectKind::GuardianShroomSpawning
+        | ObjectKind::GuardianShroomGrown
+        | ObjectKind::GuardianShroomPopped => None,
+    }
 }
 
 fn diff_objects(

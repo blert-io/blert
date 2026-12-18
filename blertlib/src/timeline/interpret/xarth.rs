@@ -8,7 +8,7 @@ use crate::tick::Tick;
 use crate::timeline::RawActor;
 use crate::{NpcAttack, Point, Recording, RoomId, Source, TickState, npc};
 
-use super::{HitpointsVarbits, InterpretContext, Interpreter, ObjectDef, SpotAnimPlacement};
+use super::{HitpointsVarbits, InterpretContext, Interpreter, ObjectDef};
 
 const HITPOINTS_VARBIT: u32 = 6099;
 const MAX_HITPOINTS_VARBIT: u32 = 6100;
@@ -97,7 +97,7 @@ impl<'a> XarthInterpreter<'a> {
             Some(BIND_ANIMATION) => (NpcAttack::TfaXarthBind, None),
             _ => {
                 if raw.animation_id == Some(BLAST_ANIMATION)
-                    && state.raw_spot_anims.contains_key(&FULL_BLAST_SPOT_ANIM)
+                    && state.raw_spot_anims.contains([FULL_BLAST_SPOT_ANIM])
                 {
                     (NpcAttack::TfaXarthBlast, None)
                 } else if self.phase_two
@@ -148,15 +148,7 @@ impl<'a> XarthInterpreter<'a> {
             state.objects.insert(
                 kind,
                 Source::Client(self.ctx.client_id),
-                state
-                    .raw_spot_anims
-                    .get(&id)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|spot_anim| match spot_anim.placement {
-                        SpotAnimPlacement::Tile(point) => Some(point),
-                        SpotAnimPlacement::Actor(_) => None,
-                    }),
+                state.raw_spot_anims.tiles_of([id]),
             );
         }
 

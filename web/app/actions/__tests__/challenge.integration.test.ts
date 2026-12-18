@@ -2454,6 +2454,9 @@ describe('loadChallenge', () => {
         xarthCorpsesDoused: null,
         xarthP2Blasts: null,
         ocellusDeaths: null,
+        ocellusP3StartHpPercent: null,
+        ocellusP3UntetherCount: null,
+        ocellusP4MeleePhases: null,
         guardianDownCount: 2,
       },
     });

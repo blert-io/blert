@@ -323,3 +323,10 @@ fn tfa_xarth() {
     assert_golden_output(&fixture);
     assert_refresh_matches_snapshot(&fixture);
 }
+
+#[test]
+fn tfa_ocellus() {
+    let fixture = Fixture::load("tfa_ocellus");
+    assert_golden_output(&fixture);
+    assert_refresh_matches_snapshot(&fixture);
+}

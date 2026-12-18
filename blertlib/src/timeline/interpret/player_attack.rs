@@ -103,7 +103,7 @@ impl<'a> PlayerAttackInterpreter<'a> {
 
 impl Interpreter for PlayerAttackInterpreter<'_> {
     fn decide(&mut self, recording: &Recording) {
-        let mut cooldowns = PlayerCooldowns::new(recording.party().len());
+        let mut cooldowns = PlayerCooldowns::new(recording.stage(), recording.party().len());
         let mut buffs = PlayerBuffs::new(recording.party().len());
         for (tick, state) in recording.states() {
             cooldowns.observe(tick, state);
@@ -172,7 +172,7 @@ impl Interpreter for PlayerAttackInterpreter<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::timeline::interpret::{RawNpc, RawObjects, Vars};
+    use crate::timeline::interpret::{RawNpc, RawObjects, RawSpotAnims, Vars};
     use crate::{
         ChallengeMode, ClientId, Event, Item, Mokhaiotl, NpcProperties, NpcState, Players, Point,
         PrayerBook, PrayerSet, Rect, RoomId, Rsn, SkillLevel, Source, Stage, TickObjects, item,
@@ -217,7 +217,7 @@ mod tests {
             raw_npcs: BTreeMap::new(),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: vec![Event::recorded(
                 ClientId(31),
@@ -321,7 +321,7 @@ mod tests {
             )]),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: vec![Event::recorded(
                 ClientId(31),
@@ -402,7 +402,7 @@ mod tests {
             )]),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: vec![Event::recorded(
                 ClientId(31),

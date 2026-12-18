@@ -711,6 +711,7 @@ fn to_queryable_event(
                     event::npc::Type::Bork(_) => row.subtype = Some(18),
                     event::npc::Type::Smorks(_) => row.subtype = Some(19),
                     event::npc::Type::Moia(_) => row.subtype = Some(20),
+                    event::npc::Type::Ocellus(_) => row.subtype = Some(23),
                 }
             }
             row
@@ -828,6 +829,18 @@ fn to_queryable_event(
             let brazier = event.tfa_guardian_brazier.as_ref()?;
             let mut row = base();
             row.custom_short_1 = Some(brazier.position as i16);
+            row
+        }
+        event::Type::TfaOcellusUnleash => {
+            let unleash = event.tfa_ocellus_unleash.as_ref()?;
+            let mut row = base();
+            row.custom_short_1 = Some(unleash.stacks as i16);
+            row
+        }
+        event::Type::TfaOcellusCenser => {
+            let censer = event.tfa_ocellus_censer.as_ref()?;
+            let mut row = base();
+            row.subtype = Some(censer.censer as i16);
             row
         }
         _ => return None,

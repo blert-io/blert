@@ -30,16 +30,14 @@ use verzik::VerzikInterpreter;
 use xarpus::XarpusInterpreter;
 use xarth::XarthInterpreter;
 
-pub(crate) use ocellus::OcellusProperties;
-
 use crate::event::{Event, EventKind, NpcDeath};
 use crate::objects::ObjectKind;
 use crate::proto::event::object_update;
 use crate::skill::SkillLevel;
 use crate::timeline::{BuildMismatch, BuildWarning, ConfigVersion, RawActor, Recording, TickState};
 use crate::{
-    AncientCurse, ClientId, PluginVersion, Point, Prayer, RoomId, Stage, StandardPrayer, Tick, npc,
-    proto,
+    AncientCurse, ClientId, Direction, PluginVersion, Point, Prayer, RoomId, Stage, StandardPrayer,
+    Tick, npc, proto,
 };
 
 /// Plugin version which introduced standalone spotanim recording.
@@ -105,6 +103,7 @@ const GENERIC_NPCS: [(Option<PluginVersion>, &[u32]); 4] = [
             npc::id::VOID_RIFT,
             npc::id::VOID_SIPHON,
             npc::id::VOID_AUGMENTER,
+            npc::id::VOID_VINE,
         ],
     ),
 ];
@@ -172,31 +171,30 @@ pub(super) fn interpret(
     }
 
     let deaths = NpcDeathInterpreter::new(ctx).interpret(recording);
-    let stage = match recording.stage() {
-        Stage::TobBloat => BloatInterpreter::new(ctx).interpret(recording),
-        Stage::TobXarpus => {
-            XarpusInterpreter::new(ctx, recording).and_then(|xarpus| xarpus.interpret(recording))
-        }
-        stage if (Stage::MokhaiotlDelve1..=Stage::MokhaiotlDelve8plus).contains(&stage) => {
-            MokhaiotlInterpreter::new(ctx, recording)
-                .and_then(|mokhaiotl| mokhaiotl.interpret(recording))
-        }
-        Stage::TfaGuardian => GuardianInterpreter::new(ctx, recording)
-            .and_then(|guardian| guardian.interpret(recording)),
-        Stage::TfaBork => {
-            BorkInterpreter::new(ctx, recording).and_then(|bork| bork.interpret(recording))
-        }
-        Stage::TfaMoia => {
-            MoiaInterpreter::new(ctx, recording).and_then(|moia| moia.interpret(recording))
-        }
-        Stage::TfaXarth => {
-            XarthInterpreter::new(ctx, recording).and_then(|xarth| xarth.interpret(recording))
-        }
-        Stage::TfaOcellus => {
-            OcellusInterpreter::new(recording).and_then(|ocellus| ocellus.interpret(recording))
-        }
-        _ => None,
-    };
+    let stage =
+        match recording.stage() {
+            Stage::TobBloat => BloatInterpreter::new(ctx).interpret(recording),
+            Stage::TobXarpus => XarpusInterpreter::new(ctx, recording)
+                .and_then(|xarpus| xarpus.interpret(recording)),
+            stage if (Stage::MokhaiotlDelve1..=Stage::MokhaiotlDelve8plus).contains(&stage) => {
+                MokhaiotlInterpreter::new(ctx, recording)
+                    .and_then(|mokhaiotl| mokhaiotl.interpret(recording))
+            }
+            Stage::TfaGuardian => GuardianInterpreter::new(ctx, recording)
+                .and_then(|guardian| guardian.interpret(recording)),
+            Stage::TfaBork => {
+                BorkInterpreter::new(ctx, recording).and_then(|bork| bork.interpret(recording))
+            }
+            Stage::TfaMoia => {
+                MoiaInterpreter::new(ctx, recording).and_then(|moia| moia.interpret(recording))
+            }
+            Stage::TfaXarth => {
+                XarthInterpreter::new(ctx, recording).and_then(|xarth| xarth.interpret(recording))
+            }
+            Stage::TfaOcellus => OcellusInterpreter::new(ctx, recording)
+                .and_then(|ocellus| ocellus.interpret(recording)),
+            _ => None,
+        };
     let cooldowns = PlayerAttackInterpreter::new(warnings).interpret(recording);
     deaths.into_iter().chain(stage).chain(cooldowns).min()
 }
@@ -525,19 +523,6 @@ impl Orientation {
     }
 }
 
-/// A compass direction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Direction {
-    North,
-    Northeast,
-    East,
-    Southeast,
-    South,
-    Southwest,
-    West,
-    Northwest,
-}
-
 impl TryFrom<u32> for Orientation {
     type Error = InvalidOrientation;
 
@@ -578,10 +563,64 @@ pub(crate) struct RawSpotAnim {
     pub(super) end_tick: Tick,
 }
 
+impl RawSpotAnim {
+    /// Returns the tile on which the spotanim is drawn, or `None` if it is
+    /// drawn on an actor.
+    pub(super) fn tile(&self) -> Option<Point> {
+        match self.placement {
+            SpotAnimPlacement::Tile(point) => Some(point),
+            SpotAnimPlacement::Actor(_) => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SpotAnimPlacement {
     Actor(RawActor),
     Tile(Point),
+}
+
+/// The set of recorded spotanims first observed by a client on a specific tick.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub(crate) struct RawSpotAnims(BTreeMap<u32, Vec<RawSpotAnim>>);
+
+impl RawSpotAnims {
+    /// Returns all spotanims with `id`.
+    pub(super) fn get(&self, id: u32) -> &[RawSpotAnim] {
+        self.0.get(&id).map_or(&[], Vec::as_slice)
+    }
+
+    /// Returns whether any anims with `ids` are present.
+    pub(super) fn contains(&self, ids: impl IntoIterator<Item = u32>) -> bool {
+        ids.into_iter().any(|id| self.0.contains_key(&id))
+    }
+
+    /// Returns all game tiles on which spotanims of `ids` are placed, ignoring
+    /// spot anims that are rendered on actors.
+    pub(super) fn tiles_of(
+        &self,
+        ids: impl IntoIterator<Item = u32>,
+    ) -> impl Iterator<Item = Point> {
+        ids.into_iter()
+            .flat_map(|id| self.get(id))
+            .filter_map(RawSpotAnim::tile)
+    }
+
+    /// Adds `spot_anim` to the state.
+    pub(super) fn insert(&mut self, id: u32, spot_anim: RawSpotAnim) {
+        let spot_anims = self.0.entry(id).or_default();
+        let index =
+            spot_anims.partition_point(|existing| existing.draw_tick <= spot_anim.draw_tick);
+        spot_anims.insert(index, spot_anim);
+    }
+
+    /// Runs `remap` over the tick values of every stored spot anim.
+    pub(super) fn remap_ticks(&mut self, mut remap: impl FnMut(Tick) -> Tick) {
+        for spot_anim in self.0.values_mut().flatten() {
+            spot_anim.draw_tick = remap(spot_anim.draw_tick);
+            spot_anim.end_tick = remap(spot_anim.end_tick);
+        }
+    }
 }
 
 /// Returns each tick where `interpretation` differs from the bespoke events
@@ -712,7 +751,7 @@ mod tests {
             raw_npcs: BTreeMap::from([(RoomId(58490), RawNpc::default())]),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: Vec::new(),
         };
@@ -734,7 +773,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },

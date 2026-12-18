@@ -339,6 +339,10 @@ export class DataRepository {
       if (e.hasTfaBorkCannonAuto()) {
         e.getTfaBorkCannonAuto()!.clearTargetsList();
       }
+
+      if (e.hasTfaOcellusVoids()) {
+        e.getTfaOcellusVoids()!.clearTargetsList();
+      }
     });
 
     challengeEvents.setEventsList(events);
@@ -402,6 +406,15 @@ export class DataRepository {
         if (auto.getTargetsList().length === 0) {
           auto.setTargetsList(
             auto.getTargetPartyIndicesList().map((index) => party[index]),
+          );
+        }
+      }
+
+      if (e.hasTfaOcellusVoids()) {
+        const voids = e.getTfaOcellusVoids()!;
+        if (voids.getTargetsList().length === 0) {
+          voids.setTargetsList(
+            voids.getTargetPartyIndicesList().map((index) => party[index]),
           );
         }
       }

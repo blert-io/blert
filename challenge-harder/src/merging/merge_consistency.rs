@@ -10,7 +10,8 @@ use blert::{
 use crate::lifecycle::core::types::StageExt;
 
 use super::event::{
-    Class, EventType, IdentityKey, classify, event_type, identity_key, stream_config,
+    Class, EventType, IdentityKey, classify, event_type, identity_key, ocellus_phase_ordinal,
+    stream_config,
 };
 
 /// Issues detected by the post-merge consistency checker.
@@ -107,6 +108,9 @@ fn phase_ordinal(stage: Stage, kind: &EventKind) -> Option<i64> {
         // in a linear sequence.
         (Stage::TobSotetseg, EventKind::SoteMazeProc(maze)) => *maze as i64 * 2,
         (Stage::TobSotetseg, EventKind::SoteMazeEnd(end)) => end.maze as i64 * 2 + 1,
+        (Stage::TfaOcellus, EventKind::OcellusPhase(phase)) => {
+            i64::from(ocellus_phase_ordinal(*phase))
+        }
         _ => return None,
     };
     Some(ordinal)
@@ -263,7 +267,7 @@ fn check_weapon_cooldowns(timeline: &Timeline, issues: &mut Vec<MergeConsistency
     // in its own tick space; any violation in the merged stream is therefore a
     // merger artifact.
     let mut last_attack: BTreeMap<PartyIndex, PlayerAttackOccurrence> = BTreeMap::new();
-    let mut cooldowns = PlayerCooldowns::new(timeline.party().len());
+    let mut cooldowns = PlayerCooldowns::new(timeline.stage(), timeline.party().len());
 
     for tick in Tick(0).through(timeline.last_tick()) {
         let Some(state) = timeline.get_state(tick) else {

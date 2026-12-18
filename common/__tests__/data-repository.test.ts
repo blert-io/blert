@@ -118,5 +118,35 @@ describe('DataRepository', () => {
       const loaded = await repository.loadStageEvents(UUID, Stage.TFA_GUARDIAN);
       expect(loaded.map((e) => e.toObject())).toEqual([event.toObject()]);
     });
+
+    it('stores ocellus void targets as party indices', async () => {
+      const voids = new EventProto.TfaOcellusVoids();
+      voids.setTargetsList(['715']);
+      voids.setTargetPartyIndicesList([1]);
+      const event = new EventProto();
+      event.setType(EventProto.Type.TFA_OCELLUS_VOIDS);
+      event.setStage(Stage.TFA_OCELLUS);
+      event.setTick(305);
+      event.setTfaOcellusVoids(voids);
+
+      await repository.saveProtoStageEvents(
+        UUID,
+        Stage.TFA_OCELLUS,
+        ['TobDataEgirl', '715'],
+        [event.cloneMessage()],
+      );
+
+      const atRest = event.cloneMessage();
+      atRest.getTfaOcellusVoids()!.clearTargetsList();
+      const stored = ChallengeEvents.deserializeBinary(
+        await readFile(join(root, '25', UUID.replaceAll('-', ''), 'ocellus')),
+      );
+      expect(stored.getEventsList().map((e) => e.toObject())).toEqual([
+        atRest.toObject(),
+      ]);
+
+      const loaded = await repository.loadStageEvents(UUID, Stage.TFA_OCELLUS);
+      expect(loaded.map((e) => e.toObject())).toEqual([event.toObject()]);
+    });
   });
 });

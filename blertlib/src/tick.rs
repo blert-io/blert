@@ -49,6 +49,13 @@ impl Tick {
         Ticks(self.0.abs_diff(other.0))
     }
 
+    /// Subtracts `ticks` from this tick, returning `None` if the result would saturate.
+    #[inline]
+    #[must_use]
+    pub fn checked_sub(self, ticks: Ticks) -> Option<Self> {
+        self.0.checked_sub(ticks.0).map(Self)
+    }
+
     /// Returns an iterator over all ticks prior to this one.
     #[inline]
     pub fn up_to(self) -> impl DoubleEndedIterator<Item = Self> + Clone {
