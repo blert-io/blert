@@ -8,10 +8,9 @@ import Button from '@/components/button';
 import Dropdown, { DROPDOWN_FIELD } from '@/components/dropdown';
 import Item from '@/components/item';
 import { GLOBAL_TOOLTIP_ID } from '@/components/tooltip';
+import { useReorderableList } from '@/hooks/reorderable-list';
 import { clamp } from '@/utils/math';
 
-import { placeOf, swallowNextClick } from './action-drag';
-import { DRAG_THRESHOLD_PX } from './constants';
 import { DismissButton } from './dismiss-button';
 import { useEditorControls } from './editor-controls';
 import { partyFull } from './editor-state';
@@ -23,14 +22,6 @@ import styles from './rows-panel.module.scss';
 
 const LIGHTBEARER_ID = 25975;
 const MAX_PREACH_START_TICK = 200;
-
-type Box = { top: number; bottom: number };
-
-/**
- * Represents a row dragged `dy` pixels from where it was pressed,
- * held over row `target`.
- */
-type RowDrag = { boxes: Box[]; dy: number; source: number; target: number };
 
 type RowsPanelProps = {
   bcf: BlertChartFormat;
@@ -76,11 +67,9 @@ export function RowsPanel({
   specSettingsOpen,
 }: RowsPanelProps) {
   const controls = useEditorControls();
-  const [drag, setDrag] = useState<RowDrag | null>(null);
-  const [committed, setCommitted] = useState(false);
   const [npcMenuOpen, setNpcMenuOpen] = useState(false);
   const npcButtonId = useId();
-  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+  const contentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!npcMenuOpen) {
@@ -105,90 +94,18 @@ export function RowsPanel({
     const actor = bcf.timeline.actors.find((a) => a.id === actorId);
     return actor === undefined ? [] : [actor];
   });
+  const rowIds = rows.map((actor) => actor.id);
   const removable = bcf.timeline.actors.length > 1;
   const full = partyFull(bcf);
 
-  const press = (e: React.PointerEvent, source: number) => {
-    // Drags assume all rows are the same height, which isn't true while a
-    // reset form is open.
-    if (
-      e.button !== 0 ||
-      e.ctrlKey ||
-      npcTemplateForm?.target.type === 'existing'
-    ) {
-      return;
-    }
-
-    const { pointerId, clientY: startY } = e;
-    const order = rows.map((actor) => actor.id);
-    const boxes = order.map((actorId) => {
-      const row = rowRefs.current.get(actorId)!;
-      return { top: row.offsetTop, bottom: row.offsetTop + row.offsetHeight };
-    });
-    let dragging = false;
-    let cancelled = false;
-    let target = source;
-
-    function onMove(e: PointerEvent) {
-      if (e.pointerId !== pointerId || cancelled) {
-        return;
-      }
-
-      if (!dragging) {
-        if (Math.abs(e.clientY - startY) < DRAG_THRESHOLD_PX) {
-          return;
-        }
-        dragging = true;
-        setCommitted(false);
-      }
-
-      const dy = clamp(
-        e.clientY - startY,
-        boxes[0].top - boxes[source].top,
-        boxes[boxes.length - 1].top - boxes[source].top,
-      );
-      const center = (boxes[source].top + boxes[source].bottom) / 2 + dy;
-      const place = boxes.findIndex((box) => center < box.bottom);
-      target = place === -1 ? boxes.length - 1 : place;
-      setDrag({ boxes, dy, source, target });
-    }
-
-    function onUp(e: PointerEvent) {
-      if (e.pointerId !== pointerId) {
-        return;
-      }
-      if (dragging) {
-        swallowNextClick();
-        if (!cancelled && target !== source) {
-          setCommitted(true);
-          onMoveRow(order[source], target - source);
-        }
-      }
-      end();
-    }
-
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key !== 'Escape' || !dragging || cancelled) {
-        return;
-      }
-      e.stopPropagation();
-      cancelled = true;
-      setDrag(null);
-    }
-
-    function end() {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', end);
-      window.removeEventListener('keydown', onKeyDown, true);
-      setDrag(null);
-    }
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', end);
-    window.addEventListener('keydown', onKeyDown, true);
-  };
+  // Drags assume all rows are the same height, which isn't true while a
+  // reset form is open.
+  const { itemBeingDragged, committed, getItemProps } = useReorderableList({
+    keys: rowIds,
+    onReorder: (actorId, from, to) => onMoveRow(actorId, to - from),
+    disabled: npcTemplateForm?.target.type === 'existing',
+    scrollContainerRef: contentRef,
+  });
 
   let paramsForm: React.ReactNode = null;
   if (npcTemplateForm !== null) {
@@ -219,7 +136,7 @@ export function RowsPanel({
 
   return (
     <div className={styles.panel}>
-      <div className={styles.content}>
+      <div className={styles.content} ref={contentRef}>
         <ul
           className={
             committed ? `${styles.rows} ${styles.committed}` : styles.rows
@@ -227,23 +144,14 @@ export function RowsPanel({
         >
           {rows.map((actor, index) => {
             const count = actionCounts.get(actor.id) ?? 0;
+            const [{ onPointerDown, ...itemStyleProps }, handleProps] =
+              getItemProps(actor.id, index);
             let className = styles.row;
             if (actor.id === focusedActorId) {
               className += ` ${styles.focused}`;
             }
-
-            let style: React.CSSProperties | undefined;
-            if (drag !== null) {
-              const { boxes, dy, source, target } = drag;
-              const y =
-                index === source
-                  ? dy
-                  : boxes[placeOf(index, source, target)].top -
-                    boxes[index].top;
-              style = { transform: `translateY(${y}px)` };
-              if (index === source) {
-                className += ` ${styles.held}`;
-              }
+            if (actor.id === itemBeingDragged) {
+              className += ` ${styles.held}`;
             }
 
             const swatch = (
@@ -264,12 +172,7 @@ export function RowsPanel({
                     onFocusActor(actor.id);
                     controls.openMenu({ type: 'row', actorId: actor.id }, e);
                   }}
-                  ref={(row) => {
-                    if (row !== null) {
-                      rowRefs.current.set(actor.id, row);
-                    }
-                  }}
-                  style={style}
+                  {...itemStyleProps}
                 >
                   {actor.id === renamingActorId ? (
                     <div className={styles.editing}>
@@ -287,11 +190,12 @@ export function RowsPanel({
                         onClick={() => onFocusActor(actor.id)}
                         onDoubleClick={() => onRenamingChange(actor.id)}
                         onMouseDown={(e) => e.preventDefault()}
-                        onPointerDown={(e) => press(e, index)}
+                        onPointerDown={onPointerDown}
                         type="button"
                       >
                         <i
                           className={`fa-solid fa-grip-vertical ${styles.grip}`}
+                          {...handleProps}
                         />
                         {swatch}
                         <span className={styles.name}>{actor.name}</span>

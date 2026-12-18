@@ -5,9 +5,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import Button from '@/components/button';
 import Input from '@/components/input';
+import { placeOf } from '@/hooks/reorderable-list';
 import { useSetting } from '@/utils/user-settings';
 
-import { placeOf, useActionDrag } from './action-drag';
+import { useActionDrag } from './action-drag';
 import { ActionIcon } from './action-icon';
 import {
   ACTION_ENTRIES,

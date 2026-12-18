@@ -11,8 +11,9 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { DRAG_THRESHOLD_PX, swallowNextClick } from '@/hooks/reorderable-list';
+
 import { ActionIcon } from './action-icon';
-import { DRAG_THRESHOLD_PX } from './constants';
 
 import styles from './action-drag.module.scss';
 
@@ -40,33 +41,6 @@ const ActionDragContext = createContext<ActionDragContextValue | null>(null);
 
 function moveFloat(float: HTMLElement, { x, y }: Point): void {
   float.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
-}
-
-/** Stops the click that follows the current pointer release. */
-export function swallowNextClick(): void {
-  const stop = (e: MouseEvent) => e.stopPropagation();
-  window.addEventListener('click', stop, { capture: true, once: true });
-  setTimeout(
-    () => window.removeEventListener('click', stop, { capture: true }),
-    0,
-  );
-}
-
-/**
- * Returns the place taken by the item at `index` while the item at `source`
- * is held over `target`.
- */
-export function placeOf(index: number, source: number, target: number): number {
-  if (index === source) {
-    return target;
-  }
-  if (source < index && index <= target) {
-    return index - 1;
-  }
-  if (target <= index && index < source) {
-    return index + 1;
-  }
-  return index;
 }
 
 export function ActionDragProvider({
