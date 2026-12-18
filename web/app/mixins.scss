@@ -1,3 +1,5 @@
+@use 'sass:list';
+
 @mixin panel {
   display: flex;
   background: var(--blert-panel-surface);
@@ -107,7 +109,9 @@ $INPUT_HEIGHT: 42px;
 
   background: $fill;
   border: 1px solid $border;
-  box-shadow: if($shadow == null, $insets, append($insets, $shadow, comma));
+  box-shadow: if(
+    sass($shadow == null): $insets; else: list.append($insets, $shadow, comma)
+  );
 }
 
 @mixin aeroTrayHover($border: rgba(96, 146, 186, 0.7), $shadow: null) {
@@ -117,7 +121,9 @@ $INPUT_HEIGHT: 42px;
   );
 
   border-color: $border;
-  box-shadow: if($shadow == null, $insets, append($insets, $shadow, comma));
+  box-shadow: if(
+    sass($shadow == null): $insets; else: list.append($insets, $shadow, comma)
+  );
 }
 
 // System notice styling for status messages.
