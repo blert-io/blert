@@ -22443,5 +22443,17 @@
   {"id":35073,"name":"Waterlogged book","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
   {"id":35074,"name":"Soggy ownership note","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
   {"id":35075,"name":"Dusty ownership note","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
-  {"id":35076,"name":"Scratched note","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0}
+  {"id":35076,"name":"Scratched note","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35077,"name":"Red christmas present","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35078,"name":"Yellow christmas present","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35079,"name":"Blue christmas present","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35080,"name":"Letter from santa","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35081,"name":"Magic dust","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35082,"name":"Festive chocchip crunchies","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35084,"name":"Wrapping paper","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35086,"name":"Wrapping paper","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35088,"name":"Wrapping paper","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35090,"name":"Wrapping paper","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35092,"name":"Pyjama top","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0},
+  {"id":35094,"name":"Pyjama bottoms","tradeable":false,"equipable":false,"stackable":false,"bankNote":false,"weight":0.0}
 ]
