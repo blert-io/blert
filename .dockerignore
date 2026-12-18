@@ -14,6 +14,9 @@ target
 # Local data
 .data
 
+# Models are served from a bucket in prod
+web/public/models
+
 # Dev tooling & editor configs
 .vscode
 .idea

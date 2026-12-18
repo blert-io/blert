@@ -19,6 +19,7 @@ import {
   RoomNpcMap,
 } from '@/utils/boss-room-state';
 import { centerOf } from '@/utils/coords';
+import { getModelUrl } from '@/utils/model';
 
 const BINDER_SPAWN_SHEET: SpriteSheet = {
   url: '/images/objects/moia-binder-spawn.webp',
@@ -39,7 +40,7 @@ const BINDER_SPAWN: SpriteSheetAnimation = {
 };
 
 const MOIA_RANGED: ProjectileDefinition = {
-  modelUrl: '/models/moia-ranged.glb',
+  modelUrl: getModelUrl('tfa/moia/ranged.glb'),
   startHeight: 340,
   endHeight: 95,
   slope: 135,
@@ -49,7 +50,7 @@ const RANGED_LAUNCH_CYCLE = 10;
 const RANGED_FLIGHT_CYCLES = 20;
 
 const MOIA_MAGIC: ProjectileDefinition = {
-  modelUrl: '/models/moia-magic.glb',
+  modelUrl: getModelUrl('tfa/moia/magic.glb'),
   startHeight: 340,
   endHeight: 95,
   slope: 150,
@@ -60,7 +61,7 @@ const MAGIC_FLIGHT_CYCLES = 165;
 const ENRAGED_MAGIC_FLIGHT_CYCLES = 195;
 
 const MOIA_INFECTION: ProjectileDefinition = {
-  modelUrl: '/models/moia-infection.glb',
+  modelUrl: getModelUrl('tfa/moia/infection.glb'),
   startHeight: 255,
   endHeight: 124,
   slope: 127,

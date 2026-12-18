@@ -12,11 +12,12 @@ import {
   projectilePlaysOnTick,
 } from '@/components/map-renderer';
 import { RoomNpcMap } from '@/utils/boss-room-state';
+import { getModelUrl } from '@/utils/model';
 
 const ORB_MODELS: Record<AttackStyle, string> = {
-  [AttackStyle.MELEE]: '/models/mokhaiotl-melee-orb.glb',
-  [AttackStyle.RANGE]: '/models/mokhaiotl-ranged-orb.glb',
-  [AttackStyle.MAGE]: '/models/mokhaiotl-magic-orb.glb',
+  [AttackStyle.MELEE]: getModelUrl('mokhaiotl/melee-orb.glb'),
+  [AttackStyle.RANGE]: getModelUrl('mokhaiotl/ranged-orb.glb'),
+  [AttackStyle.MAGE]: getModelUrl('mokhaiotl/magic-orb.glb'),
 };
 
 const AUTO_ARC = {

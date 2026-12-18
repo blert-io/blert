@@ -40,6 +40,7 @@ import {
   RoomNpcMap,
 } from '@/utils/boss-room-state';
 import { centerOf } from '@/utils/coords';
+import { getModelUrl } from '@/utils/model';
 
 const BIND_CHAINS_SHEET: SpriteSheet = {
   url: '/images/objects/xarth-bind-chains.webp',
@@ -163,7 +164,7 @@ const BIND_SHADOW_START_CYCLE = 30;
 
 const BOMB_FLIGHT_CYCLES = 60;
 const XARTH_BOMB: ProjectileDefinition = {
-  modelUrl: '/models/xarth-skull.glb',
+  modelUrl: getModelUrl('tfa/xarth/skull.glb'),
   startHeight: 470,
   endHeight: 0,
   slope: 30,

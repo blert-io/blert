@@ -33,6 +33,7 @@ import {
   useSheetTexture,
 } from '@/components/map-renderer';
 import { EnhancedRoomNpc, PlayerStateMap } from '@/utils/boss-room-state';
+import { getModelUrl } from '@/utils/model';
 
 const LEAP_BASE_CYCLES = 31;
 const LEAP_CYCLES_PER_TILE = 1.74;
@@ -41,7 +42,7 @@ const LEAP_MAX_CYCLES = 60;
 const ROCK_LAUNCH_CYCLE = 48;
 const ROCK_FLIGHT_CYCLES = 68;
 const GUARDIAN_ROCK: ProjectileDefinition = {
-  modelUrl: '/models/guardian-rock.glb',
+  modelUrl: getModelUrl('tfa/guardian/rock.glb'),
   startHeight: 0,
   endHeight: 0,
   slope: 127,
