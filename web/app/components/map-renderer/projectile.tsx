@@ -1,15 +1,17 @@
 import { Coords } from '@blert/common';
-import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { Suspense, useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import * as THREE from 'three';
 
-import { TICK_MS } from '@/utils/tick';
-
 import { osrsToThreePosition } from './animation';
-import { EntityPositions, useEntityPositions } from './entity-position-context';
 import {
-  CYCLES_PER_TICK,
+  Placement,
+  placementPosition,
+  useEntityPositions,
+} from './entity-position-context';
+import { LOCAL_UNITS_PER_TILE, useModelClip } from './model';
+import RenderBoundary from './render-boundary';
+import {
   cycleToTick,
   isInterpolating,
   replayCycle,
@@ -25,9 +27,6 @@ export type ProjectileDefinition = {
   startDistance: number;
 };
 
-export type ProjectileEndpoint =
-  { kind: 'tile'; tile: Coords } | { kind: 'entity'; id: string };
-
 export function projectilePlaysOnTick(
   tick: number,
   startCycle: number,
@@ -37,8 +36,8 @@ export function projectilePlaysOnTick(
 }
 
 type ProjectileEntityData = {
-  source: ProjectileEndpoint;
-  target: ProjectileEndpoint;
+  source: Placement;
+  target: Placement;
   definition: ProjectileDefinition;
   startCycle: number;
   endCycle: number;
@@ -46,8 +45,8 @@ type ProjectileEntityData = {
 
 export class ProjectileEntity extends CustomEntity<ProjectileEntityData> {
   constructor(
-    source: ProjectileEndpoint,
-    target: ProjectileEndpoint,
+    source: Placement,
+    target: Placement,
     definition: ProjectileDefinition,
     startCycle: number,
     endCycle: number,
@@ -63,9 +62,6 @@ export class ProjectileEntity extends CustomEntity<ProjectileEntityData> {
   }
 }
 
-const LOCAL_UNITS_PER_TILE = 128;
-const SECONDS_PER_CYCLE = TICK_MS / CYCLES_PER_TICK / 1000;
-
 type Flight = {
   cycle: number;
   position: Coords;
@@ -73,22 +69,15 @@ type Flight = {
   verticalSpeed: number;
 };
 
-function endpointPosition(
-  endpoint: ProjectileEndpoint,
-  positions: EntityPositions,
-): Coords | undefined {
-  return endpoint.kind === 'tile' ? endpoint.tile : positions.get(endpoint.id);
-}
-
 function ProjectileEntityRenderer({
   entity,
 }: {
   entity: CustomEntity<ProjectileEntityData>;
 }) {
   return (
-    <Suspense fallback={null}>
+    <RenderBoundary fallback={null}>
       <ProjectileModel entity={entity} />
-    </Suspense>
+    </RenderBoundary>
   );
 }
 
@@ -104,17 +93,7 @@ function ProjectileModel({
   const startDistance = definition.startDistance / LOCAL_UNITS_PER_TILE;
   const replay = useReplayContext();
   const { positions } = useEntityPositions();
-  const { scene, animations } = useGLTF(modelUrl);
-
-  const model = useMemo(() => scene.clone(), [scene]);
-
-  const mixer = useMemo(() => {
-    const mixer = new THREE.AnimationMixer(model);
-    for (const clip of animations) {
-      mixer.clipAction(clip).play();
-    }
-    return mixer;
-  }, [model, animations]);
+  const { model, setCycle } = useModelClip(modelUrl);
 
   const groupRef = useRef<THREE.Group>(null);
   const flightRef = useRef<Flight | null>(null);
@@ -126,7 +105,7 @@ function ProjectileModel({
     }
 
     const cycle = replayCycle(replay);
-    const to = endpointPosition(target, positions);
+    const to = placementPosition(target, positions);
     if (
       !isInterpolating(replay) ||
       cycle < startCycle ||
@@ -140,7 +119,7 @@ function ProjectileModel({
 
     let flight = flightRef.current;
     if (flight === null || cycle < flight.cycle) {
-      const from = endpointPosition(source, positions);
+      const from = placementPosition(source, positions);
       if (from === undefined) {
         group.visible = false;
         return;
@@ -205,7 +184,7 @@ function ProjectileModel({
       0,
       'YXZ',
     );
-    mixer.setTime((cycle - startCycle) * SECONDS_PER_CYCLE);
+    setCycle(cycle - startCycle);
     group.visible = true;
   });
 

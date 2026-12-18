@@ -212,7 +212,11 @@ export default function ColosseumWavePage({ params }: ColosseumWavePageProps) {
         (pillar) =>
           new ObjectEntity(
             pillar,
-            '/images/colosseum/pillar.png',
+            {
+              kind: 'image',
+              url: '/images/colosseum/pillar.png',
+              layFlat: false,
+            },
             'Colosseum Pillar',
             3,
             '#603025',
@@ -226,11 +230,12 @@ export default function ColosseumWavePage({ params }: ColosseumWavePageProps) {
           entities.push(
             new ObjectEntity(
               { x, y },
-              '/images/colosseum/reentry-primary.png',
+              {
+                kind: 'image',
+                url: '/images/colosseum/reentry-primary.png',
+                layFlat: true,
+              },
               'Reentry Pool',
-              1,
-              undefined,
-              true,
             ),
           );
         }
@@ -239,11 +244,12 @@ export default function ColosseumWavePage({ params }: ColosseumWavePageProps) {
           entities.push(
             new ObjectEntity(
               { x, y },
-              '/images/colosseum/reentry-secondary.png',
+              {
+                kind: 'image',
+                url: '/images/colosseum/reentry-secondary.png',
+                layFlat: true,
+              },
               'Reentry Pool',
-              1,
-              undefined,
-              true,
             ),
           );
         }

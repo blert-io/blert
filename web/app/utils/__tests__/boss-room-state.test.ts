@@ -326,7 +326,11 @@ describe('useMapEntities', () => {
     const challenge = { party: [{ username: '1Ogp' }] } as unknown as Challenge;
     const rock = new ObjectEntity(
       { x: 3423, y: 6433 },
-      '/images/objects/mokhaiotl-rock.png',
+      {
+        kind: 'image',
+        url: '/images/objects/mokhaiotl-rock.png',
+        layFlat: false,
+      },
       'Rock',
       1,
       '#958442',
@@ -393,7 +397,11 @@ describe('useMapEntities', () => {
     );
     const rock = new ObjectEntity(
       { x: 3423, y: 6433 },
-      '/images/objects/mokhaiotl-rock.png',
+      {
+        kind: 'image',
+        url: '/images/objects/mokhaiotl-rock.png',
+        layFlat: false,
+      },
       'Rock',
       1,
       '#958442',

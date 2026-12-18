@@ -14,6 +14,7 @@ export type MapDefinition = {
   initialCameraPosition?: Coords;
   initialZoom?: number;
   terrain?: Terrain;
+  hideOsrsMapTiles?: boolean;
 };
 
 export const enum EntityType {
@@ -251,28 +252,36 @@ export class NpcEntity implements InteractiveEntity {
   }
 }
 
+export type ObjectAppearance =
+  | { kind: 'image'; url: string; layFlat: boolean }
+  | {
+      kind: 'model';
+      url: string;
+      orientation: number;
+      startCycle: number;
+      loop: boolean;
+      visibleOnlyWhileInterpolating?: boolean;
+    };
+
 export class ObjectEntity implements Entity {
   type: EntityType = EntityType.OBJECT;
   readonly interactive = false;
   readonly name: string;
   readonly size: number;
-  readonly imageUrl: string;
+  readonly appearance: ObjectAppearance;
   readonly borderColor?: string;
-  readonly layFlat: boolean;
 
   public constructor(
     public readonly position: Coords,
-    imageUrl: string,
+    appearance: ObjectAppearance,
     name: string = 'Object',
     size: number = 1,
     borderColor?: string,
-    layFlat: boolean = false,
   ) {
     this.name = name;
     this.size = size;
-    this.imageUrl = imageUrl;
+    this.appearance = appearance;
     this.borderColor = borderColor;
-    this.layFlat = layFlat;
   }
 
   public getUniqueId(): string {

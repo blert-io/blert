@@ -316,7 +316,11 @@ export default function DelvePage({ params }: DelvePageProps) {
           entities.push(
             new ObjectEntity(
               rock,
-              '/images/objects/mokhaiotl-rock.png',
+              {
+                kind: 'image',
+                url: '/images/objects/mokhaiotl-rock.png',
+                layFlat: false,
+              },
               'Rock',
               1,
               '#958442',
@@ -331,11 +335,14 @@ export default function DelvePage({ params }: DelvePageProps) {
           entities.push(
             new ObjectEntity(
               splat,
-              '/images/objects/mokhaiotl-acid.png',
+              {
+                kind: 'image',
+                url: '/images/objects/mokhaiotl-acid.png',
+                layFlat: true,
+              },
               'Splat',
               1,
               '#958442',
-              true,
             ),
           );
         }

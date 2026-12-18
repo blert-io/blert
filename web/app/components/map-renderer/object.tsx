@@ -1,11 +1,18 @@
 'use client';
 
 import { Billboard, useTexture } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import { useRef, useMemo, useState } from 'react';
 import * as THREE from 'three';
 
 import { osrsToThreePosition } from './animation';
+import { useModelClip } from './model';
 import RenderBoundary from './render-boundary';
+import {
+  isInterpolating,
+  replayCycle,
+  useReplayContext,
+} from './replay-context';
 import { EntityType, ObjectEntity } from './types';
 
 export interface ObjectComponentProps {
@@ -38,16 +45,18 @@ function ObjectFallback({
 }
 
 function ObjectSpriteMesh({
-  entity,
+  url,
+  layFlat,
   size,
 }: {
-  entity: ObjectEntity;
+  url: string;
+  layFlat: boolean;
   size: number;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const [aspect, setAspect] = useState(1);
 
-  const spriteTexture = useTexture(entity.imageUrl, (texture) => {
+  const spriteTexture = useTexture(url, (texture) => {
     texture.minFilter = THREE.NearestFilter;
     texture.magFilter = THREE.NearestFilter;
     texture.wrapS = THREE.ClampToEdgeWrapping;
@@ -59,7 +68,7 @@ function ObjectSpriteMesh({
   return (
     <mesh
       ref={meshRef}
-      rotation={[entity.layFlat ? -Math.PI / 2 : 0, 0, 0]}
+      rotation={[layFlat ? -Math.PI / 2 : 0, 0, 0]}
       scale={[size * aspect, size, 1]}
     >
       <planeGeometry args={[1, 1]} />
@@ -73,7 +82,33 @@ function ObjectSpriteMesh({
   );
 }
 
+function ObjectModel({
+  url,
+  startCycle,
+  loop,
+}: {
+  url: string;
+  startCycle: number;
+  loop: boolean;
+}) {
+  const replay = useReplayContext();
+  const { model, longestClipLengthInCycles, setCycle } = useModelClip(url);
+
+  useFrame(() => {
+    const cyclesSinceStart = Math.max(replayCycle(replay) - startCycle, 0);
+    if (loop) {
+      setCycle(isInterpolating(replay) ? cyclesSinceStart : 0);
+    } else {
+      const lastFrameCycle = longestClipLengthInCycles - 1;
+      setCycle(Math.min(cyclesSinceStart, lastFrameCycle));
+    }
+  });
+
+  return <primitive object={model} />;
+}
+
 export default function Object({ entity }: ObjectComponentProps) {
+  const replay = useReplayContext();
   const groupRef = useRef<THREE.Group>(null);
   const borderMeshRef = useRef<THREE.Mesh>(null);
 
@@ -137,39 +172,93 @@ export default function Object({ entity }: ObjectComponentProps) {
     y: entity.position.y + sizeOffset,
   };
 
-  const y = entity.layFlat ? 0.001 : entity.size / 2 - 0.25;
-  const position = osrsToThreePosition(adjustedPosition, y);
+  const borderPosition = osrsToThreePosition(adjustedPosition, 0.0005);
 
-  const borderPosition: [number, number, number] = [
-    position[0],
-    0.0005,
-    position[2],
-  ];
-
+  const { appearance } = entity;
   let objectGroup;
-  if (entity.layFlat) {
-    objectGroup = (
-      <group ref={groupRef} position={position}>
-        <RenderBoundary
-          fallback={
-            <ObjectFallback
-              size={entity.size * 0.9}
-              rotation={[-Math.PI / 2, 0, 0]}
-            />
-          }
+  switch (appearance.kind) {
+    case 'image':
+      if (appearance.layFlat) {
+        objectGroup = (
+          <group
+            ref={groupRef}
+            position={osrsToThreePosition(adjustedPosition, 0.001)}
+          >
+            <RenderBoundary
+              fallback={
+                <ObjectFallback
+                  size={entity.size * 0.9}
+                  rotation={[-Math.PI / 2, 0, 0]}
+                />
+              }
+            >
+              <ObjectSpriteMesh
+                url={appearance.url}
+                layFlat
+                size={entity.size * 0.9}
+              />
+            </RenderBoundary>
+          </group>
+        );
+      } else {
+        objectGroup = (
+          <Billboard
+            ref={groupRef}
+            position={osrsToThreePosition(
+              adjustedPosition,
+              entity.size / 2 - 0.25,
+            )}
+          >
+            <RenderBoundary
+              fallback={<ObjectFallback size={entity.size * 0.9} />}
+            >
+              <ObjectSpriteMesh
+                url={appearance.url}
+                layFlat={false}
+                size={entity.size * 0.9}
+              />
+            </RenderBoundary>
+          </Billboard>
+        );
+      }
+      break;
+
+    case 'model':
+      if (
+        appearance.visibleOnlyWhileInterpolating === true &&
+        !isInterpolating(replay)
+      ) {
+        objectGroup = null;
+        break;
+      }
+      objectGroup = (
+        <group
+          ref={groupRef}
+          position={osrsToThreePosition(adjustedPosition, 0)}
+          rotation={[0, -(appearance.orientation * Math.PI) / 1024, 0]}
         >
-          <ObjectSpriteMesh entity={entity} size={entity.size * 0.9} />
-        </RenderBoundary>
-      </group>
-    );
-  } else {
-    objectGroup = (
-      <Billboard ref={groupRef} position={position}>
-        <RenderBoundary fallback={<ObjectFallback size={entity.size * 0.9} />}>
-          <ObjectSpriteMesh entity={entity} size={entity.size * 0.9} />
-        </RenderBoundary>
-      </Billboard>
-    );
+          <RenderBoundary
+            fallback={
+              <ObjectFallback
+                size={entity.size * 0.9}
+                rotation={[-Math.PI / 2, 0, 0]}
+              />
+            }
+          >
+            <ObjectModel
+              url={appearance.url}
+              startCycle={appearance.startCycle}
+              loop={appearance.loop}
+            />
+          </RenderBoundary>
+        </group>
+      );
+      break;
+
+    default: {
+      const _exhaustive: never = appearance;
+      return _exhaustive;
+    }
   }
 
   return (

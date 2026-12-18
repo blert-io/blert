@@ -11,6 +11,18 @@ import {
 
 export type EntityPositions = Map<string, Coords>;
 
+export type Placement =
+  { kind: 'tile'; tile: Coords } | { kind: 'entity'; id: string };
+
+export function placementPosition(
+  placement: Placement,
+  positions: EntityPositions,
+): Coords | undefined {
+  return placement.kind === 'tile'
+    ? placement.tile
+    : positions.get(placement.id);
+}
+
 export type EntityPositionContextType = {
   positions: EntityPositions;
   updateEntityPosition: (entityId: string, pos: Coords) => void;

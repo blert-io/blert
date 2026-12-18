@@ -7,6 +7,7 @@ export { default as CameraResetButton } from './camera-reset-button';
 export { default as CustomButton } from './custom-button';
 
 export { osrsToThreePosition } from './animation';
+export { AreaEntity } from './area';
 export {
   easeInQuad,
   easeOutQuad,
@@ -22,11 +23,10 @@ export {
   easeInOutQuint,
 } from './easing';
 
-export { useEntityPositions } from './entity-position-context';
+export { type Placement, useEntityPositions } from './entity-position-context';
 export { overheadTextByTick } from './npc';
 export {
   type ProjectileDefinition,
-  type ProjectileEndpoint,
   ProjectileEntity,
   projectilePlaysOnTick,
 } from './projectile';
@@ -37,6 +37,7 @@ export {
   replayCycle,
   useReplayContext,
 } from './replay-context';
+export { type SpotAnimDefinition, SpotAnimEntity } from './spot-anim';
 export {
   anchorOffset,
   cellAt,
@@ -49,6 +50,7 @@ export {
   type SpriteSheetAnimation,
   useSheetTexture,
 } from './sprite-sheet';
+export { TileSetEntity } from './tile-set';
 export {
   type AnyEntity,
   CustomEntity,

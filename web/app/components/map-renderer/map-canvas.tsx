@@ -232,13 +232,15 @@ function MapScene({
         intensity={0.5}
       />
 
-      <MapFloor
-        baseX={mapDefinition.baseX}
-        baseY={mapDefinition.baseY}
-        width={mapDefinition.width}
-        height={mapDefinition.height}
-        plane={mapDefinition.plane}
-      />
+      {mapDefinition.hideOsrsMapTiles !== true && (
+        <MapFloor
+          baseX={mapDefinition.baseX}
+          baseY={mapDefinition.baseY}
+          width={mapDefinition.width}
+          height={mapDefinition.height}
+          plane={mapDefinition.plane}
+        />
+      )}
 
       <TileHoverOverlay
         baseX={mapDefinition.baseX}
@@ -655,6 +657,7 @@ export default function MapCanvas({
             enableRotate
             enableZoom
             enablePan
+            screenSpacePanning
             maxPolarAngle={Math.PI / 2.1}
             minZoom={10}
             maxZoom={150}
