@@ -22443,5 +22443,17 @@
   {"id":35073,"name":"Waterlogged book"},
   {"id":35074,"name":"Soggy ownership note"},
   {"id":35075,"name":"Dusty ownership note"},
-  {"id":35076,"name":"Scratched note"}
+  {"id":35076,"name":"Scratched note"},
+  {"id":35077,"name":"Red christmas present"},
+  {"id":35078,"name":"Yellow christmas present"},
+  {"id":35079,"name":"Blue christmas present"},
+  {"id":35080,"name":"Letter from santa"},
+  {"id":35081,"name":"Magic dust"},
+  {"id":35082,"name":"Festive chocchip crunchies"},
+  {"id":35084,"name":"Wrapping paper"},
+  {"id":35086,"name":"Wrapping paper"},
+  {"id":35088,"name":"Wrapping paper"},
+  {"id":35090,"name":"Wrapping paper"},
+  {"id":35092,"name":"Pyjama top"},
+  {"id":35094,"name":"Pyjama bottoms"}
 ]
