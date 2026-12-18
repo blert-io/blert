@@ -1,29 +1,29 @@
 //! State representation and operations on a recording of a challenge stage.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
-use crate::actor::{Actor, NpcProperties, NpcState, PartyIndex, Players, RoomId, Rsn};
-use crate::event::{Event, EventKind, Maze, PlayerAttacked};
+use crate::actor::{Actor, NpcState, PartyIndex, Players, RoomId, Rsn};
+use crate::event::{Event, Maze};
 use crate::objects::TickObjects;
 use crate::tick::{Tick, Ticks};
-use crate::{ChallengeMode, Coords, PlayerAttack, Point, Stage, item, npc, proto};
+use crate::{ChallengeMode, Coords, Point, Stage, proto};
 
 mod builder;
 mod config;
+mod cooldown;
 mod encode;
 mod finalize;
 mod interpret;
 mod recording;
 
-use interpret::{RawNpc, RawObjects, RawPlayer, RawProjectile, RawSpotAnim, Vars};
-
-pub(crate) use interpret::OcellusProperties;
+use interpret::{RawNpc, RawObjects, RawPlayer, RawProjectile, RawSpotAnims, Vars};
 
 pub use builder::{
     BuildMismatch, BuildRejection, BuildWarning, FieldError, Modified, RawActor, RecordingBuilder,
     RejectionReason, WarningReason,
 };
 pub use config::{ConfigVersion, InvalidVersion};
+pub use cooldown::PlayerCooldowns;
 pub use recording::Recording;
 
 /// The state of the world on a single tick alongside the events that occurred.
@@ -36,7 +36,7 @@ pub struct TickState {
     pub(crate) raw_npcs: BTreeMap<RoomId, RawNpc>,
     pub(crate) raw_players: BTreeMap<PartyIndex, RawPlayer>,
     pub(crate) raw_projectiles: Vec<RawProjectile>,
-    pub(crate) raw_spot_anims: BTreeMap<u32, Vec<RawSpotAnim>>,
+    pub(crate) raw_spot_anims: RawSpotAnims,
     pub(crate) vars: Vars,
     pub events: Vec<Event>,
 }
@@ -69,10 +69,7 @@ impl TickState {
         for projectile in &mut self.raw_projectiles {
             projectile.landing_tick = remap(projectile.landing_tick);
         }
-        for spot_anim in self.raw_spot_anims.values_mut().flatten() {
-            spot_anim.draw_tick = remap(spot_anim.draw_tick);
-            spot_anim.end_tick = remap(spot_anim.end_tick);
-        }
+        self.raw_spot_anims.remap_ticks(&mut remap);
     }
 }
 
@@ -304,137 +301,6 @@ impl Timeline {
     }
 }
 
-/// Tracks the cooldowns of players in a party.
-pub struct PlayerCooldowns {
-    players: Vec<PlayerCooldown>,
-}
-
-#[derive(Clone)]
-struct PlayerCooldown {
-    off_cooldown_tick: Tick,
-    recent_attacks: VecDeque<(Tick, PlayerAttacked)>,
-    next_attack_ignores_cooldown: bool,
-}
-
-impl PlayerCooldown {
-    const RECENT_ATTACKS: usize = 4;
-}
-
-impl PlayerCooldowns {
-    /// Creates a new `PlayerCooldowns` for a party of `size`.
-    #[must_use]
-    pub fn new(party_size: usize) -> Self {
-        Self {
-            players: vec![
-                PlayerCooldown {
-                    off_cooldown_tick: Tick(0),
-                    recent_attacks: VecDeque::with_capacity(PlayerCooldown::RECENT_ATTACKS),
-                    next_attack_ignores_cooldown: false,
-                };
-                party_size
-            ],
-        }
-    }
-
-    /// Observes the state of the world on the given tick.
-    /// Must be called before processing any attacks for the tick.
-    pub fn observe(&mut self, tick: Tick, state: &TickState) {
-        for event in &state.events {
-            let EventKind::NpcDying(room_id) = event.kind else {
-                continue;
-            };
-
-            // TODO(frolv): This is a workaround for not knowing who killed the
-            // rift. If damage attribution is implemented in the future, this
-            // mechanic could be properly implemented by clearing that player's
-            // cooldown.
-            if state
-                .npcs
-                .get(&room_id)
-                .is_none_or(|npc| npc.id != npc::id::VOID_RIFT)
-            {
-                continue;
-            }
-
-            for player in &mut self.players {
-                if player.recent_attacks.iter().any(|(attack_tick, attack)| {
-                    attack.target == Some(Actor::Npc(room_id))
-                        && (Ticks(1)..=Ticks(4)).contains(&(tick - *attack_tick))
-                }) {
-                    player.next_attack_ignores_cooldown = true;
-                }
-            }
-        }
-    }
-
-    /// Returns `true` if `attack` can be performed on the given tick.
-    #[must_use]
-    pub fn can_attack(&self, tick: Tick, state: &TickState, attack: &PlayerAttacked) -> bool {
-        let player = &self.players[attack.player.as_usize()];
-        if tick >= player.off_cooldown_tick || player.next_attack_ignores_cooldown {
-            return true;
-        }
-        if state.npcs.values().any(|npc| {
-            matches!(
-                &npc.properties,
-                Some(NpcProperties::Ocellus(OcellusProperties::P4(p4)))
-                    if p4.attacks_ignore_cooldown(tick)
-            )
-        }) {
-            return true;
-        }
-
-        let Some(Actor::Npc(room_id)) = attack.target else {
-            return false;
-        };
-        state
-            .npcs
-            .get(&room_id)
-            .is_some_and(|target| !target.attack_checks_cooldown(attack.attack))
-    }
-
-    /// Updates the cooldown of the attacking player following `attack`.
-    pub fn track_attack(&mut self, tick: Tick, state: &TickState, attack: &PlayerAttacked) {
-        let player = &mut self.players[attack.player.as_usize()];
-        if player.recent_attacks.len() == PlayerCooldown::RECENT_ATTACKS {
-            player.recent_attacks.pop_front();
-        }
-        player.recent_attacks.push_back((tick, attack.clone()));
-        player.next_attack_ignores_cooldown = false;
-
-        if let Some(Actor::Npc(room_id)) = attack.target
-            && let Some(target) = state.npcs.get(&room_id)
-            && !target.attack_applies_cooldown(attack.attack)
-        {
-            return;
-        }
-
-        let mut cooldown = attack.attack.cooldown();
-        let is_standard_spell = matches!(
-            attack.attack,
-            PlayerAttack::WindSurge
-                | PlayerAttack::WaterSurge
-                | PlayerAttack::EarthSurge
-                | PlayerAttack::FireSurge
-        );
-        if is_standard_spell && let Some(weapon) = attack.weapon {
-            if weapon.id == item::id::HARMONISED_NIGHTMARE_STAFF {
-                cooldown = Ticks(4);
-            } else if weapon.id == item::id::TWINFLAME_STAFF {
-                cooldown = Ticks(6);
-            }
-        }
-
-        player.off_cooldown_tick = tick + cooldown;
-    }
-
-    /// Returns the tick on which `player` will be off cooldown.
-    #[must_use]
-    pub fn off_cooldown_tick(&self, player: PartyIndex) -> Tick {
-        self.players[player.as_usize()].off_cooldown_tick
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -464,7 +330,7 @@ mod tests {
                     raw_npcs: BTreeMap::new(),
                     raw_players: BTreeMap::new(),
                     raw_projectiles: Vec::new(),
-                    raw_spot_anims: BTreeMap::new(),
+                    raw_spot_anims: RawSpotAnims::default(),
                     vars: Vars::default(),
                     events: vec![Event::recorded(ClientId(7), EventKind::BloatUp)],
                 }),
@@ -476,7 +342,7 @@ mod tests {
                     raw_npcs: BTreeMap::new(),
                     raw_players: BTreeMap::new(),
                     raw_projectiles: Vec::new(),
-                    raw_spot_anims: BTreeMap::new(),
+                    raw_spot_anims: RawSpotAnims::default(),
                     vars: Vars::default(),
                     events: Vec::new(),
                 }),
@@ -489,7 +355,7 @@ mod tests {
                     raw_npcs: BTreeMap::new(),
                     raw_players: BTreeMap::new(),
                     raw_projectiles: Vec::new(),
-                    raw_spot_anims: BTreeMap::new(),
+                    raw_spot_anims: RawSpotAnims::default(),
                     vars: Vars::default(),
                     events: vec![Event::recorded(
                         ClientId(7),
@@ -530,7 +396,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             })
@@ -545,7 +411,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: vec![Event::recorded(
                     ClientId(7),
@@ -620,7 +486,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -668,7 +534,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -716,7 +582,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -744,7 +610,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: vec![Event::recorded(
                     ClientId(344),
@@ -830,7 +696,7 @@ mod tests {
             raw_npcs: BTreeMap::new(),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: Vec::new(),
         };

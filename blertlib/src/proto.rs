@@ -33,6 +33,15 @@ impl TryFrom<Coords> for crate::Point {
     }
 }
 
+impl From<crate::Coords> for Coords {
+    fn from(c: crate::Coords) -> Coords {
+        Coords {
+            x: i32::from(c.0),
+            y: i32::from(c.1),
+        }
+    }
+}
+
 impl TryFrom<Coords> for crate::Coords {
     type Error = std::num::TryFromIntError;
 
@@ -61,6 +70,41 @@ impl PlayerSpell {
     /// Returns whether the spell is cast on a target.
     pub fn is_targeted(self) -> bool {
         definitions::is_targeted(self as i32)
+    }
+}
+
+impl event::tfa_ocellus_censer::Censer {
+    pub const ALL: [Self; 4] = [
+        Self::Bandosian,
+        Self::Armadylean,
+        Self::Zarosian,
+        Self::Saradomin,
+    ];
+
+    pub fn object_kind(self) -> crate::ObjectKind {
+        match self {
+            Self::Bandosian => crate::ObjectKind::OcellusBandosianCenser,
+            Self::Armadylean => crate::ObjectKind::OcellusArmadyleanCenser,
+            Self::Zarosian => crate::ObjectKind::OcellusZarosianCenser,
+            Self::Saradomin => crate::ObjectKind::OcellusSaradominCenser,
+        }
+    }
+
+    pub fn inactive_object_kind(self) -> crate::ObjectKind {
+        match self {
+            Self::Bandosian => crate::ObjectKind::OcellusBandosianCenserInactive,
+            Self::Armadylean => crate::ObjectKind::OcellusArmadyleanCenserInactive,
+            Self::Zarosian => crate::ObjectKind::OcellusZarosianCenserInactive,
+            Self::Saradomin => crate::ObjectKind::OcellusSaradominCenserInactive,
+        }
+    }
+
+    pub fn style(self) -> Option<crate::CombatStyle> {
+        match self {
+            Self::Bandosian => Some(crate::CombatStyle::Melee),
+            Self::Armadylean => Some(crate::CombatStyle::Ranged),
+            Self::Zarosian | Self::Saradomin => None,
+        }
     }
 }
 
@@ -108,6 +152,21 @@ impl From<crate::CombatStyle> for event::npc::nylo::Style {
             crate::CombatStyle::Melee => Self::Melee,
             crate::CombatStyle::Ranged => Self::Range,
             crate::CombatStyle::Magic => Self::Mage,
+        }
+    }
+}
+
+impl From<crate::Direction> for event::tfa_ocellus_vine::Direction {
+    fn from(direction: crate::Direction) -> Self {
+        match direction {
+            crate::Direction::North => Self::North,
+            crate::Direction::Northeast => Self::Northeast,
+            crate::Direction::East => Self::East,
+            crate::Direction::Southeast => Self::Southeast,
+            crate::Direction::South => Self::South,
+            crate::Direction::Southwest => Self::Southwest,
+            crate::Direction::West => Self::West,
+            crate::Direction::Northwest => Self::Northwest,
         }
     }
 }

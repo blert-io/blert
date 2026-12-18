@@ -5,7 +5,7 @@ use crate::{
     Source, TickState, npc,
 };
 
-use super::{InterpretContext, Interpreter, ObjectDef, SpotAnimPlacement};
+use super::{InterpretContext, Interpreter, ObjectDef};
 
 const REENTRY_PRIMARY_POOL: ObjectDef = ObjectDef(object_update::Type::Game, 50743);
 const REENTRY_SECONDARY_POOL: ObjectDef = ObjectDef(object_update::Type::Ground, 50744);
@@ -74,14 +74,12 @@ impl<'a> ColosseumInterpreter<'a> {
     }
 
     fn sol_pools(&self, state: &TickState) -> Option<Event> {
+        if !state.raw_spot_anims.contains([SOL_POOL]) {
+            return None;
+        }
         let pools = state
             .raw_spot_anims
-            .get(&SOL_POOL)?
-            .iter()
-            .filter_map(|spot_anim| match spot_anim.placement {
-                SpotAnimPlacement::Tile(point) => Some(point),
-                SpotAnimPlacement::Actor(_) => None,
-            })
+            .tiles_of([SOL_POOL])
             .collect::<Vec<_>>();
         Some(Event::recorded(
             self.ctx.client_id,
@@ -90,10 +88,9 @@ impl<'a> ColosseumInterpreter<'a> {
     }
 
     fn sol_lasers(&self, state: &TickState) -> Option<Event> {
-        let any_present = |ids: &[u32]| ids.iter().any(|id| state.raw_spot_anims.contains_key(id));
-        let phase = if any_present(&SOL_LASER_SHOT) {
+        let phase = if state.raw_spot_anims.contains(SOL_LASER_SHOT) {
             SolLaserPhase::Shot
-        } else if any_present(&SOL_LASER_SCAN) {
+        } else if state.raw_spot_anims.contains(SOL_LASER_SCAN) {
             SolLaserPhase::Scan
         } else {
             return None;
@@ -109,15 +106,7 @@ impl<'a> ColosseumInterpreter<'a> {
             .npcs
             .values()
             .find(|npc| npc.id == npc::id::SOL_HEREDIT)?;
-        let mut dust = SOL_DUST
-            .iter()
-            .filter_map(|id| state.raw_spot_anims.get(id))
-            .flatten()
-            .filter_map(|spot_anim| match spot_anim.placement {
-                SpotAnimPlacement::Tile(point) => Some(point),
-                SpotAnimPlacement::Actor(_) => None,
-            })
-            .peekable();
+        let mut dust = state.raw_spot_anims.tiles_of(SOL_DUST).peekable();
         dust.peek()?;
 
         // Pattern can be identified by counting how many dusts are 2 tiles away from Sol.

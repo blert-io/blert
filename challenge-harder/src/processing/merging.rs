@@ -129,12 +129,7 @@ impl CaptureRates {
 
 const LOW_CONFIDENCE_CAPTURE_BOUND: f64 = 0.85;
 
-const TFA_CAPTURE_STAGES: [Stage; 4] = [
-    Stage::TfaEzekiel,
-    Stage::TfaDreadnoth,
-    Stage::TfaDagonhai,
-    Stage::TfaOcellus,
-];
+const TFA_CAPTURE_STAGES: [Stage; 3] = [Stage::TfaEzekiel, Stage::TfaDreadnoth, Stage::TfaDagonhai];
 
 fn is_noteworthy_flag(flag: &QualityFlag) -> bool {
     match flag {

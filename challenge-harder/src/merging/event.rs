@@ -3,8 +3,8 @@
 use std::fmt;
 
 use blert::{
-    Actor, EventKind, NpcAttack, PartyIndex, PlayerAttack, Point, RoomId, SoteMazeEnd, Ticks,
-    XarpusSplatSource,
+    Actor, Coords, EventKind, NpcAttack, OcellusPhase, PartyIndex, PlayerAttack, Point, RoomId,
+    SoteMazeEnd, Ticks, XarpusSplatSource,
 };
 use serde::{Deserialize, Serialize};
 
@@ -60,9 +60,8 @@ pub const fn classify(kind: &EventKind) -> Class {
         | EventKind::MoiaEnrage
         | EventKind::MoiaChant
         | EventKind::XarthBombs(_)
-        | EventKind::XarthBlast(_)
-        | EventKind::XarthFires(_)
-        | EventKind::XarthCorpseLeak(_) => Class::Derived,
+        | EventKind::XarthCorpseLeak(_)
+        | EventKind::OcellusUnleash(_) => Class::Derived,
 
         EventKind::PlayerAttack(_) | EventKind::PlayerSpell(_) | EventKind::NpcAttack(_) => {
             Class::TickState
@@ -86,7 +85,13 @@ pub const fn classify(kind: &EventKind) -> Class {
         | EventKind::VerzikDawnDropped(_)
         | EventKind::VerzikDawnPickedUp(_)
         | EventKind::VerzikHeal(_)
-        | EventKind::BorkBomb(_) => Class::Stream,
+        | EventKind::BorkBomb(_)
+        | EventKind::OcellusPhase(_)
+        | EventKind::OcellusVine(_)
+        | EventKind::OcellusCenser(_)
+        | EventKind::OcellusPortals { .. }
+        | EventKind::OcellusSlash { .. }
+        | EventKind::OcellusVoids(_) => Class::Stream,
 
         EventKind::VerzikDawnHit(_) | EventKind::VerzikBounce(_) | EventKind::BorkCannonAuto(_) => {
             Class::AttackMapped
@@ -123,6 +128,12 @@ pub enum EventType {
 
     TfaBorkCannonAuto,
     TfaBorkBomb,
+    TfaOcellusPhase,
+    TfaOcellusVine,
+    TfaOcellusCenser,
+    TfaOcellusPortals,
+    TfaOcellusSlash,
+    TfaOcellusVoids,
 
     ColosseumHandicapChoice,
     ColosseumDoomApplied,
@@ -173,6 +184,12 @@ pub(super) const fn event_type(kind: &EventKind) -> EventType {
 
         EventKind::BorkCannonAuto(_) => EventType::TfaBorkCannonAuto,
         EventKind::BorkBomb(_) => EventType::TfaBorkBomb,
+        EventKind::OcellusPhase(_) => EventType::TfaOcellusPhase,
+        EventKind::OcellusVine(_) => EventType::TfaOcellusVine,
+        EventKind::OcellusCenser(_) => EventType::TfaOcellusCenser,
+        EventKind::OcellusPortals { .. } => EventType::TfaOcellusPortals,
+        EventKind::OcellusSlash { .. } => EventType::TfaOcellusSlash,
+        EventKind::OcellusVoids(_) => EventType::TfaOcellusVoids,
 
         EventKind::HandicapChoice(_) => EventType::ColosseumHandicapChoice,
         EventKind::DoomApplied => EventType::ColosseumDoomApplied,
@@ -200,9 +217,8 @@ pub(super) const fn event_type(kind: &EventKind) -> EventType {
         | EventKind::MoiaEnrage
         | EventKind::MoiaChant
         | EventKind::XarthBombs(_)
-        | EventKind::XarthBlast(_)
-        | EventKind::XarthFires(_)
-        | EventKind::XarthCorpseLeak(_) => panic!("derived events are never merged"),
+        | EventKind::XarthCorpseLeak(_)
+        | EventKind::OcellusUnleash(_) => panic!("derived events are never merged"),
     }
 }
 
@@ -292,6 +308,12 @@ pub(super) fn stream_config(challenge: ChallengeType, kind: EventType) -> Option
         EventType::TobVerzikHeal => StreamConfig::new(Some(Ticks(30)), Some(Ticks(10))),
 
         EventType::TfaBorkBomb => StreamConfig::new(Some(Ticks(20)), Some(Ticks(10))),
+        EventType::TfaOcellusPhase => StreamConfig::new(None, None),
+        EventType::TfaOcellusVine => StreamConfig::new(Some(Ticks(5)), None),
+        EventType::TfaOcellusCenser => StreamConfig::new(None, None),
+        EventType::TfaOcellusPortals => StreamConfig::new(Some(Ticks(10)), None),
+        EventType::TfaOcellusSlash => StreamConfig::new(Some(Ticks(4)), None),
+        EventType::TfaOcellusVoids => StreamConfig::new(Some(Ticks(30)), None),
         _ => return None,
     };
 
@@ -304,6 +326,7 @@ pub(crate) enum IdentityKey {
     /// Distinguished by time alone.
     Singleton,
     Player(PartyIndex),
+    Players(Vec<PartyIndex>),
     Npc(RoomId),
     Number(u64),
     Point(Point),
@@ -316,6 +339,15 @@ impl std::fmt::Display for IdentityKey {
         match self {
             Self::Singleton => Ok(()),
             Self::Player(index) => write!(f, "{}", index.as_usize()),
+            Self::Players(indexes) => {
+                for (i, index) in indexes.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str("|")?;
+                    }
+                    write!(f, "{}", index.as_usize())?;
+                }
+                Ok(())
+            }
             Self::Npc(room_id) => write!(f, "{}", room_id.0),
             Self::Number(number) => write!(f, "{number}"),
             Self::Point(point) => write!(f, "{},{}", point.0, point.1),
@@ -370,7 +402,43 @@ pub(super) fn identity_key(kind: &EventKind) -> IdentityKey {
         EventKind::VerzikDawnPickedUp(_) => IdentityKey::Number(u64::from(false)),
         EventKind::VerzikHeal(heal) => IdentityKey::Player(heal.player),
         EventKind::BorkBomb(bomb) => IdentityKey::Point(bomb.target),
+        EventKind::OcellusPhase(phase) => {
+            IdentityKey::Number(u64::from(ocellus_phase_ordinal(*phase)))
+        }
+        EventKind::OcellusVine(vine) => IdentityKey::Point(vine.point),
+        EventKind::OcellusCenser(censer) => {
+            IdentityKey::Number(u64::from(i32::from(*censer).cast_unsigned()))
+        }
+        EventKind::OcellusPortals { safe_area } => match *safe_area {
+            Some(Coords(column, row)) => {
+                let packed_area = u16::from_be_bytes([column, row]);
+                IdentityKey::Number(u64::from(packed_area))
+            }
+            None => IdentityKey::Singleton,
+        },
+        EventKind::OcellusSlash { tiles, .. } => {
+            let mut tiles = tiles.clone();
+            tiles.sort_unstable();
+            IdentityKey::Points(tiles)
+        }
+        EventKind::OcellusVoids(targets) => {
+            let mut targets = targets.clone();
+            targets.sort_unstable();
+            IdentityKey::Players(targets)
+        }
         _ => unreachable!("non stream event"),
+    }
+}
+
+pub(super) fn ocellus_phase_ordinal(phase: OcellusPhase) -> u8 {
+    match phase {
+        OcellusPhase::P1 => 0,
+        OcellusPhase::P1End => 1,
+        OcellusPhase::P2 => 2,
+        OcellusPhase::P2End => 3,
+        OcellusPhase::P3QuadrantStart(quadrant) => 2 + 2 * quadrant as u8,
+        OcellusPhase::P3QuadrantEnd(quadrant) => 3 + 2 * quadrant as u8,
+        OcellusPhase::P4 => 10,
     }
 }
 

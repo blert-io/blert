@@ -6,9 +6,7 @@ use crate::tick::{Tick, Ticks};
 use crate::timeline::{Recording, TickState};
 use crate::{NpcAttack, PluginVersion, RoomId, npc};
 
-use super::{
-    InterpretContext, Interpreter, ObjectDef, SPOT_ANIMS_PLUGIN_VERSION, SpotAnimPlacement,
-};
+use super::{InterpretContext, Interpreter, ObjectDef, SPOT_ANIMS_PLUGIN_VERSION};
 
 pub(super) const MIN_SUPPORTED_VERSION: PluginVersion = PluginVersion::new(0, 10, 1);
 
@@ -74,13 +72,7 @@ impl Interpreter for BloatInterpreter<'_> {
             let splats = if self.ctx.plugin_version >= SPOT_ANIMS_PLUGIN_VERSION {
                 state
                     .raw_spot_anims
-                    .get(&HANDS_SPLAT.1)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|spot_anim| match spot_anim.placement {
-                        SpotAnimPlacement::Tile(point) => Some(point),
-                        SpotAnimPlacement::Actor(_) => None,
-                    })
+                    .tiles_of([HANDS_SPLAT.1])
                     .collect::<Vec<_>>()
             } else {
                 state
@@ -234,7 +226,7 @@ fn bloat_stomp_attack(bloat: RoomId) -> EventKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::timeline::interpret::{RawNpc, RawObjects, Vars};
+    use crate::timeline::interpret::{RawNpc, RawObjects, RawSpotAnims, Vars};
     use crate::{
         ChallengeMode, ClientId, ConfigVersion, NpcState, Players, Point, PrayerBook, PrayerSet,
         Rect, Rsn, SkillLevel, Source, Stage, TickObjects,
@@ -275,7 +267,7 @@ mod tests {
             )]),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: Vec::new(),
         };
@@ -297,7 +289,7 @@ mod tests {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -395,7 +387,7 @@ mod tests {
             )]),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: Vec::new(),
         };
@@ -494,7 +486,7 @@ mod tests {
             )]),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: Vec::new(),
         };
@@ -520,7 +512,7 @@ mod tests {
                     raw_npcs: BTreeMap::new(),
                     raw_players: BTreeMap::new(),
                     raw_projectiles: Vec::new(),
-                    raw_spot_anims: BTreeMap::new(),
+                    raw_spot_anims: RawSpotAnims::default(),
                     vars: Vars::default(),
                     events: Vec::new(),
                 },

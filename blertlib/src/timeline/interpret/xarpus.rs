@@ -5,11 +5,11 @@ use crate::event::{Event, EventKind, NpcAttacked, XarpusSplat, XarpusSplatSource
 use crate::proto::event::object_update;
 use crate::tick::{Tick, Ticks};
 use crate::timeline::Recording;
-use crate::{ChallengeMode, NpcAttack, ObjectKind, PluginVersion, Point, Source, XarpusPhase, npc};
-
-use super::{
-    Direction, InterpretContext, Interpreter, ObjectDef, Orientation, RawNpc, SpotAnimPlacement,
+use crate::{
+    ChallengeMode, Direction, NpcAttack, ObjectKind, PluginVersion, Point, Source, XarpusPhase, npc,
 };
+
+use super::{InterpretContext, Interpreter, ObjectDef, Orientation, RawNpc};
 
 pub(super) const GENERIC_VERSION: PluginVersion = PluginVersion::new(0, 10, 7);
 
@@ -109,13 +109,8 @@ impl<'a> XarpusInterpreter<'a> {
         let mut projectiles: BTreeMap<Point, Vec<AcidProjectile>> = BTreeMap::new();
 
         for (tick, state) in recording.states() {
-            for spot_anim in state
-                .raw_spot_anims
-                .get(&SPLAT_SPOT_ANIM)
-                .into_iter()
-                .flatten()
-            {
-                let SpotAnimPlacement::Tile(position) = spot_anim.placement else {
+            for spot_anim in state.raw_spot_anims.get(SPLAT_SPOT_ANIM) {
+                let Some(position) = spot_anim.tile() else {
                     continue;
                 };
 

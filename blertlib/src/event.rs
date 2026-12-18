@@ -8,8 +8,8 @@ use crate::actor::Actor;
 use crate::item::{EquipmentSlot, Item};
 use crate::tick::{Tick, Ticks};
 use crate::{
-    ChallengeMode, ClientId, ColosseumHandicap, CombatStyle, NpcAttack, PartyIndex, PlayerAttack,
-    PlayerSpell, Point, RoomId, Source,
+    ChallengeMode, ClientId, ColosseumHandicap, CombatStyle, Coords, Direction, NpcAttack,
+    PartyIndex, PlayerAttack, PlayerSpell, Point, RoomId, Source,
 };
 
 pub use crate::proto::event::colosseum_sol_dust::Direction as SolDustDirection;
@@ -17,6 +17,7 @@ pub use crate::proto::event::colosseum_sol_grapple::Outcome as SolGrappleOutcome
 pub use crate::proto::event::colosseum_sol_lasers::Phase as SolLaserPhase;
 pub use crate::proto::event::mokhaiotl_orb::Source as MokhaiotlOrbSource;
 pub use crate::proto::event::tfa_guardian_shrooms::State as ShroomState;
+pub use crate::proto::event::tfa_ocellus_censer::Censer as OcellusCenser;
 pub use crate::proto::event::{BorkSpeed, VerzikPhase, XarpusPhase};
 
 /// A semantic event occurring in a stage.
@@ -126,9 +127,45 @@ pub enum EventKind {
     MoiaChant,
 
     XarthBombs(XarthBombs),
-    XarthBlast(XarthBlast),
-    XarthFires(XarthFires),
     XarthCorpseLeak(RoomId),
+
+    OcellusPhase(OcellusPhase),
+    OcellusVine(OcellusVine),
+    /// Sent alongside Ocellus' P1 unleash attack.
+    OcellusUnleash(OcellusUnleashStacks),
+    /// A player activated a censer.
+    OcellusCenser(OcellusCenser),
+    /// A new round of portals spawned during P2.
+    OcellusPortals {
+        /// The position, in portals (0-5) counted outwards from the center,
+        /// of the safe area. `None` on the final set of each quadrant.
+        /// The x coord labels the west-east axis, and y labels the north-south.
+        /// Portals are mirrored into every quadrant with players, so a single
+        /// position can represent all four. For example, (1, 3) marks any of
+        /// the following safe areas:
+        ///
+        /// ```text
+        ///       p
+        ///       p
+        ///     X S X
+        ///       p
+        ///       p
+        ///       p
+        /// ppppSpOpSpppp
+        ///       p
+        ///       p
+        ///       p
+        ///     X S X
+        ///       p
+        ///       p
+        /// ```
+        safe_area: Option<Coords>,
+    },
+    OcellusSlash {
+        tiles: Vec<Point>,
+        insolence: bool,
+    },
+    OcellusVoids(Vec<PartyIndex>),
 }
 
 impl EventKind {
@@ -192,9 +229,14 @@ impl EventKind {
             | Self::BorkSpeedup(_)
             | Self::MoiaEnrage
             | Self::MoiaChant
-            | Self::XarthBlast(_)
-            | Self::XarthFires(_)
-            | Self::XarthCorpseLeak(_) => {}
+            | Self::XarthCorpseLeak(_)
+            | Self::OcellusPhase(_)
+            | Self::OcellusVine(_)
+            | Self::OcellusUnleash(_)
+            | Self::OcellusCenser(_)
+            | Self::OcellusPortals { .. }
+            | Self::OcellusSlash { .. }
+            | Self::OcellusVoids(_) => {}
         }
     }
 }
@@ -474,16 +516,48 @@ pub struct XarthBombs {
     pub landing_tick: Tick,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct XarthBlast {
-    pub full: Vec<Point>,
-    pub partial: Vec<Point>,
+/// A quadrant of Ocellus' arena during P3.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OcellusQuadrant {
+    First = 1,
+    Second = 2,
+    Third = 3,
+    Fourth = 4,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OcellusPhase {
+    P1,
+    P1End,
+    P2,
+    P2End,
+    P3QuadrantStart(OcellusQuadrant),
+    P3QuadrantEnd(OcellusQuadrant),
+    P4,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct XarthFires {
-    pub added: Vec<Point>,
-    pub removed: Vec<Point>,
+pub struct OcellusVine {
+    pub point: Point,
+    pub direction: Direction,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OcellusUnleashStacks(u8);
+
+impl OcellusUnleashStacks {
+    pub(crate) fn from_varbit(varbit: u8) -> Self {
+        // The charge varbit stores cumulative healed HP from vines, up to 96.
+        // The behavior of the attack changes at thresholds which are multiples
+        // of 16 HP.
+        Self((varbit / 16).min(6))
+    }
+
+    /// Returns the number of charged stacks for an unleash attack.
+    #[must_use]
+    pub fn count(&self) -> u8 {
+        self.0
+    }
 }
 
 #[cfg(test)]

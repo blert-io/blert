@@ -21,8 +21,8 @@ pub use proto::{ChallengeMode, NpcAttack, PlayerAttack, PlayerSpell, Stage};
 
 pub use actor::{
     Actor, DataSource, InvalidRsn, MaidenCrab, MaidenCrabPosition, MaidenCrabSpawn, Mokhaiotl,
-    NpcProperties, NpcState, Nylo, NyloSpawn, PartyIndex, PlayerState, Players, RoomId, Rsn, Stats,
-    VerzikCrab, VerzikCrabSpawn,
+    NpcProperties, NpcState, Nylo, NyloSpawn, OcellusP4, OcellusProperties, PartyIndex,
+    PlayerState, Players, RoomId, Rsn, Stats, VerzikCrab, VerzikCrabSpawn,
 };
 pub use event::*;
 pub use item::{EquipmentSlot, Item, ItemDelta, Slot};
@@ -83,6 +83,20 @@ impl Rect {
         }
     }
 
+    /// Creates a square around the given point with a given Chebyshev radius.
+    ///
+    /// The resulting rectangle is inclusive of its bounds. That is:
+    /// - A radius of 0 will create a 1x1 rectangle containing only the `center` point.
+    /// - A radius of N will create a (2N+1)x(2N+1) rectangle around `center`.
+    #[must_use]
+    pub fn around(center: Point, radius: u16) -> Self {
+        let origin = Point(
+            center.0.saturating_sub(radius),
+            center.1.saturating_sub(radius),
+        );
+        Self::square(origin, radius.saturating_mul(2).saturating_add(1))
+    }
+
     /// Returns the point inside the rectangle nearest to `point`.
     #[must_use]
     pub fn clamp(self, point: Point) -> Point {
@@ -123,6 +137,19 @@ impl Rect {
 /// A position in an arbitrary coordinate system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Coords(pub u8, pub u8);
+
+/// A compass direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Direction {
+    North,
+    Northeast,
+    East,
+    Southeast,
+    South,
+    Southwest,
+    West,
+    Northwest,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CombatStyle {

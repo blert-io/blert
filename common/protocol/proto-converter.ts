@@ -44,6 +44,14 @@ import {
   TfaGuardianDownEvent,
   TfaGuardianRocksEvent,
   TfaGuardianShroomsEvent,
+  TfaOcellusCenserEvent,
+  TfaOcellusObjectsEvent,
+  TfaOcellusPhaseEvent,
+  TfaOcellusPortalsEvent,
+  TfaOcellusSlashEvent,
+  TfaOcellusUnleashEvent,
+  TfaOcellusVineEvent,
+  TfaOcellusVoidsEvent,
   TfaXarthBlastEvent,
   TfaXarthBombsEvent,
   TfaXarthCorpseLeakEvent,
@@ -218,6 +226,59 @@ export function protoToJsonEvent(evt: EventProto): Event {
         e.npc.smorks = npc.getSmorks()!.toObject();
       } else if (npc.hasMoia()) {
         e.npc.moia = npc.getMoia()!.toObject();
+      } else if (npc.hasOcellus()) {
+        const ocellus = npc.getOcellus()!;
+        const phase = ocellus.getPhaseCase();
+        switch (phase) {
+          case EventProto.Npc.Ocellus.PhaseCase.P1: {
+            const p1 = ocellus.getP1()!;
+            e.npc.ocellus = {
+              phase: 'p1',
+              charge: p1.hasCharge() ? p1.getCharge() : undefined,
+            };
+            break;
+          }
+          case EventProto.Npc.Ocellus.PhaseCase.P2:
+            e.npc.ocellus = { phase: 'p2' };
+            break;
+          case EventProto.Npc.Ocellus.PhaseCase.P3:
+            e.npc.ocellus = {
+              phase: 'p3',
+              quadrantNumber: ocellus.getP3()!.getQuadrantNumber(),
+            };
+            break;
+          case EventProto.Npc.Ocellus.PhaseCase.P4: {
+            const p4 = ocellus.getP4()!;
+            const cycle = p4.getCycleCase();
+            switch (cycle) {
+              case EventProto.Npc.Ocellus.P4.CycleCase.RANGED_START_TICK:
+                e.npc.ocellus = {
+                  phase: 'p4',
+                  cycle: 'ranged',
+                  startTick: p4.getRangedStartTick(),
+                };
+                break;
+              case EventProto.Npc.Ocellus.P4.CycleCase.MELEE_START_TICK:
+                e.npc.ocellus = {
+                  phase: 'p4',
+                  cycle: 'melee',
+                  startTick: p4.getMeleeStartTick(),
+                };
+                break;
+              case EventProto.Npc.Ocellus.P4.CycleCase.CYCLE_NOT_SET:
+                break;
+              default: {
+                const _exhaustive: never = cycle;
+              }
+            }
+            break;
+          }
+          case EventProto.Npc.Ocellus.PhaseCase.PHASE_NOT_SET:
+            break;
+          default: {
+            const _exhaustive: never = phase;
+          }
+        }
       }
       break;
     }
@@ -574,6 +635,87 @@ export function protoToJsonEvent(evt: EventProto): Event {
       const e = event as TfaXarthCorpseLeakEvent;
       e.tfaXarthCorpseLeak = {
         roomId: evt.getTfaXarthCorpseLeak()!.getRoomId(),
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_PHASE: {
+      const e = event as TfaOcellusPhaseEvent;
+      const phase = evt.getTfaOcellusPhase()!;
+      e.tfaOcellusPhase = {
+        phase: phase.getPhase(),
+        quadrantNumber: phase.getQuadrantNumber(),
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_VINE: {
+      const e = event as TfaOcellusVineEvent;
+      e.tfaOcellusVine = {
+        direction: evt.getTfaOcellusVine()!.getDirection(),
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_UNLEASH: {
+      const e = event as TfaOcellusUnleashEvent;
+      e.tfaOcellusUnleash = {
+        stacks: evt.getTfaOcellusUnleash()!.getStacks(),
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_OBJECTS: {
+      const e = event as TfaOcellusObjectsEvent;
+      const objects = evt.getTfaOcellusObjects()!;
+      e.tfaOcellusObjects = {
+        censers: objects.getCensersList().map((censer) => ({
+          censer: censer.getCenser(),
+          position: censer.getPosition()!.toObject(),
+          active: censer.getActive(),
+        })),
+        voids: objects.getVoidsList().map((tile) => tile.toObject()),
+        teleports: objects.getTeleportsList().map((tile) => tile.toObject()),
+        pools: objects.getPoolsList().map((tile) => tile.toObject()),
+        debris: objects.getDebrisList().map((tile) => tile.toObject()),
+        cracks: objects.getCracksList().map((tile) => tile.toObject()),
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_CENSER: {
+      const e = event as TfaOcellusCenserEvent;
+      e.tfaOcellusCenser = {
+        censer: evt.getTfaOcellusCenser()!.getCenser(),
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_PORTALS: {
+      const e = event as TfaOcellusPortalsEvent;
+      const portals = evt.getTfaOcellusPortals()!;
+      e.tfaOcellusPortals = {
+        safeArea: portals.hasSafeArea()
+          ? portals.getSafeArea()!.toObject()
+          : null,
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_SLASH: {
+      const e = event as TfaOcellusSlashEvent;
+      const slash = evt.getTfaOcellusSlash()!;
+      e.tfaOcellusSlash = {
+        tiles: slash.getTilesList().map((tile) => tile.toObject()),
+        insolence: slash.getInsolence(),
+      };
+      break;
+    }
+
+    case EventType.TFA_OCELLUS_VOIDS: {
+      const e = event as TfaOcellusVoidsEvent;
+      e.tfaOcellusVoids = {
+        targets: evt.getTfaOcellusVoids()!.getTargetsList(),
       };
       break;
     }

@@ -24,7 +24,7 @@ use crate::{
 
 use super::interpret::{
     self, InterpretContext, InterpretMode, ObjectDef, Overhead, RawNpc, RawObjects, RawPlayer,
-    RawProjectile, RawSpotAnim, SpotAnimPlacement, Vars,
+    RawProjectile, RawSpotAnim, RawSpotAnims, SpotAnimPlacement, Vars,
 };
 use super::{ConfigVersion, Recording, SoteMazePivots, StageData, TickState};
 
@@ -476,7 +476,7 @@ impl<'a> TickBuilder<'a> {
                 raw_npcs: BTreeMap::new(),
                 raw_players: BTreeMap::new(),
                 raw_projectiles: Vec::new(),
-                raw_spot_anims: BTreeMap::new(),
+                raw_spot_anims: RawSpotAnims::default(),
                 vars: Vars::default(),
                 events: Vec::new(),
             },
@@ -588,11 +588,7 @@ impl<'a> TickBuilder<'a> {
             Type::SpotAnims => match parse_spot_anims(&event.spot_anims) {
                 Ok(spot_anims) => {
                     for (id, spot_anim) in spot_anims {
-                        self.state
-                            .raw_spot_anims
-                            .entry(id)
-                            .or_default()
-                            .push(spot_anim);
+                        self.state.raw_spot_anims.insert(id, spot_anim);
                     }
                 }
                 Err(reason) => {
@@ -933,8 +929,16 @@ impl<'a> TickBuilder<'a> {
             | Type::TfaXarthBombs
             | Type::TfaXarthBlast
             | Type::TfaXarthFires
-            | Type::TfaXarthCorpseLeak => {
-                // Deliberately ignored.
+            | Type::TfaXarthCorpseLeak
+            | Type::TfaOcellusPhase
+            | Type::TfaOcellusVine
+            | Type::TfaOcellusUnleash
+            | Type::TfaOcellusObjects
+            | Type::TfaOcellusCenser
+            | Type::TfaOcellusPortals
+            | Type::TfaOcellusSlash
+            | Type::TfaOcellusVoids => {
+                // Deliberately ignored, as these events are (re)constructed by blertlib.
             }
         }
     }
@@ -1243,7 +1247,8 @@ fn extract_npc_state(
             | proto::event::npc::Type::GuardianBrazier(_)
             | proto::event::npc::Type::Bork(_)
             | proto::event::npc::Type::Smorks(_)
-            | proto::event::npc::Type::Moia(_),
+            | proto::event::npc::Type::Moia(_)
+            | proto::event::npc::Type::Ocellus(_),
         ) => prior.and_then(|prior| prior.properties.clone()),
         Some(proto::event::npc::Type::MaidenCrab(crab)) => {
             Some(NpcProperties::MaidenCrab(MaidenCrab {

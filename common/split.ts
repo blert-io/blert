@@ -367,6 +367,16 @@ export enum SplitType {
   TFA_DAGONHAI = 460,
   TFA_XARTH = 470,
   TFA_OCELLUS = 480,
+  TFA_OCELLUS_P1_END = 481,
+  TFA_OCELLUS_P2_END = 482,
+  TFA_OCELLUS_P3_END = 483,
+  TFA_OCELLUS_P1 = TFA_OCELLUS_P1_END,
+  TFA_OCELLUS_P3Q1 = 484,
+  TFA_OCELLUS_P3Q2 = 485,
+  TFA_OCELLUS_P3Q3 = 486,
+  TFA_OCELLUS_P2 = 487,
+  TFA_OCELLUS_P3 = 488,
+  TFA_OCELLUS_P4 = 489,
 
   TFA_ROW_1_START = TFA_GUARDIAN,
   TFA_ROW_2_START = 402,
@@ -622,6 +632,24 @@ export function splitName(
       return full ? 'Xarth room time' : 'Xarth';
     case SplitType.TFA_OCELLUS:
       return full ? 'Ocellus room time' : 'Ocellus';
+    case SplitType.TFA_OCELLUS_P1_END:
+      return excludeStage ? 'P1' : 'Ocellus P1';
+    case SplitType.TFA_OCELLUS_P2_END:
+      return excludeStage ? 'P2' : 'Ocellus P2 end';
+    case SplitType.TFA_OCELLUS_P3_END:
+      return excludeStage ? 'P3' : 'Ocellus P3 end';
+    case SplitType.TFA_OCELLUS_P3Q1:
+      return excludeStage ? 'P3 quadrant 1' : 'Ocellus P3 quadrant 1';
+    case SplitType.TFA_OCELLUS_P3Q2:
+      return excludeStage ? 'P3 quadrant 2' : 'Ocellus P3 quadrant 2';
+    case SplitType.TFA_OCELLUS_P3Q3:
+      return excludeStage ? 'P3 quadrant 3' : 'Ocellus P3 quadrant 3';
+    case SplitType.TFA_OCELLUS_P2:
+      return excludeStage ? 'P2' : 'Ocellus P2';
+    case SplitType.TFA_OCELLUS_P3:
+      return excludeStage ? 'P3' : 'Ocellus P3';
+    case SplitType.TFA_OCELLUS_P4:
+      return excludeStage ? 'P4' : 'Ocellus P4';
     case SplitType.TFA_ROW_2_START:
       return full ? 'Row 2 entry time' : 'Row 2 entry';
     case SplitType.TFA_ROW_3_START:

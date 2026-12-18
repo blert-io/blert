@@ -1662,90 +1662,92 @@ fn builder_ingest_spot_anims() {
     assert_eq!(maiden.ingest([first, second]).from_tick, Some(Tick(29)));
     let recording = maiden.recording().unwrap();
     assert_eq!(
-        recording.get_state(Tick(29)).unwrap().raw_spot_anims,
-        BTreeMap::from([(
-            1579,
-            vec![
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3172, 4453)),
-                    draw_tick: Tick(34),
-                    end_tick: Tick(44),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3163, 4443)),
-                    draw_tick: Tick(32),
-                    end_tick: Tick(42),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3167, 4450)),
-                    draw_tick: Tick(32),
-                    end_tick: Tick(42),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3171, 4451)),
-                    draw_tick: Tick(33),
-                    end_tick: Tick(43),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3172, 4449)),
-                    draw_tick: Tick(34),
-                    end_tick: Tick(44),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3170, 4444)),
-                    draw_tick: Tick(33),
-                    end_tick: Tick(43),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3163, 4441)),
-                    draw_tick: Tick(33),
-                    end_tick: Tick(43),
-                },
-            ],
-        )])
+        recording
+            .get_state(Tick(29))
+            .unwrap()
+            .raw_spot_anims
+            .get(1579),
+        [
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3163, 4443)),
+                draw_tick: Tick(32),
+                end_tick: Tick(42),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3167, 4450)),
+                draw_tick: Tick(32),
+                end_tick: Tick(42),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3171, 4451)),
+                draw_tick: Tick(33),
+                end_tick: Tick(43),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3170, 4444)),
+                draw_tick: Tick(33),
+                end_tick: Tick(43),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3163, 4441)),
+                draw_tick: Tick(33),
+                end_tick: Tick(43),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3172, 4453)),
+                draw_tick: Tick(34),
+                end_tick: Tick(44),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3172, 4449)),
+                draw_tick: Tick(34),
+                end_tick: Tick(44),
+            },
+        ]
     );
     assert_eq!(
-        recording.get_state(Tick(89)).unwrap().raw_spot_anims,
-        BTreeMap::from([(
-            1579,
-            vec![
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3171, 4442)),
-                    draw_tick: Tick(93),
-                    end_tick: Tick(103),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3174, 4451)),
-                    draw_tick: Tick(95),
-                    end_tick: Tick(105),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3175, 4452)),
-                    draw_tick: Tick(95),
-                    end_tick: Tick(105),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3176, 4450)),
-                    draw_tick: Tick(95),
-                    end_tick: Tick(105),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3168, 4447)),
-                    draw_tick: Tick(92),
-                    end_tick: Tick(102),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3164, 4443)),
-                    draw_tick: Tick(92),
-                    end_tick: Tick(102),
-                },
-                RawSpotAnim {
-                    placement: SpotAnimPlacement::Tile(Point(3166, 4443)),
-                    draw_tick: Tick(92),
-                    end_tick: Tick(102),
-                },
-            ],
-        )])
+        recording
+            .get_state(Tick(89))
+            .unwrap()
+            .raw_spot_anims
+            .get(1579),
+        [
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3168, 4447)),
+                draw_tick: Tick(92),
+                end_tick: Tick(102),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3164, 4443)),
+                draw_tick: Tick(92),
+                end_tick: Tick(102),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3166, 4443)),
+                draw_tick: Tick(92),
+                end_tick: Tick(102),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3171, 4442)),
+                draw_tick: Tick(93),
+                end_tick: Tick(103),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3174, 4451)),
+                draw_tick: Tick(95),
+                end_tick: Tick(105),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3175, 4452)),
+                draw_tick: Tick(95),
+                end_tick: Tick(105),
+            },
+            RawSpotAnim {
+                placement: SpotAnimPlacement::Tile(Point(3176, 4450)),
+                draw_tick: Tick(95),
+                end_tick: Tick(105),
+            },
+        ]
     );
     assert_eq!(maiden.rejections().count(), 0);
     assert_eq!(maiden.warnings().count(), 0);
@@ -1781,15 +1783,13 @@ fn builder_ingest_spot_anims() {
             .unwrap()
             .get_state(Tick(2981))
             .unwrap()
-            .raw_spot_anims,
-        BTreeMap::from([(
-            4430,
-            vec![RawSpotAnim {
-                placement: SpotAnimPlacement::Actor(RawActor::Npc(39540)),
-                draw_tick: Tick(2981),
-                end_tick: Tick(2981),
-            }],
-        )])
+            .raw_spot_anims
+            .get(4430),
+        [RawSpotAnim {
+            placement: SpotAnimPlacement::Actor(RawActor::Npc(39540)),
+            draw_tick: Tick(2981),
+            end_tick: Tick(2981),
+        }]
     );
     assert_eq!(guardian.rejections().count(), 0);
     assert_eq!(guardian.warnings().count(), 0);
@@ -3983,7 +3983,7 @@ fn extract_player_state_update_from_last_seen_tick() {
             raw_npcs: BTreeMap::new(),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: vec![],
         },
@@ -4269,7 +4269,7 @@ fn extract_npc_state_update_last_seen_tick() {
             raw_npcs: BTreeMap::new(),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events: vec![],
         },

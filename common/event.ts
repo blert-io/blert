@@ -3,6 +3,7 @@ import { RawItemDelta } from './item-delta';
 import { RawPrayerSet } from './prayer-set';
 import {
   BorkSpeed,
+  Direction,
   EquipmentSlot,
   GuardianBrazierPosition,
   GuardianBrazierProperties,
@@ -11,6 +12,8 @@ import {
   Maze,
   NpcAttack,
   NyloProperties,
+  OcellusCenser,
+  OcellusPhase,
   PlayerAttack,
   PlayerSpell,
   RawSkillLevel,
@@ -71,6 +74,14 @@ export enum EventType {
   TFA_XARTH_BLAST = EventProto.Type.TFA_XARTH_BLAST,
   TFA_XARTH_FIRES = EventProto.Type.TFA_XARTH_FIRES,
   TFA_XARTH_CORPSE_LEAK = EventProto.Type.TFA_XARTH_CORPSE_LEAK,
+  TFA_OCELLUS_PHASE = EventProto.Type.TFA_OCELLUS_PHASE,
+  TFA_OCELLUS_VINE = EventProto.Type.TFA_OCELLUS_VINE,
+  TFA_OCELLUS_UNLEASH = EventProto.Type.TFA_OCELLUS_UNLEASH,
+  TFA_OCELLUS_OBJECTS = EventProto.Type.TFA_OCELLUS_OBJECTS,
+  TFA_OCELLUS_CENSER = EventProto.Type.TFA_OCELLUS_CENSER,
+  TFA_OCELLUS_PORTALS = EventProto.Type.TFA_OCELLUS_PORTALS,
+  TFA_OCELLUS_SLASH = EventProto.Type.TFA_OCELLUS_SLASH,
+  TFA_OCELLUS_VOIDS = EventProto.Type.TFA_OCELLUS_VOIDS,
   COLOSSEUM_HANDICAP_CHOICE = EventProto.Type.COLOSSEUM_HANDICAP_CHOICE,
   COLOSSEUM_DOOM_APPLIED = EventProto.Type.COLOSSEUM_DOOM_APPLIED,
   COLOSSEUM_TOTEM_HEAL = EventProto.Type.COLOSSEUM_TOTEM_HEAL,
@@ -154,6 +165,10 @@ export function renameEventPlayers(
     case EventType.TFA_BORK_CANNON_AUTO:
       event.tfaBorkCannonAuto.targets =
         event.tfaBorkCannonAuto.targets.map(rename);
+      break;
+
+    case EventType.TFA_OCELLUS_VOIDS:
+      event.tfaOcellusVoids.targets = event.tfaOcellusVoids.targets.map(rename);
       break;
   }
 }
@@ -472,6 +487,73 @@ export interface TfaXarthCorpseLeakEvent extends BaseEvent {
   };
 }
 
+export interface TfaOcellusPhaseEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_PHASE;
+  tfaOcellusPhase: {
+    phase: OcellusPhase;
+    quadrantNumber: number;
+  };
+}
+
+export interface TfaOcellusVineEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_VINE;
+  tfaOcellusVine: {
+    direction: Direction;
+  };
+}
+
+export interface TfaOcellusUnleashEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_UNLEASH;
+  tfaOcellusUnleash: {
+    stacks: number;
+  };
+}
+
+export interface TfaOcellusObjectsEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_OBJECTS;
+  tfaOcellusObjects: {
+    censers: TfaOcellusCenser[];
+    voids: Coords[];
+    teleports: Coords[];
+    pools: Coords[];
+    debris: Coords[];
+    cracks: Coords[];
+  };
+}
+
+export type TfaOcellusCenser = {
+  censer: OcellusCenser;
+  position: Coords;
+  active: boolean;
+};
+
+export interface TfaOcellusCenserEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_CENSER;
+  tfaOcellusCenser: {
+    censer: OcellusCenser;
+  };
+}
+
+export interface TfaOcellusPortalsEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_PORTALS;
+  tfaOcellusPortals: {
+    safeArea: Coords | null;
+  };
+}
+
+export interface TfaOcellusSlashEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_SLASH;
+  tfaOcellusSlash: {
+    tiles: Coords[];
+    insolence: boolean;
+  };
+}
+
+export interface TfaOcellusVoidsEvent extends BaseEvent {
+  type: EventType.TFA_OCELLUS_VOIDS;
+  tfaOcellusVoids: { targets: string[] };
+}
+
 export interface HandicapChoiceEvent extends BaseEvent {
   type: EventType.COLOSSEUM_HANDICAP_CHOICE;
   handicap: Handicap;
@@ -635,6 +717,14 @@ export type Event =
   | TfaXarthBlastEvent
   | TfaXarthFiresEvent
   | TfaXarthCorpseLeakEvent
+  | TfaOcellusPhaseEvent
+  | TfaOcellusVineEvent
+  | TfaOcellusUnleashEvent
+  | TfaOcellusObjectsEvent
+  | TfaOcellusCenserEvent
+  | TfaOcellusPortalsEvent
+  | TfaOcellusSlashEvent
+  | TfaOcellusVoidsEvent
   | HandicapChoiceEvent
   | ColosseumDoomAppliedEvent
   | ColosseumTotemHealEvent
@@ -710,6 +800,16 @@ export type MoiaProperties = {
   enraged: boolean;
 };
 
+export type OcellusProperties =
+  | { phase: 'p1'; charge?: number }
+  | { phase: 'p2' }
+  | { phase: 'p3'; quadrantNumber: number }
+  | {
+      phase: 'p4';
+      cycle: 'ranged' | 'melee';
+      startTick: number;
+    };
+
 export interface EventNpc extends BasicEventNpc {
   hitpoints: RawSkillLevel;
   prayers: RawPrayerSet;
@@ -722,6 +822,7 @@ export interface EventNpc extends BasicEventNpc {
   bork?: BorkProperties;
   smorks?: SmorksProperties;
   moia?: MoiaProperties;
+  ocellus?: OcellusProperties;
 }
 
 export type Attack = {

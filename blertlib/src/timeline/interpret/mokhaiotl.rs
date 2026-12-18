@@ -11,7 +11,6 @@ use crate::{
 
 use super::{
     HitpointsVarbits, InterpretContext, Interpreter, ObjectDef, SPOT_ANIMS_PLUGIN_VERSION,
-    SpotAnimPlacement,
 };
 
 pub(super) const MIN_SUPPORTED_VERSION: PluginVersion = PluginVersion::new(0, 10, 0);
@@ -106,14 +105,9 @@ impl<'a> MokhaiotlInterpreter<'a> {
             state.objects.insert(
                 ObjectKind::MokhaiotlShockwave,
                 Source::Client(self.ctx.client_id),
-                SHOCKWAVE
-                    .iter()
-                    .filter_map(|def| state.raw_spot_anims.get(&def.1))
-                    .flatten()
-                    .filter_map(|spot_anim| match spot_anim.placement {
-                        SpotAnimPlacement::Tile(point) => Some(point),
-                        SpotAnimPlacement::Actor(_) => None,
-                    }),
+                state
+                    .raw_spot_anims
+                    .tiles_of(SHOCKWAVE.iter().map(|def| def.1)),
             );
         } else {
             for &def in &SHOCKWAVE {
@@ -217,11 +211,11 @@ impl<'a> MokhaiotlInterpreter<'a> {
 
     fn has_shockwave(&self, state: &TickState) -> bool {
         if self.ctx.plugin_version >= SPOT_ANIMS_PLUGIN_VERSION {
-            SHOCKWAVE
-                .iter()
-                .filter_map(|def| state.raw_spot_anims.get(&def.1))
-                .flatten()
-                .any(|spot_anim| matches!(spot_anim.placement, SpotAnimPlacement::Tile(_)))
+            state
+                .raw_spot_anims
+                .tiles_of(SHOCKWAVE.iter().map(|def| def.1))
+                .next()
+                .is_some()
         } else {
             SHOCKWAVE
                 .iter()
@@ -423,7 +417,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::*;
-    use crate::timeline::interpret::{RawObjects, Vars};
+    use crate::timeline::interpret::{RawObjects, RawSpotAnims, Vars};
     use crate::{
         ChallengeMode, ClientId, ConfigVersion, Event, Item, NpcAttacked, NpcState, PartyIndex,
         PlayerAttack, PlayerAttacked, Players, Point, PrayerBook, PrayerSet, Rect, RoomId, Rsn,
@@ -456,7 +450,7 @@ mod tests {
             raw_npcs: BTreeMap::new(),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars::default(),
             events,
         };
@@ -574,7 +568,7 @@ mod tests {
             raw_npcs: BTreeMap::new(),
             raw_players: BTreeMap::new(),
             raw_projectiles: Vec::new(),
-            raw_spot_anims: BTreeMap::new(),
+            raw_spot_anims: RawSpotAnims::default(),
             vars: Vars {
                 varbits,
                 varps: BTreeMap::new(),

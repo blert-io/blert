@@ -539,4 +539,14 @@ export class Npc {
   static isUndeadBinder(npcId: number): boolean {
     return (npcId as NpcId) === NpcId.UNDEAD_BINDER;
   }
+
+  private static readonly OCELLUS_IDS: number[] = [
+    NpcId.OCELLUS_P1,
+    NpcId.OCELLUS_P2,
+    NpcId.OCELLUS_P3,
+  ];
+
+  static isOcellus(npcId: number): boolean {
+    return Npc.OCELLUS_IDS.includes(npcId);
+  }
 }

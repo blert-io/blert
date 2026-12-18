@@ -6,10 +6,9 @@ use serde::{Deserialize, Serialize, Serializer};
 use crate::item::{EQUIPMENT_SLOTS, EquipmentSlot, Item};
 use crate::prayer::PrayerSet;
 use crate::skill::SkillLevel;
-use crate::timeline::OcellusProperties;
 use crate::{
-    AttackClass, BorkSpeed, CombatStyle, PlayerAttack, Point, Rect, Source, Tick, VerzikPhase, npc,
-    proto,
+    AttackClass, BorkSpeed, CombatStyle, OcellusQuadrant, PlayerAttack, Point, Rect, Source, Tick,
+    Ticks, VerzikPhase, npc, proto,
 };
 
 pub use crate::proto::event::npc::guardian_brazier::Position as GuardianBrazierPosition;
@@ -378,7 +377,37 @@ impl NpcProperties {
             Self::Moia(moia) => proto::event::npc::Type::Moia(proto::event::npc::Moia {
                 enraged: moia.enraged,
             }),
-            Self::Ocellus(_) => return None,
+            Self::Ocellus(ocellus) => {
+                let phase = match ocellus {
+                    OcellusProperties::P1 { charge } => {
+                        proto::event::npc::ocellus::Phase::P1(proto::event::npc::ocellus::P1 {
+                            charge: charge.map(u32::from),
+                        })
+                    }
+                    OcellusProperties::P2 => {
+                        proto::event::npc::ocellus::Phase::P2(proto::event::npc::ocellus::P2 {})
+                    }
+                    OcellusProperties::P3(quadrant) => {
+                        proto::event::npc::ocellus::Phase::P3(proto::event::npc::ocellus::P3 {
+                            quadrant_number: *quadrant as u32,
+                        })
+                    }
+                    OcellusProperties::P4(p4) => {
+                        let cycle = match p4 {
+                            OcellusP4::Ranged(start) => {
+                                proto::event::npc::ocellus::p4::Cycle::RangedStartTick(start.0)
+                            }
+                            OcellusP4::Melee(start) => {
+                                proto::event::npc::ocellus::p4::Cycle::MeleeStartTick(start.0)
+                            }
+                        };
+                        proto::event::npc::ocellus::Phase::P4(proto::event::npc::ocellus::P4 {
+                            cycle: Some(cycle),
+                        })
+                    }
+                };
+                proto::event::npc::Type::Ocellus(proto::event::npc::Ocellus { phase: Some(phase) })
+            }
         };
         Some(npc_type)
     }
@@ -436,6 +465,44 @@ pub struct GuardianBrazier {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Moia {
     pub enraged: bool,
+}
+
+/// State of Ocellus on a single tick.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OcellusProperties {
+    P1 { charge: Option<u8> },
+    P2,
+    P3(OcellusQuadrant),
+    P4(OcellusP4),
+}
+
+impl OcellusProperties {
+    pub(crate) fn remap_ticks(&mut self, mut remap: impl FnMut(Tick) -> Tick) {
+        match self {
+            Self::P1 { .. } | Self::P2 | Self::P3(_) => {}
+            Self::P4(OcellusP4::Ranged(start) | OcellusP4::Melee(start)) => *start = remap(*start),
+        }
+    }
+}
+
+/// Ocellus' final quadrant cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OcellusP4 {
+    /// Has been in the ranged half of the cycle since a specific tick.
+    Ranged(Tick),
+    /// Has been in the melee half of the cycle since a specific tick.
+    Melee(Tick),
+}
+
+impl OcellusP4 {
+    pub(crate) fn attacks_ignore_cooldown(self, tick: Tick) -> bool {
+        // In each phase of the P4 cycle, players can attack every 2t during
+        // specific windows, observed relative to the start of the phase.
+        match self {
+            Self::Ranged(start) => (Ticks(10)..=Ticks(20)).contains(&(tick - start)),
+            Self::Melee(start) => (Ticks(10)..=Ticks(21)).contains(&(tick - start)),
+        }
+    }
 }
 
 #[cfg(test)]

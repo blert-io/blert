@@ -250,6 +250,27 @@ impl GraphicsSummary {
                     ObjectKind::XarthBlastFull => "TFA_XARTH_BLAST_FULL",
                     ObjectKind::XarthBlastPartial => "TFA_XARTH_BLAST_PARTIAL",
                     ObjectKind::XarthFire => "TFA_XARTH_FIRE",
+                    ObjectKind::OcellusBandosianCenser => "TFA_OCELLUS_BANDOSIAN_CENSER",
+                    ObjectKind::OcellusBandosianCenserInactive => {
+                        "TFA_OCELLUS_BANDOSIAN_CENSER_INACTIVE"
+                    }
+                    ObjectKind::OcellusArmadyleanCenser => "TFA_OCELLUS_ARMADYLEAN_CENSER",
+                    ObjectKind::OcellusArmadyleanCenserInactive => {
+                        "TFA_OCELLUS_ARMADYLEAN_CENSER_INACTIVE"
+                    }
+                    ObjectKind::OcellusZarosianCenser => "TFA_OCELLUS_ZAROSIAN_CENSER",
+                    ObjectKind::OcellusZarosianCenserInactive => {
+                        "TFA_OCELLUS_ZAROSIAN_CENSER_INACTIVE"
+                    }
+                    ObjectKind::OcellusSaradominCenser => "TFA_OCELLUS_SARADOMIN_CENSER",
+                    ObjectKind::OcellusSaradominCenserInactive => {
+                        "TFA_OCELLUS_SARADOMIN_CENSER_INACTIVE"
+                    }
+                    ObjectKind::OcellusTeleport => "TFA_OCELLUS_TELEPORT",
+                    ObjectKind::OcellusPool => "TFA_OCELLUS_POOL",
+                    ObjectKind::OcellusVoid => "TFA_OCELLUS_VOID",
+                    ObjectKind::OcellusDebris => "TFA_OCELLUS_DEBRIS",
+                    ObjectKind::OcellusCrack => "TFA_OCELLUS_CRACK",
 
                     // Solo challenges only.
                     ObjectKind::ColosseumReentryPrimaryPool

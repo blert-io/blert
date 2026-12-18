@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use crate::tick::Tick;
 use crate::{ObjectKind, Point, Recording, Source};
 
-use super::{InterpretContext, Interpreter, SpotAnimPlacement};
+use super::{InterpretContext, Interpreter};
 
 const YELLOW: u32 = 1595;
 
@@ -24,8 +24,8 @@ impl<'a> VerzikInterpreter<'a> {
 impl Interpreter for VerzikInterpreter<'_> {
     fn decide(&mut self, recording: &Recording) {
         for (_, state) in recording.states() {
-            for spot_anim in state.raw_spot_anims.get(&YELLOW).into_iter().flatten() {
-                let SpotAnimPlacement::Tile(point) = spot_anim.placement else {
+            for spot_anim in state.raw_spot_anims.get(YELLOW) {
+                let Some(point) = spot_anim.tile() else {
                     continue;
                 };
                 for tick in spot_anim.draw_tick.0..spot_anim.end_tick.0 {

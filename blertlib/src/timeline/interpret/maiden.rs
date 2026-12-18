@@ -4,7 +4,7 @@ use crate::proto::event::object_update;
 use crate::tick::Tick;
 use crate::{ObjectKind, Point, Recording, Source};
 
-use super::{InterpretContext, Interpreter, ObjectDef, SpotAnimPlacement};
+use super::{InterpretContext, Interpreter, ObjectDef};
 
 const BLOOD_TRAIL: ObjectDef = ObjectDef(object_update::Type::Game, 32984);
 const BLOOD_SPLAT: u32 = 1579;
@@ -26,8 +26,8 @@ impl<'a> MaidenInterpreter<'a> {
 impl Interpreter for MaidenInterpreter<'_> {
     fn decide(&mut self, recording: &Recording) {
         for (_, state) in recording.states() {
-            for spot_anim in state.raw_spot_anims.get(&BLOOD_SPLAT).into_iter().flatten() {
-                let SpotAnimPlacement::Tile(point) = spot_anim.placement else {
+            for spot_anim in state.raw_spot_anims.get(BLOOD_SPLAT) {
+                let Some(point) = spot_anim.tile() else {
                     continue;
                 };
                 for tick in spot_anim.draw_tick.0..spot_anim.end_tick.0 {

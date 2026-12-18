@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use async_trait::async_trait;
 use blert::npc;
 use blert::{
-    EventKind, NpcAttack, NpcAttacked, NpcProperties, Point, RoomId, StageNpc, Tick, TickState,
-    Ticks, Timeline,
+    EventKind, NpcAttack, NpcAttacked, NpcProperties, OcellusP4, OcellusPhase, OcellusProperties,
+    OcellusQuadrant, Point, RoomId, StageNpc, Tick, TickState, Ticks, Timeline,
 };
 use serde::{Deserialize, Serialize};
 
@@ -98,6 +98,15 @@ fn boss_split(stage: Stage) -> SplitType {
     }
 }
 
+fn quadrant_split(quadrant: OcellusQuadrant) -> Option<SplitType> {
+    match quadrant {
+        OcellusQuadrant::First => Some(SplitType::TfaOcellusP3q1),
+        OcellusQuadrant::Second => Some(SplitType::TfaOcellusP3q2),
+        OcellusQuadrant::Third => Some(SplitType::TfaOcellusP3q3),
+        OcellusQuadrant::Fourth => None,
+    }
+}
+
 fn next_row_start_split(stage: Stage) -> Option<SplitType> {
     match stage {
         Stage::TfaEzekiel | Stage::TfaBork => Some(SplitType::TfaRow2Start),
@@ -155,6 +164,26 @@ struct XarthState {
     p2_blasts: u8,
 }
 
+#[derive(Debug, Default)]
+struct OcellusState {
+    p2_start_tick: Option<Tick>,
+    quadrant_start_ticks: Vec<(OcellusQuadrant, Tick)>,
+    p3_start_hp_percent: Option<f32>,
+    p3_untethers: u8,
+    p4_start_tick: Option<Tick>,
+    p4_cycle: Option<OcellusP4>,
+    p4_melee_phases: u8,
+}
+
+impl OcellusState {
+    fn quadrant_start_tick(&self, quadrant: OcellusQuadrant) -> Option<Tick> {
+        self.quadrant_start_ticks
+            .iter()
+            .find(|&&(started, _)| started == quadrant)
+            .map(|&(_, tick)| tick)
+    }
+}
+
 #[derive(Debug)]
 pub struct ArchiveProcessor {
     challenge: ChallengeInfo,
@@ -163,6 +192,7 @@ pub struct ArchiveProcessor {
     bork: BorkState,
     moia: MoiaState,
     xarth: XarthState,
+    ocellus: OcellusState,
 }
 
 impl ArchiveProcessor {
@@ -195,6 +225,7 @@ impl ArchiveProcessor {
             bork: BorkState::default(),
             moia: MoiaState::default(),
             xarth: XarthState::default(),
+            ocellus: OcellusState::default(),
         })
     }
 
@@ -318,6 +349,85 @@ impl ArchiveProcessor {
         }
     }
 
+    fn process_ocellus_tick(&mut self, ctx: &mut StageContext, tick: Tick, state: &TickState) {
+        for event in &state.events {
+            match event.kind {
+                EventKind::OcellusPhase(phase) => {
+                    self.process_ocellus_phase(ctx, tick, state, phase);
+                }
+                EventKind::NpcAttack(NpcAttacked {
+                    attack: NpcAttack::TfaOcellusP3Untether,
+                    ..
+                }) => self.ocellus.p3_untethers += 1,
+                _ => {}
+            }
+        }
+
+        let p4_cycle = state.npcs.values().find_map(|npc| match &npc.properties {
+            Some(NpcProperties::Ocellus(OcellusProperties::P4(p4_cycle))) => Some(p4_cycle),
+            _ => None,
+        });
+        if let Some(p4_cycle) = p4_cycle
+            && self.ocellus.p4_cycle.as_ref() != Some(p4_cycle)
+        {
+            if matches!(p4_cycle, OcellusP4::Melee(_)) {
+                self.ocellus.p4_melee_phases += 1;
+            }
+            self.ocellus.p4_cycle = Some(*p4_cycle);
+        }
+    }
+
+    fn process_ocellus_phase(
+        &mut self,
+        ctx: &mut StageContext,
+        tick: Tick,
+        state: &TickState,
+        phase: OcellusPhase,
+    ) {
+        match phase {
+            OcellusPhase::P1 => {}
+            OcellusPhase::P1End => {
+                ctx.set_stage_split(SplitType::TfaOcellusP1End, tick, Tick(0), false);
+            }
+            OcellusPhase::P2 => self.ocellus.p2_start_tick = Some(tick),
+            OcellusPhase::P2End => {
+                ctx.set_stage_split(SplitType::TfaOcellusP2End, tick, Tick(0), false);
+                if let Some(p2_start_tick) = self.ocellus.p2_start_tick {
+                    ctx.set_stage_split(SplitType::TfaOcellusP2, tick, p2_start_tick, false);
+                }
+            }
+            OcellusPhase::P3QuadrantStart(quadrant) => {
+                self.ocellus.quadrant_start_ticks.push((quadrant, tick));
+                if quadrant == OcellusQuadrant::First
+                    && tick > Tick(0)
+                    && let Some(ocellus) = state
+                        .npcs
+                        .values()
+                        .find(|npc| npc.id == npc::id::OCELLUS_P3)
+                {
+                    self.ocellus.p3_start_hp_percent = Some(ocellus.hitpoints.percentage());
+                }
+            }
+            OcellusPhase::P3QuadrantEnd(quadrant) => {
+                if let Some(split) = quadrant_split(quadrant)
+                    && let Some(start_tick) = self.ocellus.quadrant_start_tick(quadrant)
+                {
+                    ctx.set_stage_split(split, tick, start_tick, false);
+                }
+                if quadrant == OcellusQuadrant::Third {
+                    ctx.set_stage_split(SplitType::TfaOcellusP3End, tick, Tick(0), false);
+                    if let Some(p3_start_tick) =
+                        self.ocellus.quadrant_start_tick(OcellusQuadrant::First)
+                    {
+                        ctx.set_stage_split(SplitType::TfaOcellusP3, tick, p3_start_tick, false);
+                    }
+                }
+            }
+            OcellusPhase::P4 => self.ocellus.p4_start_tick = Some(tick),
+        }
+    }
+
+    #[expect(clippy::too_many_lines)]
     async fn update_stage_stats(
         &self,
         txn: &db::Transaction,
@@ -413,6 +523,22 @@ impl ArchiveProcessor {
                 )
                 .await?;
             }
+            Stage::TfaOcellus => {
+                txn.execute(
+                    "UPDATE tfa_challenge_stats
+                    SET ocellus_p3_start_hp_percent = $1,
+                        ocellus_p3_untether_count = $2,
+                        ocellus_p4_melee_phases = $3
+                    WHERE challenge_id = $4",
+                    &[
+                        &self.ocellus.p3_start_hp_percent,
+                        &i16::from(self.ocellus.p3_untethers),
+                        &i16::from(self.ocellus.p4_melee_phases),
+                        &txn.challenge_id(),
+                    ],
+                )
+                .await?;
+            }
             _ => {}
         }
         Ok(())
@@ -433,6 +559,7 @@ impl ChallengeProcessor for ArchiveProcessor {
             Stage::TfaBork => self.process_bork_tick(tick, state, timeline),
             Stage::TfaMoia => self.process_moia_tick(ctx, tick, state),
             Stage::TfaXarth => self.process_xarth_tick(tick, state),
+            Stage::TfaOcellus => self.process_ocellus_tick(ctx, tick, state),
             _ => {}
         }
     }
@@ -489,6 +616,11 @@ impl ChallengeProcessor for ArchiveProcessor {
         });
 
         ctx.set_stage_split(boss_split(stage), last_tick, Tick(0), true);
+        if stage == Stage::TfaOcellus
+            && let Some(p4_start_tick) = self.ocellus.p4_start_tick
+        {
+            ctx.set_stage_split(SplitType::TfaOcellusP4, last_tick, p4_start_tick, true);
+        }
 
         if merged.status() != StageStatus::Completed || !merged.fully_accurate() {
             self.data.inaccurate_room = true;
