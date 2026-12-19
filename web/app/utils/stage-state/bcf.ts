@@ -8,6 +8,7 @@ import {
   NpcId,
   NpcSpawnEvent,
   NyloWaveSpawnEvent,
+  OcellusPhase,
   PlayerAttack,
   PlayerSpell,
   RoomNpcType,
@@ -539,6 +540,10 @@ function getNpcPhaseAction(
     }
   }
 
+  if (Npc.isOcellus(state.id)) {
+    return ocellusPhaseAction(tickEvents);
+  }
+
   return null;
 }
 
@@ -566,6 +571,43 @@ function guardianPhaseAction(
     return { type: 'npcPhase', phaseType: 'TFA_GUARDIAN_UP' };
   }
   return null;
+}
+
+function ocellusPhaseAction(tickEvents: Event[]): BCFNpcPhaseAction | null {
+  const event = tickEvents.find((e) => e.type === EventType.TFA_OCELLUS_PHASE);
+  if (event === undefined) {
+    return null;
+  }
+
+  const { phase, quadrantNumber } = event.tfaOcellusPhase;
+  switch (phase) {
+    case OcellusPhase.UNKNOWN:
+      return null;
+    case OcellusPhase.P1:
+      return { type: 'npcPhase', phaseType: 'TFA_OCELLUS_P1' };
+    case OcellusPhase.P1_END:
+      return { type: 'npcPhase', phaseType: 'TFA_OCELLUS_P1_END' };
+    case OcellusPhase.P2:
+      return { type: 'npcPhase', phaseType: 'TFA_OCELLUS_P2' };
+    case OcellusPhase.P2_END:
+      return { type: 'npcPhase', phaseType: 'TFA_OCELLUS_P2_END' };
+    case OcellusPhase.P3_QUADRANT_START:
+      return {
+        type: 'npcPhase',
+        phaseType: `TFA_OCELLUS_P3_QUADRANT_${quadrantNumber}_START`,
+      };
+    case OcellusPhase.P3_QUADRANT_END:
+      return {
+        type: 'npcPhase',
+        phaseType: `TFA_OCELLUS_P3_QUADRANT_${quadrantNumber}_END`,
+      };
+    case OcellusPhase.P4:
+      return { type: 'npcPhase', phaseType: 'TFA_OCELLUS_P4' };
+    default: {
+      const _exhaustive: never = phase;
+      return _exhaustive;
+    }
+  }
 }
 
 function getNyloBossPhaseType(npcId: NpcId): string | null {

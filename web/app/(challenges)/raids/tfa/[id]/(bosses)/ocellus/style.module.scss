@@ -1,0 +1,33 @@
+.phaseTimes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+
+  .phaseTime {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+
+    .phaseLabel {
+      font-size: 0.9em;
+      font-weight: 500;
+      color: var(--blert-font-color-secondary);
+    }
+
+    .phaseValue {
+      font-family: var(--font-roboto-mono), monospace;
+      font-weight: 500;
+      color: var(--blert-purple);
+      background: rgba(var(--blert-purple-base), 0.1);
+      padding: 4px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+
+      &:hover {
+        background: rgba(var(--blert-purple-base), 0.2);
+      }
+    }
+  }
+}

@@ -1712,6 +1712,80 @@ export const NPC_ATTACK_METADATA: Record<NpcAttack, NpcAttackMetadata> = {
     imageUrl: '/images/tfa/xarth/corpse.png',
     description: () => <span>Spawned a corpse</span>,
   },
+  [NpcAttack.TFA_OCELLUS_P1_MAGE]: {
+    imageUrl: '/images/tfa/ocellus/p1-mage.png',
+    description: basicDescription('a magic attack'),
+  },
+  [NpcAttack.TFA_OCELLUS_P1_RANGE]: {
+    imageUrl: '/images/tfa/ocellus/p1-range.png',
+    description: basicDescription('a ranged attack'),
+  },
+  [NpcAttack.TFA_OCELLUS_P1_VINE]: {
+    imageUrl: '/images/tfa/ocellus/p1-vine.png',
+    description: () => <span>Cracked the ground</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P1_SLAM]: {
+    imageUrl: '/images/tfa/ocellus/p1-slam.png',
+    description: () => <span>Slammed the ground</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P1_UNLEASH]: {
+    imageUrl: '/images/tfa/ocellus/p1-unleash.png',
+    description: () => <span>Unleashed charged energy</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P2_PORTALS]: {
+    imageUrl: '/images/tfa/ocellus/p2-portals.png',
+    description: () => <span>Fired from the portals</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P3_MELEE]: {
+    imageUrl: '/images/tfa/ocellus/p3-melee.png',
+    description: basicDescription('a melee attack'),
+  },
+  [NpcAttack.TFA_OCELLUS_P3_MAGE]: {
+    imageUrl: '/images/tfa/ocellus/p3-mage.png',
+    description: basicDescription('a magic attack'),
+  },
+  [NpcAttack.TFA_OCELLUS_P3_SLASH]: {
+    imageUrl: '/images/tfa/ocellus/p3-slash.png',
+    description: (target) => (
+      <span>Slashed{target ? <> towards {target}</> : ''}</span>
+    ),
+  },
+  [NpcAttack.TFA_OCELLUS_P3_PARRY]: {
+    imageUrl: '/images/tfa/ocellus/p3-parry.png',
+    description: () => <span>Spun and meleed players</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P3_INSOLENCE]: {
+    imageUrl: '/images/tfa/ocellus/p3-insolence.png',
+    description: () => <span>Insolenced</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P3_UNTETHER]: {
+    imageUrl: '/images/tfa/ocellus/p3-untether.png',
+    description: () => <span>Began Untether</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P3_UNTETHER_POOL]: {
+    imageUrl: '/images/tfa/ocellus/p3-untether-pool.png',
+    description: () => <span>Untether pools exploded</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P3_UNTETHER_OUT]: {
+    imageUrl: '/images/tfa/ocellus/p3-untether-out.png',
+    description: () => <span>Darkened the quadrant</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P3_UNTETHER_UNDER]: {
+    imageUrl: '/images/tfa/ocellus/p3-untether-under.png',
+    description: () => <span>Slammed the ground</span>,
+  },
+  [NpcAttack.TFA_OCELLUS_P4_MAGE]: {
+    imageUrl: '/images/tfa/ocellus/p4-mage.png',
+    description: basicDescription('a magic attack'),
+  },
+  [NpcAttack.TFA_OCELLUS_P4_RANGE]: {
+    imageUrl: '/images/tfa/ocellus/p4-range.png',
+    description: basicDescription('a ranged attack'),
+  },
+  [NpcAttack.TFA_OCELLUS_P4_MELEE]: {
+    imageUrl: '/images/tfa/ocellus/p4-melee.png',
+    description: basicDescription('a melee attack'),
+  },
 };
 
 const DEFAULT_WEAPON_IDS = new Map<PlayerAttack, number>(

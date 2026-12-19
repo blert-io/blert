@@ -11,6 +11,7 @@ import {
   MokhaiotlProperties,
   NpcAttackAction,
   NyloProperties,
+  OcellusProperties,
   PlayerUpdateEvent,
   PrayerSet,
   RoomNpc,
@@ -62,7 +63,8 @@ export type NpcProperties =
   | { type: RoomNpcType.BASIC }
   | { type: RoomNpcType.MOKHAIOTL; value: MokhaiotlProperties }
   | { type: RoomNpcType.GUARDIAN; value: GuardianProperties }
-  | { type: RoomNpcType.MOIA; value: MoiaProperties };
+  | { type: RoomNpcType.MOIA; value: MoiaProperties }
+  | { type: RoomNpcType.OCELLUS; value: OcellusProperties };
 
 export type EnhancedRoomNpc = RoomNpc & {
   stateByTick: Nullable<NpcState>[];

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 
 import Card from '@/components/card';
 import {
@@ -14,6 +14,7 @@ import {
   MapDefinition,
   MapSettings,
   NpcEntity,
+  ReplayConfig,
 } from '@/components/map-renderer';
 import Modal from '@/components/modal';
 import { ActorContext } from '@/(challenges)/raids/tob/context';
@@ -31,6 +32,7 @@ type BossReplayProps = {
   advanceTick: () => number | null;
   /** Custom controls to render above the map. */
   customControls?: React.ReactNode;
+  onConfigChange?: (config: ReplayConfig) => void;
 };
 
 export function BossPageReplay({
@@ -43,12 +45,17 @@ export function BossPageReplay({
   currentTick,
   advanceTick,
   customControls,
+  onConfigChange,
 }: BossReplayProps) {
   const [config, setConfig] = useState({
     interpolationEnabled: true,
     tickDuration: 600,
     debug: false,
   });
+
+  useEffect(() => {
+    onConfigChange?.(config);
+  }, [config, onConfigChange]);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
 

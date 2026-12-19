@@ -33,7 +33,11 @@ import {
   spawnQueryValue,
 } from '@/api/query';
 import { handicapFromToken } from '@/utils/colosseum';
-import { TFA_SCALAR_FIELDS, tfaBossFromToken } from '@/utils/tfa';
+import {
+  TFA_PERCENT_FIELDS,
+  TFA_SCALAR_FIELDS,
+  tfaBossFromToken,
+} from '@/utils/tfa';
 import { TOB_PERCENT_FIELDS } from '@/utils/tob';
 import { NextSearchParams, requestParams } from '@/utils/url';
 
@@ -327,7 +331,10 @@ export function parseChallengeQuery(
   }
 
   for (const field of TFA_SCALAR_FIELDS) {
-    const value = integerComparatorParam(searchParams, `tfa.${field}`, 0, 9001);
+    const param = `tfa.${field}`;
+    const value = TFA_PERCENT_FIELDS.has(field)
+      ? decimalComparatorParam(searchParams, param, 0, 100)
+      : integerComparatorParam(searchParams, param, 0, 9001);
     if (value !== undefined) {
       (query.tfa ??= {})[field] = value;
     }
@@ -377,6 +384,7 @@ export function parseChallengeQuery(
 }
 
 const PERCENT_SORT_FIELDS: ReadonlySet<string> = new Set([
+  ...[...TFA_PERCENT_FIELDS].map((field) => `tfa:${field}`),
   ...[...TOB_PERCENT_FIELDS].map((field) => `tob:${field}`),
 ]);
 
