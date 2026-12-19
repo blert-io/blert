@@ -94,7 +94,10 @@ impl<'a> XarpusInterpreter<'a> {
                 // aren't checked.
                 if signals.potential_p3_start.is_none()
                     && raw.overhead_text.is_some()
-                    && xarpus.hitpoints.percentage() < P3_HP_THRESHOLD
+                    && xarpus
+                        .hitpoints
+                        .percentage()
+                        .is_some_and(|p| p < P3_HP_THRESHOLD)
                 {
                     signals.potential_p3_start = Some(tick);
                 }

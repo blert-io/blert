@@ -387,18 +387,16 @@ fn quadrant_on_tick(
     // If Ocellus is transitioning to a new quadrant, the current one has
     // just finished with its HP around the threshold to begin the next one.
     // Otherwise, assume the current quadrant based on HP quarter.
-    let hitpoints = ocellus_vars.read(&state.vars)?;
-    Some(
-        match (is_transitioning(ocellus_raw), hitpoints.percentage()) {
-            (true, percentage) if percentage > 55.0 => OcellusQuadrant::First,
-            (true, percentage) if percentage > 30.0 => OcellusQuadrant::Second,
-            (true, _) => OcellusQuadrant::Third,
-            (false, percentage) if percentage > 75.0 => OcellusQuadrant::First,
-            (false, percentage) if percentage > 50.0 => OcellusQuadrant::Second,
-            (false, percentage) if percentage > 25.0 => OcellusQuadrant::Third,
-            (false, _) => OcellusQuadrant::Fourth,
-        },
-    )
+    let hp_percent = ocellus_vars.read(&state.vars)?.percentage()?;
+    Some(match (is_transitioning(ocellus_raw), hp_percent) {
+        (true, percentage) if percentage > 55.0 => OcellusQuadrant::First,
+        (true, percentage) if percentage > 30.0 => OcellusQuadrant::Second,
+        (true, _) => OcellusQuadrant::Third,
+        (false, percentage) if percentage > 75.0 => OcellusQuadrant::First,
+        (false, percentage) if percentage > 50.0 => OcellusQuadrant::Second,
+        (false, percentage) if percentage > 25.0 => OcellusQuadrant::Third,
+        (false, _) => OcellusQuadrant::Fourth,
+    })
 }
 
 fn is_transitioning(ocellus_raw: &RawNpc) -> bool {
