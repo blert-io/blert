@@ -8,6 +8,7 @@ import {
 import { getNpcDefinition } from '@blert/common';
 
 import { PointerHit } from '@/components/attack-timeline';
+import { DRAG_THRESHOLD_PX } from '@/hooks/reorderable-list';
 import { clamp } from '@/utils/math';
 
 import { cycleAttack } from './action-registry';
@@ -16,7 +17,6 @@ import { CellDelta, validateTranslation } from './bcf-mutator';
 import {
   AUTO_SCROLL_MAX_SPEED_PX_PER_S,
   AUTO_SCROLL_ZONE_PX,
-  DRAG_THRESHOLD_PX,
 } from './constants';
 import {
   CellCoord,
