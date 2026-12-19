@@ -204,6 +204,7 @@ const COLUMN_GROUPS: ColumnGroup[] = [
     label: 'ToB Stats',
     columns: [
       Column.TOB_BLOAT_DOWN_COUNT,
+      Column.TOB_BLOAT_FIRST_DOWN_HP_PERCENT,
       Column.TOB_NYLOCAS_PRE_CAP_STALLS,
       Column.TOB_NYLOCAS_POST_CAP_STALLS,
       Column.TOB_XARPUS_HEALING,
@@ -702,6 +703,19 @@ const COLUMNS: Record<Column, ColumnInfo> = {
     fullName: 'Bloat down count',
     align: 'right',
     renderer: (challenge) => challenge.tobStats?.bloatDownCount ?? '-',
+    toggleFields: includeStats,
+  },
+  [Column.TOB_BLOAT_FIRST_DOWN_HP_PERCENT]: {
+    name: '1st down HP',
+    fullName: 'Bloat 1st down HP',
+    align: 'right',
+    renderer: (challenge) => {
+      const hpPercent = challenge.tobStats?.bloatFirstDownHpPercent ?? null;
+      return hpPercent !== null ? `${hpPercent.toFixed(1)}%` : '-';
+    },
+    field: 'tob:bloatFirstDownHpPercent',
+    sortable: true,
+    aggregate: { renderer: (value) => `${aggregateNumber(value)}%` },
     toggleFields: includeStats,
   },
   [Column.TOB_NYLOCAS_PRE_CAP_STALLS]: {

@@ -53,7 +53,7 @@ function parseComparatorParam<T extends number>(
     return null;
   }
 
-  const num = parseInt(value.slice(2));
+  const num = parseFloat(value.slice(2));
   if (isNaN(num)) {
     return null;
   }
@@ -64,6 +64,7 @@ function parseComparatorParam<T extends number>(
 export type TobFilters = {
   bloatDowns: Map<number, [Comparator, number]>;
   bloatDownCount: [Comparator, number] | null;
+  bloatFirstDownHpPercent: [Comparator, number] | null;
   nylocasPreCapStalls: [Comparator, number] | null;
   nylocasPostCapStalls: [Comparator, number] | null;
   xarpusHealing: [Comparator, number] | null;
@@ -110,6 +111,7 @@ function parseTobParam(tob: TobFilters, key: string, value: string): void {
 
   const scalarFields: Exclude<keyof TobFilters, 'bloatDowns'>[] = [
     'bloatDownCount',
+    'bloatFirstDownHpPercent',
     'nylocasPreCapStalls',
     'nylocasPostCapStalls',
     'xarpusHealing',
@@ -164,6 +166,7 @@ export function emptyTobFilters(): TobFilters {
   return {
     bloatDowns: new Map(),
     bloatDownCount: null,
+    bloatFirstDownHpPercent: null,
     nylocasPreCapStalls: null,
     nylocasPostCapStalls: null,
     xarpusHealing: null,
@@ -186,6 +189,9 @@ export function hasMokhaiotlFilters(mokhaiotl: MokhaiotlFilters): boolean {
 function countTobFilters(tob: TobFilters): number {
   let count = tob.bloatDowns.size;
   if (tob.bloatDownCount !== null) {
+    count++;
+  }
+  if (tob.bloatFirstDownHpPercent !== null) {
     count++;
   }
   if (tob.nylocasPreCapStalls !== null) {
@@ -377,6 +383,7 @@ export function filtersToUrlParams(filters: SearchFilters): UrlParams {
 
   const tobScalarFields: Exclude<keyof TobFilters, 'bloatDowns'>[] = [
     'bloatDownCount',
+    'bloatFirstDownHpPercent',
     'nylocasPreCapStalls',
     'nylocasPostCapStalls',
     'xarpusHealing',

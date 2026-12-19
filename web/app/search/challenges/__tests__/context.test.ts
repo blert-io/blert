@@ -111,12 +111,15 @@ describe('challenges filter URL round-trip', () => {
           [2, [Comparator.LESS_THAN_OR_EQUAL, 40]],
         ]),
         bloatDownCount: [Comparator.GREATER_THAN_OR_EQUAL, 3],
+        bloatFirstDownHpPercent: [Comparator.LESS_THAN, 62.5],
         nylocasPreCapStalls: [Comparator.EQUAL, 2],
         nylocasPostCapStalls: null,
         xarpusHealing: [Comparator.GREATER_THAN, 100],
         verzikRedsCount: [Comparator.LESS_THAN, 5],
       },
     };
+    const params = filtersToUrlParams(filters);
+    expect(params['tob.bloatFirstDownHpPercent']).toBe('lt62.5');
     const result = roundTrip(filters);
     expect(result.tob.bloatDowns.get(1)).toEqual([Comparator.EQUAL, 30]);
     expect(result.tob.bloatDowns.get(2)).toEqual([
@@ -126,6 +129,10 @@ describe('challenges filter URL round-trip', () => {
     expect(result.tob.bloatDownCount).toEqual([
       Comparator.GREATER_THAN_OR_EQUAL,
       3,
+    ]);
+    expect(result.tob.bloatFirstDownHpPercent).toEqual([
+      Comparator.LESS_THAN,
+      62.5,
     ]);
     expect(result.tob.nylocasPreCapStalls).toEqual([Comparator.EQUAL, 2]);
     expect(result.tob.nylocasPostCapStalls).toBeNull();
@@ -287,10 +294,11 @@ describe('countActiveFilters', () => {
         ...emptyTobFilters(),
         bloatDowns: new Map([[1, [Comparator.EQUAL, 30]]]),
         bloatDownCount: [Comparator.EQUAL, 3],
+        bloatFirstDownHpPercent: [Comparator.LESS_THAN, 62.5],
         verzikRedsCount: [Comparator.LESS_THAN, 5],
       },
     };
-    expect(countActiveFilters(filters)).toBe(4);
+    expect(countActiveFilters(filters)).toBe(5);
   });
 
   it('counts TFA sub-filters individually', () => {

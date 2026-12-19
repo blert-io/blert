@@ -29,6 +29,7 @@ import {
 import dataRepository from '@/actions/data-repository';
 import { sql } from '@/actions/db';
 import { InvalidQueryError } from '@/actions/errors';
+import { parseChallengeQuery } from '@/api/v1/challenges/query';
 
 afterAll(async () => {
   await sql.end();
@@ -983,8 +984,16 @@ describe('challenges', () => {
       beforeEach(async () => {
         await sql`
           INSERT INTO tob_challenge_stats ${sql([
-            { challenge_id: challengeIds[0], bloat_down_count: 0 },
-            { challenge_id: challengeIds[1], bloat_down_count: 1 },
+            {
+              challenge_id: challengeIds[0],
+              bloat_down_count: 0,
+              bloat_first_down_hp_percent: null,
+            },
+            {
+              challenge_id: challengeIds[1],
+              bloat_down_count: 1,
+              bloat_first_down_hp_percent: 62.5,
+            },
           ])}
         `;
 
@@ -1020,6 +1029,43 @@ describe('challenges', () => {
 
         expect(challenges).toHaveLength(1);
         expect(challenges[0].uuid).toBe('cccccccc-cccc-cccc-cccc-cccccccccccc');
+      });
+
+      it('matches the first down HP by a fractional threshold', async () => {
+        const [atOrAbove] = await findChallenges(10, {
+          tob: { bloatFirstDownHpPercent: ['>=', 62.5] },
+        });
+        expect(atOrAbove.map((c) => c.uuid)).toEqual([
+          'cccccccc-cccc-cccc-cccc-cccccccccccc',
+        ]);
+
+        const [below] = await findChallenges(10, {
+          tob: { bloatFirstDownHpPercent: ['<', 62.5] },
+        });
+        expect(below).toEqual([]);
+      });
+
+      it('pages the first down HP sort past a fractional cursor', async () => {
+        const [after] = await findChallenges(
+          10,
+          parseChallengeQuery({
+            sort: '+tob:bloatFirstDownHpPercent',
+            after: '62.5',
+          }),
+        );
+        expect(after.map((c) => c.uuid).sort()).toEqual([
+          'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+          'dddddddd-dddd-dddd-dddd-dddddddddddd',
+        ]);
+
+        const [before] = await findChallenges(
+          10,
+          parseChallengeQuery({
+            sort: '-tob:bloatFirstDownHpPercent',
+            before: '62.5',
+          }),
+        );
+        expect(before).toEqual([]);
       });
     });
 

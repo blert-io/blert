@@ -422,7 +422,22 @@ type PathValue<T, P extends string> = P extends `${infer K}.${infer Rest}`
     ? T[P]
     : never;
 
-type InputKind = 'time' | 'ticks' | 'number';
+type InputKind = 'time' | 'ticks' | 'number' | 'percent';
+
+function defaultComparator(inputKind: InputKind): Comparator {
+  switch (inputKind) {
+    case 'time':
+    case 'ticks':
+    case 'number':
+      return Comparator.EQUAL;
+    case 'percent':
+      return Comparator.LESS_THAN_OR_EQUAL;
+    default: {
+      const _exhaustive: never = inputKind;
+      return _exhaustive;
+    }
+  }
+}
 
 type BaseTarget = {
   inputKind: InputKind;
@@ -455,6 +470,12 @@ type FilterDef = FilterTarget & {
   min?: number;
   max?: number;
 };
+
+function filterValueInRange(filterDef: FilterDef, value: number): boolean {
+  const atLeastMin = filterDef.min === undefined || value >= filterDef.min;
+  const atMostMax = filterDef.max === undefined || value <= filterDef.max;
+  return atLeastMin && atMostMax;
+}
 
 function filterKey(target: FilterTarget): string {
   if ('key' in target) {
@@ -557,6 +578,15 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
               inputKind: 'number',
               min: 0,
               max: 20,
+            }).id,
+          },
+          {
+            label: '1st down HP%',
+            value: def('Bloat 1st down HP%', {
+              path: 'tob.bloatFirstDownHpPercent',
+              inputKind: 'percent',
+              min: 0,
+              max: 100,
             }).id,
           },
           { label: '1st down walk', value: bd('1st down walk', 1).id },
@@ -1383,7 +1413,7 @@ function CustomFilters({
           const input = inputs[id];
           if (input === undefined || input.ticks === null) {
             setFilterValue(filters, filterDef, null);
-          } else {
+          } else if (filterValueInRange(filterDef, input.ticks)) {
             setFilterValue(filters, filterDef, [input.comparator, input.ticks]);
           }
         }
@@ -1430,7 +1460,10 @@ function CustomFilters({
     }
     setCustomInputs({
       ...customInputs,
-      [key]: { ticks: null, comparator: Comparator.EQUAL },
+      [key]: {
+        ticks: null,
+        comparator: defaultComparator(FILTER_DEFS[key].inputKind),
+      },
     });
   };
 
@@ -1487,7 +1520,8 @@ function CustomFilters({
             fieldId={fieldId}
             onRemove={() => handleRemove(id)}
           >
-            {filterDef.inputKind === 'number' ? (
+            {filterDef.inputKind === 'number' ||
+            filterDef.inputKind === 'percent' ? (
               <ComparableInput
                 id={fieldId}
                 label={filterDef.label}
@@ -1498,8 +1532,15 @@ function CustomFilters({
                 value={input.ticks?.toString() ?? ''}
                 min={filterDef.min}
                 max={filterDef.max}
+                invalid={
+                  input.ticks !== null &&
+                  !filterValueInRange(filterDef, input.ticks)
+                }
                 onChange={(e) => {
-                  const v = parseInt(e.target.value);
+                  const v =
+                    filterDef.inputKind === 'percent'
+                      ? parseFloat(e.target.value)
+                      : parseInt(e.target.value);
                   stage(isNaN(v) ? null : v);
                 }}
                 onBlur={() => commitAll(customInputs)}

@@ -139,9 +139,10 @@ export function restoreAggregateAliases(
   }
 }
 
-const COMPARATOR_REGEX = /^(lt|gt|le|ge|eq|ne|>=|<=|==|!=|=|>|<)(\d+)$/;
-const SPREAD_REGEX = /^(\d+)?(\.\.)(\d+)?$/;
-const VALUE_REGEX = /^[a-zA-Z0-9_]+$/;
+const COMPARATOR_REGEX =
+  /^(lt|gt|le|ge|eq|ne|>=|<=|==|!=|=|>|<)(\d+(?:\.\d+)?)$/;
+const SPREAD_REGEX = /^(\d+(?:\.\d+)?)?(\.\.)(\d+(?:\.\d+)?)?$/;
+const VALUE_REGEX = /^(?:[a-zA-Z0-9_]+|\d+\.\d+)$/;
 
 function op(value: string): Operator {
   switch (value) {
@@ -273,6 +274,29 @@ export const INT_MAX = 2 ** 31 - 1;
 export const SMALLINT_MIN = -(2 ** 15);
 export const SMALLINT_MAX = 2 ** 15 - 1;
 
+const INTEGER_TOKEN_REGEX = /^-?\d+$/;
+const DECIMAL_TOKEN_REGEX = /^-?\d+(?:\.\d+)?$/;
+
+function numberFromToken(
+  token: string,
+  tokenRegex: RegExp,
+  min: number,
+  max: number,
+  name?: string,
+): number {
+  const err = (str: string) =>
+    new InvalidQueryError(name !== undefined ? `${name}: ${str}` : str);
+
+  if (!tokenRegex.test(token)) {
+    throw err(`Invalid numeric value ${token}`);
+  }
+  const value = Number(token);
+  if (value < min || value > max) {
+    throw err(`Value ${value} is out of range [${min}, ${max}]`);
+  }
+  return value;
+}
+
 /**
  * Parses an integer from a single token.
  *
@@ -289,17 +313,26 @@ export function integerFromToken(
   max: number,
   name?: string,
 ): number {
-  const err = (str: string) =>
-    new InvalidQueryError(name !== undefined ? `${name}: ${str}` : str);
+  return numberFromToken(token, INTEGER_TOKEN_REGEX, min, max, name);
+}
 
-  if (!/^-?\d+$/.test(token)) {
-    throw err(`Invalid numeric value ${token}`);
-  }
-  const value = Number(token);
-  if (value < min || value > max) {
-    throw err(`Value ${value} is out of range [${min}, ${max}]`);
-  }
-  return value;
+/**
+ * Parses a decimal number from a single token.
+ *
+ * @param token The token to parse.
+ * @param min The smallest accepted value.
+ * @param max The largest accepted value.
+ * @param name A name with which to prefix query errors.
+ * @returns The parsed number.
+ * @throws InvalidQueryError If the token is not a number in the range.
+ */
+export function decimalFromToken(
+  token: string,
+  min: number,
+  max: number,
+  name?: string,
+): number {
+  return numberFromToken(token, DECIMAL_TOKEN_REGEX, min, max, name);
 }
 
 /**
@@ -340,6 +373,28 @@ export function integerComparatorParam(
 ): Comparator<number> | undefined {
   return comparatorParam(searchParams, param, (v) =>
     integerFromToken(v, min, max, param),
+  );
+}
+
+/**
+ * Returns a comparator for a decimal search parameter.
+ *
+ * @param searchParams The search params object.
+ * @param param The parameter key.
+ * @param min The smallest accepted value.
+ * @param max The largest accepted value.
+ * @returns The comparator for the parameter.
+ * @throws InvalidQueryError If the parameter's value is not a number in the
+ *   range.
+ */
+export function decimalComparatorParam(
+  searchParams: NextSearchParams,
+  param: string,
+  min: number,
+  max: number,
+): Comparator<number> | undefined {
+  return comparatorParam(searchParams, param, (v) =>
+    decimalFromToken(v, min, max, param),
   );
 }
 
