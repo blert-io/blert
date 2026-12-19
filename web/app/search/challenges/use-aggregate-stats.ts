@@ -54,6 +54,23 @@ export function aggregateStatsQuery(
   return search.toString();
 }
 
+// Each field uses three aggregations; this keeps it below the API limit.
+const MAX_FIELDS_PER_REQUEST = 10;
+
+function splitStatsQuery(query: string): string[] {
+  const params = new URLSearchParams(query);
+  const aggregates = params.getAll('aggregate');
+  const queries: string[] = [];
+  for (let i = 0; i < aggregates.length; i += MAX_FIELDS_PER_REQUEST) {
+    params.delete('aggregate');
+    for (const aggregate of aggregates.slice(i, i + MAX_FIELDS_PER_REQUEST)) {
+      params.append('aggregate', aggregate);
+    }
+    queries.push(params.toString());
+  }
+  return queries;
+}
+
 const AGGREGATE_DEBOUNCE_MS = 500;
 
 /**
@@ -86,15 +103,21 @@ export function useAggregateStats(
     setState({ stats: null, loading: true, error: false });
 
     const timer = setTimeout(() => {
-      fetch(`/api/v1/challenges/stats?${query}`, { signal: controller.signal })
-        .then((res) => {
-          if (!res.ok) {
-            throw new Error(`Stats request failed: ${res.status}`);
-          }
-          return res.json() as Promise<AggregateStats>;
-        })
-        .then((stats) => {
+      Promise.all(
+        splitStatsQuery(query).map((batchQuery) =>
+          fetch(`/api/v1/challenges/stats?${batchQuery}`, {
+            signal: controller.signal,
+          }).then((res) => {
+            if (!res.ok) {
+              throw new Error(`Stats request failed: ${res.status}`);
+            }
+            return res.json() as Promise<AggregateStats>;
+          }),
+        ),
+      )
+        .then((batches) => {
           if (active) {
+            const stats = Object.assign({}, ...batches) as AggregateStats;
             setState({ stats, loading: false, error: false });
           }
         })

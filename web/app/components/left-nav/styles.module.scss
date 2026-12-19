@@ -92,6 +92,10 @@
   }
 }
 
+.scrollLocked {
+  overflow-y: hidden;
+}
+
 .nav {
   @include hideTheFuckingScrollbarsJesusChrist;
   @include panel;

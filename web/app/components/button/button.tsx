@@ -11,6 +11,11 @@ export type ButtonStyleProps = {
   /** Renders as a small square tile without chrome. */
   icon?: boolean;
   simple?: boolean;
+  /**
+   * Keeps the button in a subdued color until hovered.
+   * Only applies with `simple` or `icon` buttons.
+   */
+  subtle?: boolean;
   /** Styled as a flat button for a toolbar strip. */
   toolbar?: boolean;
   variant?: ButtonVariant;
@@ -28,6 +33,9 @@ export function buttonClassName(props: ButtonStyleProps): string {
   }
   if (props.icon) {
     className += ` ${styles.iconButton}`;
+  }
+  if (props.subtle) {
+    className += ` ${styles.subtle}`;
   }
   if (props.toolbar) {
     className += ` ${styles.toolbar}`;

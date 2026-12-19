@@ -1,9 +1,10 @@
 /**
  * @jest-environment jsdom
  */
-import { ChallengeStatus } from '@blert/common';
+import { ChallengeStatus, ChallengeType, SplitType } from '@blert/common';
 import { act, renderHook } from '@testing-library/react';
 
+import { parseAggregateParams } from '@/api/query';
 import { Comparator } from '@/components/tick-input';
 
 import { defaultSearchFilters } from '../context';
@@ -120,6 +121,65 @@ describe('useAggregateStats', () => {
       expect.stringContaining('totalDeaths'),
       expect.anything(),
     );
+  });
+
+  it('splits large selections into requests within the API limit', async () => {
+    const debounceMs = 200;
+
+    const filters = defaultSearchFilters();
+    filters.type = [ChallengeType.INFERNO];
+
+    const fields = [
+      SplitType.INFERNO_WAVE_9_START,
+      SplitType.INFERNO_WAVE_18_START,
+      SplitType.INFERNO_WAVE_25_START,
+      SplitType.INFERNO_WAVE_35_START,
+      SplitType.INFERNO_WAVE_42_START,
+      SplitType.INFERNO_WAVE_50_START,
+      SplitType.INFERNO_WAVE_57_START,
+      SplitType.INFERNO_WAVE_60_START,
+      SplitType.INFERNO_WAVE_63_START,
+      SplitType.INFERNO_WAVE_66_START,
+      SplitType.INFERNO_WAVE_68_START,
+      SplitType.INFERNO_WAVE_69_START,
+    ].map((split) => `splits:${split}`);
+
+    const expectedStats: AggregateStats = Object.fromEntries(
+      fields.map((field, i) => [
+        field,
+        { count: 40 - i, avg: 500 * (i + 1) + 20, p50: 500 * (i + 1) },
+      ]),
+    );
+
+    const requestedTypes: (string | null)[] = [];
+    global.fetch = jest.fn((url: string) => {
+      const { searchParams } = new URL(url, 'https://blert.io');
+      requestedTypes.push(searchParams.get('type'));
+
+      const parsed = parseAggregateParams(searchParams.getAll('aggregate'));
+      if (parsed === null) {
+        return Promise.resolve({ ok: false, status: 400 } as Response);
+      }
+      const stats = Object.entries(expectedStats).filter(
+        ([field]) => field in parsed.aggregations,
+      );
+      return Promise.resolve(jsonResponse(Object.fromEntries(stats)));
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      useAggregateStats(filters, fields, [], debounceMs),
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(debounceMs);
+    });
+
+    const inferno = String(ChallengeType.INFERNO);
+    expect(requestedTypes).toEqual([inferno, inferno]);
+    expect(result.current).toEqual({
+      stats: expectedStats,
+      loading: false,
+      error: false,
+    });
   });
 });
 

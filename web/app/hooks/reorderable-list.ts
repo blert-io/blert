@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { clamp } from '@/utils/math';
 
+import { useDragAutoScroll } from './drag-auto-scroll';
+
 export const DRAG_THRESHOLD_PX = 4;
 
 /**
@@ -109,6 +111,8 @@ export function useReorderableList<K>({
 
   const rowRefs = useRef(new Map<K, HTMLElement>());
   const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useDragAutoScroll(scrollContainerRef, drag !== null);
 
   const cancel = useCallback(() => {
     dragCleanupRef.current?.();

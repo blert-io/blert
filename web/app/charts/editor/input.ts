@@ -15,10 +15,6 @@ import { cycleAttack } from './action-registry';
 import { actionFillTicks, findOffCooldownTick } from './attack-cycle';
 import { CellDelta, validateTranslation } from './bcf-mutator';
 import {
-  AUTO_SCROLL_MAX_SPEED_PX_PER_S,
-  AUTO_SCROLL_ZONE_PX,
-} from './constants';
-import {
   CellCoord,
   CellRange,
   EditorAction,
@@ -196,28 +192,6 @@ export function hasPassedDragThreshold(
 ): boolean {
   const distance = Math.hypot(point.x - origin.x, point.y - origin.y);
   return distance >= DRAG_THRESHOLD_PX;
-}
-
-/**
- * Returns the speed, in pixels per second, at which to scroll a container
- * spanning `top` to `bottom` while dragging with the pointer at `y`. Speeds are
- * negative near the top edge, positive near the bottom edge, faster closer to
- * the edge, and 0 elsewhere.
- */
-export function autoScrollSpeed(
-  top: number,
-  bottom: number,
-  y: number,
-): number {
-  const down = (y - (bottom - AUTO_SCROLL_ZONE_PX)) / AUTO_SCROLL_ZONE_PX;
-  if (down > 0) {
-    return Math.min(down, 1) * AUTO_SCROLL_MAX_SPEED_PX_PER_S;
-  }
-  const up = (top + AUTO_SCROLL_ZONE_PX - y) / AUTO_SCROLL_ZONE_PX;
-  if (up > 0) {
-    return -Math.min(up, 1) * AUTO_SCROLL_MAX_SPEED_PX_PER_S;
-  }
-  return 0;
 }
 
 /**

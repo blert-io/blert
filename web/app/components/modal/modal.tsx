@@ -60,7 +60,7 @@ export function Modal(props: ModalProps) {
     };
 
     const hidePortal = () => {
-      document.body.style.overflowY = 'auto';
+      document.body.style.overflowY = '';
 
       if (modalPortal.current !== null) {
         modalPortal.current.style.visibility = 'hidden';

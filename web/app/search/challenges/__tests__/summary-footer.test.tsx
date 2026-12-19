@@ -78,9 +78,9 @@ describe('SummaryFooter', () => {
     // count uses toLocaleString; median/average go through the column renderer.
     // `deaths` has a genuine 0 avg so it renders; `reds` has no data.
     expect(rowText(container)).toEqual([
-      ['Median', '259t', '0d', '', '-', ''],
-      ['Average', '700.4t', '0d', '', '-', ''],
-      ['n', '1,234', '5', '', '0', ''],
+      ['Median', '259t', '0d', '', '-'],
+      ['Average', '700.4t', '0d', '', '-'],
+      ['n', '1,234', '5', '', '0'],
     ]);
   });
 

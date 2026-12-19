@@ -7,8 +7,5 @@ export const MAX_PLAYERS = 8;
 
 export const HOTBAR_SLOTS = 9;
 
-export const AUTO_SCROLL_ZONE_PX = 40;
-export const AUTO_SCROLL_MAX_SPEED_PX_PER_S = 960;
-
 // Matches the length of the copy flash animation in chart-editor.module.scss.
 export const COPY_FLASH_MS = 500;
