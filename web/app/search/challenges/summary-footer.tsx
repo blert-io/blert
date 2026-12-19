@@ -38,7 +38,7 @@ export default function SummaryFooter({
     return (
       <tfoot className={styles.summary}>
         <tr>
-          <td colSpan={columns.length + 1} className={styles.summaryHint}>
+          <td colSpan={columns.length} className={styles.summaryHint}>
             <i className="fas fa-circle-info" />
             Filter to a single challenge type and scale to see aggregate stats.
           </td>
@@ -91,7 +91,6 @@ export default function SummaryFooter({
               </td>
             );
           })}
-          <td style={{ width: 40, padding: 0 }} />
         </tr>
       ))}
     </tfoot>

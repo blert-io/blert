@@ -214,6 +214,43 @@ describe('useSearchPresets', () => {
     });
   });
 
+  it('gives presets saved with the same ID their own IDs', () => {
+    localStorage.setItem(
+      PRESETS_KEY,
+      JSON.stringify([
+        { name: 'Maiden', id: 2, columns: [{ column: 'TOB_MAIDEN_70S' }] },
+        { name: 'Bloat', id: 2, columns: [{ column: 'TOB_BLOAT_ROOM' }] },
+        { name: 'Verzik', id: 3, columns: [{ column: 'TOB_VERZIK_P2' }] },
+      ]),
+    );
+
+    const { result } = renderHook(() => useSearchPresets(), {
+      wrapper: TestWrapper,
+    });
+
+    expect(result.current.presets).toEqual([
+      { name: 'Maiden', id: 2, columns: [{ column: Column.TOB_MAIDEN_70S }] },
+      { name: 'Bloat', id: 4, columns: [{ column: Column.TOB_BLOAT_ROOM }] },
+      { name: 'Verzik', id: 3, columns: [{ column: Column.TOB_VERZIK_P2 }] },
+    ]);
+
+    // The new IDs are saved with the next change to a preset.
+    act(() => {
+      result.current.setPresets(
+        result.current.presets.map((preset) =>
+          preset.id === 4 ? { ...preset, name: 'Bloat room' } : preset,
+        ),
+      );
+    });
+    expect(storedValues()).toEqual({
+      [PRESETS_KEY]: [
+        { name: 'Maiden', id: 2, columns: [{ column: 'TOB_MAIDEN_70S' }] },
+        { name: 'Bloat room', id: 4, columns: [{ column: 'TOB_BLOAT_ROOM' }] },
+        { name: 'Verzik', id: 3, columns: [{ column: 'TOB_VERZIK_P2' }] },
+      ],
+    });
+  });
+
   it('saves columns and presets', () => {
     const { result } = renderHook(() => useSearchPresets(), {
       wrapper: TestWrapper,

@@ -9,6 +9,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { isEditableTarget } from '@/utils/dom';
+
 import styles from './style.module.scss';
 
 export type MenuItem = {
@@ -548,16 +550,35 @@ export default function Menu(props: MenuProps) {
           }
           break;
         }
-
-        case 'Escape':
-          onClose?.();
-          break;
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeElements, items, open, onBrowse, onSelection, onClose]);
+
+  useEffect(() => {
+    if (!open || items.length === 0) {
+      return;
+    }
+
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') {
+        return;
+      }
+
+      // Don't close anything other than the menu, but let inputs handle the
+      // key themselves.
+      if (!isEditableTarget(e.target)) {
+        e.stopPropagation();
+      }
+      onClose?.();
+    };
+
+    window.addEventListener('keydown', onEscape, { capture: true });
+    return () =>
+      window.removeEventListener('keydown', onEscape, { capture: true });
+  }, [items, open, onClose]);
 
   useEffect(() => {
     const root = document.getElementById('portal-root');

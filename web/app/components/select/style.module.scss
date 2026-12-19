@@ -63,6 +63,10 @@
     padding: 6px 30px 6px 10px;
     font-size: 0.875rem;
     background: var(--blert-panel-background-color);
+
+    @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
+      font-size: 1rem;
+    }
   }
 
   :global([data-theme='aero']) & {

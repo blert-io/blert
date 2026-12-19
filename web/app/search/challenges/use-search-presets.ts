@@ -15,6 +15,19 @@ function hasNumberedColumns(columns: { column: unknown }[]): boolean {
   return columns.some(({ column }) => typeof column === 'number');
 }
 
+// Presets saved by the old column picker could reuse IDs following deletion.
+function reassignDuplicateIds(presets: PresetColumns[]): PresetColumns[] {
+  const usedIds = new Set<number>();
+  let nextId = Math.max(0, ...presets.map((preset) => preset.id)) + 1;
+  return presets.map((preset) => {
+    if (usedIds.has(preset.id)) {
+      return { ...preset, id: nextId++ };
+    }
+    usedIds.add(preset.id);
+    return preset;
+  });
+}
+
 export function useSearchPresets() {
   const [savedActiveColumns, setActiveColumns] = useSetting<SelectedColumn[]>({
     key: 'search-active-columns',
@@ -32,7 +45,7 @@ export function useSearchPresets() {
   );
   const presets = useMemo(
     () =>
-      savedPresets.map((preset) => ({
+      reassignDuplicateIds(savedPresets).map((preset) => ({
         ...preset,
         columns: parseSavedColumns(preset.columns),
       })),

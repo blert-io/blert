@@ -22,13 +22,17 @@ import {
 } from '@/actions/challenge';
 import { SortQuery } from '@/actions/query';
 import Button from '@/components/button';
-import Input from '@/components/input';
-import Modal from '@/components/modal';
 import Menu, { MENU_DIVIDER, MenuItem } from '@/components/menu';
 import { DisplayContext } from '@/display';
 import { challengeSlug, modeName, statusNameAndColor } from '@/utils/challenge';
 import { ticksToFormattedSeconds } from '@/utils/tick';
 import { challengeUrl } from '@/utils/url';
+
+import {
+  ColumnsModal,
+  DEFAULT_PRESET,
+  findMatchingPreset,
+} from './columns-modal';
 
 import {
   aggregatesAreMeaningful,
@@ -151,170 +155,6 @@ function splitColumn(
     aggregate: { renderer: aggregateTicks },
   };
 }
-
-type ColumnGroup = {
-  label: string;
-  columns: Column[];
-};
-
-const COLUMN_GROUPS: ColumnGroup[] = [
-  {
-    label: 'General',
-    columns: [
-      Column.DATE,
-      Column.TYPE,
-      Column.STATUS,
-      Column.SCALE,
-      Column.PARTY,
-      Column.CHALLENGE_TIME,
-      Column.OVERALL_TIME,
-      Column.TOTAL_DEATHS,
-    ],
-  },
-  {
-    label: 'ToB Splits',
-    columns: [
-      Column.TOB_MAIDEN_ROOM,
-      Column.TOB_MAIDEN_70S,
-      Column.TOB_MAIDEN_50S,
-      Column.TOB_MAIDEN_30S,
-      Column.TOB_BLOAT_ROOM,
-      Column.TOB_NYLOCAS_ENTRY,
-      Column.TOB_NYLOCAS_ROOM,
-      Column.TOB_NYLOCAS_CLEANUP,
-      Column.TOB_NYLOCAS_BOSS_SPAWN,
-      Column.TOB_NYLOCAS_BOSS,
-      Column.TOB_SOTETSEG_ENTRY,
-      Column.TOB_SOTETSEG_ROOM,
-      Column.TOB_SOTETSEG_66,
-      Column.TOB_SOTETSEG_33,
-      Column.TOB_XARPUS_ENTRY,
-      Column.TOB_XARPUS_ROOM,
-      Column.TOB_XARPUS_SCREECH,
-      Column.TOB_VERZIK_ENTRY,
-      Column.TOB_VERZIK_ROOM,
-      Column.TOB_VERZIK_P1,
-      Column.TOB_VERZIK_REDS_PUSH,
-      Column.TOB_VERZIK_REDS,
-      Column.TOB_VERZIK_P2,
-      Column.TOB_VERZIK_P3,
-    ],
-  },
-  {
-    label: 'ToB Stats',
-    columns: [
-      Column.TOB_BLOAT_DOWN_COUNT,
-      Column.TOB_BLOAT_FIRST_DOWN_HP_PERCENT,
-      Column.TOB_NYLOCAS_PRE_CAP_STALLS,
-      Column.TOB_NYLOCAS_POST_CAP_STALLS,
-      Column.TOB_XARPUS_HEALING,
-      Column.TOB_VERZIK_REDS_COUNT,
-    ],
-  },
-  {
-    label: 'TFA',
-    columns: [
-      Column.TFA_GUARDIAN,
-      Column.TFA_GUARDIAN_ENRAGE,
-      Column.TFA_GUARDIAN_DOWN_COUNT,
-      Column.TFA_EZEKIEL,
-      Column.TFA_BORK,
-      Column.TFA_BORK_CANNONBALLS_HIT,
-      Column.TFA_BORK_CANNONBALLS_MISSED,
-      Column.TFA_ROW_2_ENTRY,
-      Column.TFA_MOIA,
-      Column.TFA_MOIA_ENRAGE,
-      Column.TFA_MOIA_BINDERS_KILLED_PRE_ENRAGE,
-      Column.TFA_MOIA_BINDERS_KILLED_POST_ENRAGE,
-      Column.TFA_MOIA_CHANT_COUNT,
-      Column.TFA_DREADNOTH,
-      Column.TFA_ROW_3_ENTRY,
-      Column.TFA_DAGONHAI,
-      Column.TFA_XARTH,
-      Column.TFA_XARTH_CORPSES_LEAKED,
-      Column.TFA_OCELLUS_ENTRY,
-      Column.TFA_OCELLUS,
-      Column.TFA_OCELLUS_P1,
-      Column.TFA_OCELLUS_P2_END,
-      Column.TFA_OCELLUS_P3_END,
-      Column.TFA_OCELLUS_P2,
-      Column.TFA_OCELLUS_P3Q1,
-      Column.TFA_OCELLUS_P3Q2,
-      Column.TFA_OCELLUS_P3Q3,
-      Column.TFA_OCELLUS_P3,
-      Column.TFA_OCELLUS_P4,
-      Column.TFA_OCELLUS_P3_START_HP_PERCENT,
-      Column.TFA_OCELLUS_P3_UNTETHER_COUNT,
-      Column.TFA_OCELLUS_P4_MELEE_PHASES,
-    ],
-  },
-  {
-    label: 'Inferno',
-    columns: [
-      Column.INFERNO_WAVE_9,
-      Column.INFERNO_WAVE_18,
-      Column.INFERNO_WAVE_25,
-      Column.INFERNO_WAVE_35,
-      Column.INFERNO_WAVE_42,
-      Column.INFERNO_WAVE_50,
-      Column.INFERNO_WAVE_57,
-      Column.INFERNO_WAVE_60,
-      Column.INFERNO_WAVE_63,
-      Column.INFERNO_WAVE_66,
-      Column.INFERNO_WAVE_68,
-      Column.INFERNO_WAVE_69,
-    ],
-  },
-  {
-    label: 'Colosseum',
-    columns: [
-      Column.COLOSSEUM_WAVE_1,
-      Column.COLOSSEUM_WAVE_2,
-      Column.COLOSSEUM_WAVE_3_ENTRY,
-      Column.COLOSSEUM_WAVE_3,
-      Column.COLOSSEUM_WAVE_4_ENTRY,
-      Column.COLOSSEUM_WAVE_4,
-      Column.COLOSSEUM_WAVE_5_ENTRY,
-      Column.COLOSSEUM_WAVE_5,
-      Column.COLOSSEUM_WAVE_6_ENTRY,
-      Column.COLOSSEUM_WAVE_6,
-      Column.COLOSSEUM_WAVE_7_ENTRY,
-      Column.COLOSSEUM_WAVE_7,
-      Column.COLOSSEUM_WAVE_8_ENTRY,
-      Column.COLOSSEUM_WAVE_8,
-      Column.COLOSSEUM_WAVE_9_ENTRY,
-      Column.COLOSSEUM_WAVE_9,
-      Column.COLOSSEUM_WAVE_10_ENTRY,
-      Column.COLOSSEUM_WAVE_10,
-      Column.COLOSSEUM_WAVE_11_ENTRY,
-      Column.COLOSSEUM_WAVE_11,
-      Column.COLOSSEUM_WAVE_12_ENTRY,
-      Column.COLOSSEUM_WAVE_12,
-    ],
-  },
-  {
-    label: 'Mokhaiotl',
-    columns: [
-      Column.MOKHAIOTL_DELVE_1,
-      Column.MOKHAIOTL_DELVE_2,
-      Column.MOKHAIOTL_DELVE_3_ENTRY,
-      Column.MOKHAIOTL_DELVE_3,
-      Column.MOKHAIOTL_DELVE_4_ENTRY,
-      Column.MOKHAIOTL_DELVE_4,
-      Column.MOKHAIOTL_DELVE_5_ENTRY,
-      Column.MOKHAIOTL_DELVE_5,
-      Column.MOKHAIOTL_DELVE_6_ENTRY,
-      Column.MOKHAIOTL_DELVE_6,
-      Column.MOKHAIOTL_DELVE_7_ENTRY,
-      Column.MOKHAIOTL_DELVE_7,
-      Column.MOKHAIOTL_DELVE_8_ENTRY,
-      Column.MOKHAIOTL_DELVE_8,
-      Column.MOKHAIOTL_DELVE,
-      Column.MOKHAIOTL_MAX_COMPLETED_DELVE,
-      Column.MOKHAIOTL_AVG_DEEP_DELVE_TICKS,
-    ],
-  },
-];
 
 const COLUMNS: Record<Column, ColumnInfo> = {
   [Column.UUID]: {
@@ -1133,6 +973,7 @@ type ContextMenu = {
 };
 
 const UUID_COLUMN: SelectedColumn = { column: Column.UUID };
+const PRESET_MENU_TRIGGER_ID = 'challenge-search-preset-menu-trigger';
 
 /**
  * Returns the extra fields that should be loaded based on the selected columns.
@@ -1171,6 +1012,7 @@ export default function Table(props: TableProps) {
 
   const [contextMenu, setContextMenu] = useState<ContextMenu | null>(null);
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
+  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
 
   const [selectedChallenges, setSelectedChallenges] = useState<number[]>([]);
   const [lastClickedChallenge, setLastClickedChallenge] = useState<
@@ -1299,6 +1141,26 @@ export default function Table(props: TableProps) {
     [setAllColumns],
   );
 
+  const activeChallengeType =
+    props.context.filters.type.length === 1
+      ? props.context.filters.type[0]
+      : null;
+
+  const activePreset = useMemo(
+    () => findMatchingPreset(selectedColumns, presets),
+    [selectedColumns, presets],
+  );
+  const showPresetSwitcher = presets.length > 0 || activePreset === null;
+
+  const presetMenuItems = useMemo<MenuItem[]>(() => {
+    const allPresets = [DEFAULT_PRESET, ...presets];
+    return allPresets.map((preset) => ({
+      label: preset.name,
+      checked: activePreset?.id === preset.id,
+      customAction: () => applyPreset(preset),
+    }));
+  }, [presets, activePreset, applyPreset]);
+
   const columnsModal = useMemo(
     () => (
       <ColumnsModal
@@ -1308,9 +1170,18 @@ export default function Table(props: TableProps) {
         setAllColumns={setAllColumns}
         presets={presets}
         setPresets={setPresets}
+        columnMeta={COLUMNS}
+        activeChallengeType={activeChallengeType}
       />
     ),
-    [columnsModalOpen, selectedColumns, setAllColumns, presets, setPresets],
+    [
+      columnsModalOpen,
+      selectedColumns,
+      setAllColumns,
+      presets,
+      setPresets,
+      activeChallengeType,
+    ],
   );
 
   const allColumns = [UUID_COLUMN, ...selectedColumns];
@@ -1334,12 +1205,44 @@ export default function Table(props: TableProps) {
     <>
       <div className={styles.tableHeader}>
         <h3>
-          <i className="fas fa-table" />
+          <i className="fas fa-table" aria-hidden="true" />
           Challenges
           <span className={styles.totalCount}>
             ({props.totalCount.toLocaleString()})
           </span>
         </h3>
+        <div className={styles.tableActions}>
+          {showPresetSwitcher && (
+            <>
+              <Button
+                simple
+                id={PRESET_MENU_TRIGGER_ID}
+                onClick={() => setPresetMenuOpen((o) => !o)}
+              >
+                <i className="fas fa-bookmark" aria-hidden="true" />
+                <span className={isCompact ? 'sr-only' : styles.presetName}>
+                  {activePreset?.name ?? 'Custom'}
+                </span>
+                <i
+                  className={`fas fa-chevron-down ${styles.caret}`}
+                  aria-hidden="true"
+                />
+              </Button>
+              <Menu
+                targetId={PRESET_MENU_TRIGGER_ID}
+                width="auto"
+                open={presetMenuOpen}
+                onClose={() => setPresetMenuOpen(false)}
+                items={presetMenuItems}
+              />
+            </>
+          )}
+          <Button simple onClick={() => setColumnsModalOpen(true)}>
+            <i className="fas fa-table-columns" aria-hidden="true" />
+            <span className={isCompact ? 'sr-only' : undefined}>Columns</span>
+            <span className={styles.columnCount}>{selectedColumns.length}</span>
+          </Button>
+        </div>
       </div>
       <div className={styles.wrapper}>
         <table className={styles.table} ref={tableRef}>
@@ -1402,18 +1305,12 @@ export default function Table(props: TableProps) {
                   </th>
                 );
               })}
-              <th className={styles.addColumns}>
-                <button onClick={() => setColumnsModalOpen(true)}>
-                  <i className="fas fa-plus" />
-                  <span className="sr-only">Add columns</span>
-                </button>
-              </th>
             </tr>
           </thead>
           <tbody>
             {props.loadError ? (
               <tr>
-                <td colSpan={allColumns.length + 1}>
+                <td colSpan={allColumns.length}>
                   <div className={styles.emptyState}>
                     <i className="fas fa-triangle-exclamation" />
                     <p className={styles.title}>{props.loadError.message}</p>
@@ -1504,13 +1401,12 @@ export default function Table(props: TableProps) {
                       </td>
                     );
                   })}
-                  <td style={{ width: 40, padding: 0 }} />
                 </tr>
               ))
             ) : (
               !props.loading && (
                 <tr>
-                  <td colSpan={allColumns.length + 1}>
+                  <td colSpan={allColumns.length}>
                     <div className={styles.emptyState}>
                       <i className="fas fa-search" />
                       <p className={styles.title}>
@@ -1553,6 +1449,7 @@ export default function Table(props: TableProps) {
       </div>
       {contextMenu && (
         <ContextMenu
+          activePreset={activePreset}
           context={contextMenu}
           challenges={props.challenges}
           onClose={() => setContextMenu(null)}
@@ -1572,6 +1469,7 @@ export default function Table(props: TableProps) {
 const DOUBLE_CLICK_THRESHOLD = 300;
 
 function ContextMenu({
+  activePreset,
   challenges,
   context,
   onClose,
@@ -1582,6 +1480,7 @@ function ContextMenu({
   presets,
   applyPreset,
 }: {
+  activePreset: PresetColumns | null;
   challenges: ChallengeOverview[];
   context: ContextMenu;
   onClose: () => void;
@@ -1656,6 +1555,7 @@ function ContextMenu({
         icon: 'fas fa-layer-group',
         subMenu: allPresets.map((preset) => ({
           label: preset.name,
+          checked: activePreset?.id === preset.id,
           customAction: () => applyPreset(preset),
         })),
       });
@@ -1718,446 +1618,4 @@ function ContextMenu({
   }
 
   return <Menu items={items} onClose={onClose} open position={context} />;
-}
-
-enum DraggingHighlight {
-  NONE,
-  HINT,
-  ACTIVE,
-}
-
-type DraggingHighlights = [DraggingHighlight, DraggingHighlight];
-
-const COLUMN_ENTRY_HEIGHT = 20;
-const COLUMN_PADDING = 2;
-const TOTAL_COLUMN_HEIGHT = COLUMN_ENTRY_HEIGHT + COLUMN_PADDING * 2;
-
-type ConfirmAction = {
-  message: string;
-  action: () => void;
-  customContent?: React.ReactNode;
-  yesButton?: string;
-  noButton?: string;
-  variant?: 'primary' | 'danger';
-};
-
-const DEFAULT_PRESET: PresetColumns = {
-  name: 'Default',
-  id: 0,
-  columns: DEFAULT_SELECTED_COLUMNS,
-};
-
-function ColumnsModal({
-  close,
-  open,
-  selectedColumns,
-  setAllColumns,
-  presets,
-  setPresets,
-}: {
-  close: () => void;
-  open: boolean;
-  selectedColumns: SelectedColumn[];
-  setAllColumns: (columns: SelectedColumn[]) => void;
-  presets: PresetColumns[];
-  setPresets: (presets: PresetColumns[]) => void;
-}) {
-  const [columns, setColumns] = useState<SelectedColumn[]>(selectedColumns);
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const [dragging, setDragging] = useState<Column | null>(null);
-  const [lastClick, setLastClick] = useState<[Column, number] | null>(null);
-  const [newIndex, setNewIndex] = useState<number | null>(null);
-
-  const [[selectedHighlight, availableHighlight], setHighlights] =
-    useState<DraggingHighlights>([
-      DraggingHighlight.NONE,
-      DraggingHighlight.NONE,
-    ]);
-
-  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(
-    null,
-  );
-
-  const stopDragging = () => {
-    setDragging(null);
-    setNewIndex(null);
-    setHighlights([DraggingHighlight.NONE, DraggingHighlight.NONE]);
-  };
-
-  useEffect(() => {
-    setColumns(selectedColumns);
-  }, [selectedColumns]);
-
-  const allPresets = [DEFAULT_PRESET, ...presets];
-
-  const selectedRef = useRef<HTMLDivElement>(null);
-  const availableRef = useRef<HTMLDivElement>(null);
-
-  function columnListEntry(col: Column) {
-    const column = COLUMNS[col];
-
-    return (
-      <div
-        className={`${styles.column} ${col === dragging ? styles.selected : ''}`}
-        key={col}
-        onMouseDown={() => {
-          const isSelected = columns.some((c) => c.column === col);
-
-          if (lastClick !== null) {
-            const [last, time] = lastClick;
-            if (last === col && Date.now() - time < DOUBLE_CLICK_THRESHOLD) {
-              if (isSelected) {
-                setColumns(columns.filter((c) => c.column !== col));
-              } else {
-                setColumns([...columns, { column: col }]);
-              }
-              stopDragging();
-              setLastClick(null);
-              return;
-            }
-          }
-
-          setDragging(col);
-          setLastClick([col, Date.now()]);
-        }}
-        onMouseUp={() => {
-          stopDragging();
-        }}
-        style={{
-          height: TOTAL_COLUMN_HEIGHT,
-          padding: `${COLUMN_PADDING}px 4px`,
-        }}
-      >
-        {column.fullName ?? column.name}
-      </div>
-    );
-  }
-
-  function onMouseMove(e: React.MouseEvent) {
-    if (dragging === null) {
-      return;
-    }
-
-    const isSelected = columns.some((c) => c.column === dragging);
-
-    let highlights: DraggingHighlights = [
-      DraggingHighlight.NONE,
-      DraggingHighlight.NONE,
-    ];
-
-    if (isSelected) {
-      if (availableRef.current!.contains(e.target as Node)) {
-        highlights[1] = DraggingHighlight.ACTIVE;
-      }
-    }
-
-    if (selectedRef.current!.contains(e.target as Node)) {
-      highlights = [DraggingHighlight.ACTIVE, DraggingHighlight.NONE];
-
-      // Reorder columns.
-      const rect = selectedRef.current!.getBoundingClientRect();
-      const y = e.clientY - rect.top;
-      const index = Math.min(
-        Math.max(Math.floor(y / TOTAL_COLUMN_HEIGHT), 0),
-        columns.length,
-      );
-      setNewIndex(index);
-    } else {
-      setNewIndex(null);
-    }
-
-    setHighlights(highlights);
-  }
-
-  function onMouseUp(e: React.MouseEvent) {
-    if (dragging === null) {
-      return;
-    }
-
-    if (
-      columns.some((c) => c.column === dragging) &&
-      availableRef.current!.contains(e.target as Node)
-    ) {
-      setColumns(columns.filter((c) => c.column !== dragging));
-    }
-
-    if (newIndex !== null) {
-      setColumns((existing) => {
-        if (existing.some((c) => c.column === dragging)) {
-          return [
-            ...columns.slice(0, newIndex).filter((c) => c.column !== dragging),
-            { column: dragging },
-            ...columns.slice(newIndex).filter((c) => c.column !== dragging),
-          ];
-        }
-
-        return [
-          ...columns.slice(0, newIndex),
-          { column: dragging },
-          ...columns.slice(newIndex),
-        ];
-      });
-    }
-
-    stopDragging();
-  }
-
-  useEffect(() => {
-    window.addEventListener('mouseup', stopDragging);
-    return () => window.removeEventListener('mouseup', stopDragging);
-  }, [setDragging, setHighlights]);
-
-  const modified =
-    columns.length !== selectedColumns.length ||
-    columns.some((c, i) => c !== selectedColumns[i]);
-
-  function tryClose() {
-    if (confirmAction !== null) {
-      setConfirmAction(null);
-      return;
-    }
-    if (modified) {
-      setConfirmAction({
-        message: 'Exit without saving?',
-        action: () => {
-          setColumns(selectedColumns);
-          close();
-        },
-      });
-    } else {
-      close();
-    }
-  }
-
-  function loadPreset(preset: PresetColumns) {
-    setConfirmAction({
-      message: `Load preset ${preset.name}?`,
-      action: () => {
-        setAllColumns(preset.columns);
-      },
-    });
-  }
-
-  const listClass = (highlight: DraggingHighlight) => {
-    let className = styles.columnsList;
-    if (dragging !== null) {
-      className += ` ${styles.dragging}`;
-      if (highlight === DraggingHighlight.HINT) {
-        className += ` ${styles.hint}`;
-      } else if (highlight === DraggingHighlight.ACTIVE) {
-        className += ` ${styles.active}`;
-      }
-    }
-    return className;
-  };
-
-  return (
-    <Modal
-      className={styles.columnsModal}
-      open={open}
-      onClose={tryClose}
-      header="Manage columns"
-    >
-      <div
-        className={styles.selection}
-        onMouseMove={onMouseMove}
-        onMouseUp={onMouseUp}
-      >
-        <div className={listClass(selectedHighlight)} ref={selectedRef}>
-          <label className={styles.label}>
-            <i className="fas fa-check-circle" />
-            Selected
-          </label>
-          <div className={styles.listWrapper}>
-            {columns
-              .filter((c) => COLUMNS[c.column].name !== '')
-              .map((c) => columnListEntry(c.column))}
-            {newIndex !== null && (
-              <div
-                className={styles.insertion}
-                style={{
-                  position: 'absolute',
-                  top: newIndex * (TOTAL_COLUMN_HEIGHT + 2),
-                  left: '12px',
-                  width: 'calc(100% - 24px)',
-                }}
-              >
-                <i className="fas fa-caret-right" />
-                <i className="fas fa-caret-left" />
-              </div>
-            )}
-          </div>
-        </div>
-        <div className={listClass(availableHighlight)} ref={availableRef}>
-          <label className={styles.label}>
-            <i className="fas fa-plus-circle" />
-            Available
-          </label>
-          <input
-            className={styles.columnSearch}
-            type="text"
-            placeholder="Search columns..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <div className={styles.listWrapper}>
-            {(() => {
-              const query = searchQuery.trim().toLowerCase();
-              const matches = (col: Column) => {
-                const info = COLUMNS[col];
-                if (query === '') {
-                  return true;
-                }
-                return (
-                  info.name.toLowerCase().includes(query) ||
-                  (info.fullName?.toLowerCase().includes(query) ?? false)
-                );
-              };
-              return COLUMN_GROUPS.map((group) => {
-                const available = group.columns.filter(
-                  (col) =>
-                    columns.every((c) => c.column !== col) &&
-                    COLUMNS[col].name !== '' &&
-                    matches(col),
-                );
-                if (available.length === 0) {
-                  return null;
-                }
-                return (
-                  <div key={group.label} className={styles.columnGroup}>
-                    <div className={styles.groupHeading}>{group.label}</div>
-                    {available.map(columnListEntry)}
-                  </div>
-                );
-              });
-            })()}
-          </div>
-        </div>
-        <div className={styles.columnsList}>
-          <label className={styles.label}>
-            <i className="fas fa-bookmark" />
-            Presets
-          </label>
-          <div className={styles.listWrapper}>
-            {allPresets.map((preset) => (
-              <div
-                className={styles.column}
-                key={preset.id}
-                onClick={() => loadPreset(preset)}
-                style={{
-                  height: TOTAL_COLUMN_HEIGHT,
-                  padding: `${COLUMN_PADDING}px 4px`,
-                }}
-              >
-                <span>{preset.name}</span>
-                {preset !== DEFAULT_PRESET && (
-                  <i
-                    className="fas fa-trash"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setConfirmAction({
-                        message: `Delete preset ${preset.name}?`,
-                        action: () => {
-                          setPresets(presets.filter((p) => p.id !== preset.id));
-                        },
-                        yesButton: 'Delete',
-                        variant: 'danger',
-                      });
-                    }}
-                  />
-                )}
-              </div>
-            ))}
-            <div
-              className={styles.column}
-              style={{
-                height: TOTAL_COLUMN_HEIGHT,
-                padding: `${COLUMN_PADDING}px 4px`,
-                opacity: 0.8,
-              }}
-              onClick={() => {
-                setConfirmAction({
-                  message: 'Save selected columns as preset?',
-                  action: () => {
-                    const input = document.getElementById('new-preset-name');
-                    if (!input || !(input instanceof HTMLInputElement)) {
-                      return;
-                    }
-
-                    const newPresets = [
-                      ...presets,
-                      {
-                        name: input.value,
-                        id: presets.length + 1,
-                        columns,
-                      },
-                    ];
-                    setPresets(newPresets);
-                  },
-                  customContent: (
-                    <div className={styles.presetInput}>
-                      <Input
-                        autoFocus
-                        id="new-preset-name"
-                        label="Preset name"
-                        pattern="[a-zA-Z0-9 _-]{1,50}"
-                        required
-                      />
-                    </div>
-                  ),
-                  yesButton: 'Save',
-                  noButton: 'Cancel',
-                });
-              }}
-            >
-              <i className="fas fa-plus" />
-              New Preset…
-            </div>
-          </div>
-        </div>
-      </div>
-      <div className={styles.modalFooter}>
-        <Button
-          disabled={!modified}
-          onClick={() => {
-            setAllColumns(columns);
-          }}
-        >
-          Accept
-        </Button>
-        <Button
-          disabled={!modified}
-          onClick={() => setColumns(selectedColumns)}
-        >
-          Reset
-        </Button>
-        <Button simple onClick={tryClose}>
-          Close
-        </Button>
-      </div>
-      {confirmAction && (
-        <div className={styles.dimmer}>
-          <form
-            className={styles.confirm}
-            onSubmit={() => {
-              confirmAction.action();
-              setConfirmAction(null);
-            }}
-          >
-            <p className={styles.message}>{confirmAction.message}</p>
-            {confirmAction.customContent}
-            <div className={styles.confirmActions}>
-              <Button type="submit" variant={confirmAction.variant}>
-                {confirmAction.yesButton ?? 'Yes'}
-              </Button>
-              <Button simple onClick={() => setConfirmAction(null)}>
-                {confirmAction.noButton ?? 'No'}
-              </Button>
-            </div>
-          </form>
-        </div>
-      )}
-    </Modal>
-  );
 }

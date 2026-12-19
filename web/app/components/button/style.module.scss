@@ -80,6 +80,23 @@
     background: rgba(var(--button-color-base), 0.12);
   }
 
+  &.iconButton.subtle,
+  &.simple.subtle {
+    color: var(--blert-font-color-secondary);
+
+    &:not(:disabled):hover {
+      color: var(--button-color);
+    }
+  }
+
+  &.simple.subtle {
+    border-color: var(--blert-font-color-secondary);
+
+    &:not(:disabled):hover {
+      border-color: var(--button-color);
+    }
+  }
+
   &.toolbar {
     background: transparent;
     border-color: transparent;
@@ -150,7 +167,9 @@
       @include aeroButton;
 
       &.danger {
-        color: var(--blert-red);
+        &:not(.subtle) {
+          color: var(--blert-red);
+        }
 
         // Outranks the neutral text color set by `aeroButtonHover` below.
         &:not(:disabled):hover {

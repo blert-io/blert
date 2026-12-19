@@ -98,6 +98,16 @@ export function LeftNavWrapper({ children }: { children: React.ReactNode }) {
     setSidebarCollapsed,
   ]);
 
+  const scrollLocked = display.isCompact() && (sidebarOpen || dragX !== 0);
+
+  useEffect(() => {
+    if (!scrollLocked) {
+      return;
+    }
+    document.body.classList.add(styles.scrollLocked);
+    return () => document.body.classList.remove(styles.scrollLocked);
+  }, [scrollLocked]);
+
   useEffect(() => {
     // Close sidebar when clicking outside on compact displays.
     if (!display.isCompact() || !sidebarOpen) {
@@ -159,7 +169,6 @@ export function LeftNavWrapper({ children }: { children: React.ReactNode }) {
           activeTouch.current.direction = ScrollDirection.VERTICAL;
         } else if (Math.abs(dx) > 5) {
           activeTouch.current.direction = ScrollDirection.HORIZONTAL;
-          document.body.style.overflow = 'hidden';
         }
 
         if (activeTouch.current.direction === null) {
@@ -191,11 +200,6 @@ export function LeftNavWrapper({ children }: { children: React.ReactNode }) {
 
       const threshold = LEFT_NAV_WIDTH / 2 - 40;
       const isOpen = sidebarOpen ? dx > -threshold : dx > threshold;
-      if (isOpen) {
-        document.body.style.overflow = 'hidden';
-      } else {
-        document.body.style.overflow = '';
-      }
 
       if (activeTouch.current.direction === ScrollDirection.HORIZONTAL) {
         setSidebarOpen(isOpen);

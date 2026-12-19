@@ -3,7 +3,6 @@
 import { BCFAction, BCFResolver, BlertChartFormat } from '@blert/bcf';
 import {
   Ref,
-  RefObject,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -23,6 +22,7 @@ import DebugOverlay, {
   DebugRow,
   DebugSection,
 } from '@/components/debug-overlay';
+import { useDragAutoScroll } from '@/hooks/drag-auto-scroll';
 import { useModifierKey } from '@/hooks/modifier-key';
 
 import { useActionDrag } from './action-drag';
@@ -54,7 +54,6 @@ import {
   Drag,
   Fill,
   Move,
-  autoScrollSpeed,
   canPlace,
   cellsClearedByFill,
   deltaOfMove,
@@ -267,7 +266,7 @@ export function ChartCanvas({
     };
   }, [bcf, dispatch, drag, dragging]);
 
-  const pointerY = useAutoScroll(gridRef, dragging);
+  useDragAutoScroll(gridRef, dragging);
 
   const moving = dragging && drag.type === 'move';
 
@@ -343,7 +342,6 @@ export function ChartCanvas({
         controls.openMenu(target, e);
       },
       onPointerMove: (hit, e) => {
-        pointerY.current = e.clientY;
         setLastHit(describeHit(hit));
         setHover((previous) => {
           if (hit?.type !== 'cell') {
@@ -423,7 +421,6 @@ export function ChartCanvas({
       focus,
       moving,
       place,
-      pointerY,
       release,
       resolver,
       selection,
@@ -787,46 +784,6 @@ function EditorDebug({ gridWidth, hit, lastAction, state }: EditorDebugProps) {
       </DebugSection>
     </DebugOverlay>
   );
-}
-
-/**
- * Scrolls `container` while `active` and the pointer is near its top or bottom
- * edge. The caller writes the pointer's latest client Y to the returned ref.
- */
-function useAutoScroll(
-  container: RefObject<HTMLElement | null>,
-  active: boolean,
-): RefObject<number | null> {
-  const pointerY = useRef<number | null>(null);
-
-  useEffect(() => {
-    const element = container.current;
-    if (!active || element === null) {
-      return;
-    }
-
-    let frame = 0;
-    let last: number | null = null;
-    let distance = 0;
-    const scroll = (now: number) => {
-      const y = pointerY.current;
-      const { bottom, top } = element.getBoundingClientRect();
-      const speed = y === null ? 0 : autoScrollSpeed(top, bottom, y);
-      if (last !== null) {
-        distance += (speed * (now - last)) / 1000;
-      }
-      last = now;
-      const pixels = Math.trunc(distance);
-      distance -= pixels;
-      element.scrollTop += pixels;
-      frame = requestAnimationFrame(scroll);
-    };
-
-    frame = requestAnimationFrame(scroll);
-    return () => cancelAnimationFrame(frame);
-  }, [active, container]);
-
-  return pointerY;
 }
 
 /**
