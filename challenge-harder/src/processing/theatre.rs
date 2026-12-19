@@ -1021,7 +1021,7 @@ impl ChallengeProcessor for TheatreProcessor {
                     if down.down_number == 1
                         && let Some(bloat) = state.npcs.values().find(|npc| npc::is_bloat(npc.id))
                     {
-                        self.bloat.first_down_hp_percent = Some(bloat.hitpoints.percentage());
+                        self.bloat.first_down_hp_percent = bloat.hitpoints.percentage();
                     }
                 }
                 EventKind::BloatHandsDrop(hands) => self.capture_bloat_hands(tick, hands),

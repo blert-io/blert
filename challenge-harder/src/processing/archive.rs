@@ -405,7 +405,7 @@ impl ArchiveProcessor {
                         .values()
                         .find(|npc| npc.id == npc::id::OCELLUS_P3)
                 {
-                    self.ocellus.p3_start_hp_percent = Some(ocellus.hitpoints.percentage());
+                    self.ocellus.p3_start_hp_percent = ocellus.hitpoints.percentage();
                 }
             }
             OcellusPhase::P3QuadrantEnd(quadrant) => {

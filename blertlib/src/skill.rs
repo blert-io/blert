@@ -23,13 +23,13 @@ impl SkillLevel {
         (self.current as u32) << 16 | self.base as u32
     }
 
-    /// Returns the current level as a percentage of the base.
+    /// Returns the current level as a percentage of the base, if the base is nonzero.
     #[must_use]
-    pub fn percentage(self) -> f32 {
-        if self.base == 0 {
-            0.0
+    pub fn percentage(self) -> Option<f32> {
+        if self.base > 0 {
+            Some(f32::from(self.current) / f32::from(self.base) * 100.0)
         } else {
-            f32::from(self.current) / f32::from(self.base) * 100.0
+            None
         }
     }
 }
