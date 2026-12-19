@@ -589,8 +589,10 @@ export type BasicSortableFields = keyof Omit<
   'party' | 'finishTime'
 >;
 export type SplitSortableFields = `splits:${SplitType}`;
-export type TobSortableFields =
-  `tob:${keyof Pick<TobChallengeStats, 'xarpusHealing'>}`;
+export type TobSortableFields = `tob:${keyof Pick<
+  TobChallengeStats,
+  'bloatFirstDownHpPercent' | 'xarpusHealing'
+>}`;
 export type TfaSortableFields = `tfa:${TfaScalarField}`;
 export type MokhaiotlSortableFields = `mok:${keyof Pick<
   MokhaiotlChallengeStats,
@@ -606,6 +608,7 @@ export type SortableFields =
 export type TobQueryableField = `tob:${keyof Pick<
   TobChallengeStats,
   | 'bloatDownCount'
+  | 'bloatFirstDownHpPercent'
   | 'nylocasPreCapStalls'
   | 'nylocasPostCapStalls'
   | 'xarpusHealing'
@@ -628,6 +631,7 @@ export type SingleOrArray<T> = T | T[];
 export type TobQuery = {
   bloatDowns?: Map<number, Comparator<number>>;
   bloatDownCount?: Comparator<number>;
+  bloatFirstDownHpPercent?: Comparator<number>;
   nylocasPreCapStalls?: Comparator<number>;
   nylocasPostCapStalls?: Comparator<number>;
   xarpusHealing?: Comparator<number>;
@@ -894,6 +898,7 @@ function applyTobFilters(
 
   const statsColumns: Record<keyof typeof statsFilters, string> = {
     bloatDownCount: 'bloat_down_count',
+    bloatFirstDownHpPercent: 'bloat_first_down_hp_percent',
     nylocasPreCapStalls: 'nylocas_pre_cap_stalls',
     nylocasPostCapStalls: 'nylocas_post_cap_stalls',
     xarpusHealing: 'xarpus_healing',

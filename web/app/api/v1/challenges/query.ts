@@ -22,6 +22,7 @@ import {
 import {
   comparatorParam,
   dateComparatorParam,
+  decimalComparatorParam,
   enumComparatorParam,
   enumListParam,
   expectSingle,
@@ -33,6 +34,7 @@ import {
 } from '@/api/query';
 import { handicapFromToken } from '@/utils/colosseum';
 import { TFA_SCALAR_FIELDS, tfaBossFromToken } from '@/utils/tfa';
+import { TOB_PERCENT_FIELDS } from '@/utils/tob';
 import { NextSearchParams, requestParams } from '@/utils/url';
 
 type NamespacedParamHandler = {
@@ -283,13 +285,17 @@ export function parseChallengeQuery(
 
   const tobScalarParams = [
     'bloatDownCount',
+    'bloatFirstDownHpPercent',
     'nylocasPreCapStalls',
     'nylocasPostCapStalls',
     'xarpusHealing',
     'verzikRedsCount',
   ] as const;
   for (const field of tobScalarParams) {
-    const value = integerComparatorParam(searchParams, `tob.${field}`, 0, 9001);
+    const param = `tob.${field}`;
+    const value = TOB_PERCENT_FIELDS.has(field)
+      ? decimalComparatorParam(searchParams, param, 0, 100)
+      : integerComparatorParam(searchParams, param, 0, 9001);
     if (value !== undefined) {
       (query.tob ??= {})[field] = value;
     }
@@ -370,6 +376,16 @@ export function parseChallengeQuery(
   return query;
 }
 
+const PERCENT_SORT_FIELDS: ReadonlySet<string> = new Set([
+  ...[...TOB_PERCENT_FIELDS].map((field) => `tob:${field}`),
+]);
+
+function parseCursorValue(field: SortableFields, value: string): number {
+  return PERCENT_SORT_FIELDS.has(field)
+    ? Number.parseFloat(value)
+    : Number.parseInt(value);
+}
+
 function paginationCondition(
   sorts: SortQuery<SortableFields>[],
   values: string[],
@@ -388,7 +404,7 @@ function paginationCondition(
       .slice(1)
       .split('#')[0] as SortableFields;
     const op = secondarySort.startsWith('+') ? '>' : '<';
-    const val = Number.parseInt(secondaryValue);
+    const val = parseCursorValue(secondaryField, secondaryValue);
     if (Number.isNaN(val)) {
       return null;
     }
@@ -398,7 +414,8 @@ function paginationCondition(
   const operator: Operator = primarySort.startsWith('+') ? '>' : '<';
   const sortField = primarySort.slice(1).split('#')[0] as SortableFields;
 
-  const value = primaryValue === 'null' ? null : Number.parseInt(primaryValue);
+  const value =
+    primaryValue === 'null' ? null : parseCursorValue(sortField, primaryValue);
   if (Number.isNaN(value)) {
     return null;
   }

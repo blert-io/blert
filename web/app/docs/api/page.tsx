@@ -94,7 +94,7 @@ const spec = {
             description: 'Deaths at Bloat',
           },
           bloatFirstDownHpPercent: {
-            type: 'integer',
+            type: 'number',
             nullable: true,
             description: 'Bloat HP percentage on first down',
           },

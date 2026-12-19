@@ -89,6 +89,43 @@ describe('parseChallengeQuery', () => {
     });
   });
 
+  it('pages percent sorts by fractional cursors', () => {
+    expect(
+      parseChallengeQuery({
+        sort: '+tob:bloatFirstDownHpPercent,-deaths',
+        after: '62.5,2',
+      }),
+    ).toEqual({
+      splits: new Map(),
+      sort: ['+tob:bloatFirstDownHpPercent#nl', '-deaths#nl'],
+      customConditions: [
+        [
+          [
+            ['tob:bloatFirstDownHpPercent', '>', 62.5],
+            '||',
+            ['tob:bloatFirstDownHpPercent', 'is', null],
+          ],
+          '||',
+          [
+            ['tob:bloatFirstDownHpPercent', '==', 62.5],
+            '&&',
+            ['deaths', '<', 2],
+          ],
+        ],
+      ],
+    });
+    expect(
+      parseChallengeQuery({
+        sort: '-tob:bloatFirstDownHpPercent',
+        before: '91.25',
+      }),
+    ).toEqual({
+      splits: new Map(),
+      sort: ['+tob:bloatFirstDownHpPercent#nf'],
+      customConditions: [['tob:bloatFirstDownHpPercent', '>', 91.25]],
+    });
+  });
+
   it('parses namespaced parameters and ignores unknown namespaces', () => {
     expect(
       parseChallengeQuery({
@@ -147,6 +184,7 @@ describe('parseChallengeQuery', () => {
     expect(
       parseChallengeQuery({
         'tob.bloatDownCount': '2..5',
+        'tob.bloatFirstDownHpPercent': '62.5..70.25',
         'tob.nylocasPreCapStalls': '2',
         'tob.nylocasPostCapStalls': '0',
         'tob.xarpusHealing': '>100',
@@ -169,6 +207,7 @@ describe('parseChallengeQuery', () => {
       customConditions: [],
       tob: {
         bloatDownCount: ['range', [2, 5]],
+        bloatFirstDownHpPercent: ['range', [62.5, 70.25]],
         nylocasPreCapStalls: ['==', 2],
         nylocasPostCapStalls: ['==', 0],
         xarpusHealing: ['>', 100],
@@ -332,6 +371,8 @@ describe('parseChallengeQuery', () => {
     { stage: '99999' },
     { challengeTicks: '99999999999' },
     { 'tob.bloatDownCount': '9002' },
+    { 'tob.bloatDownCount': '2.5' },
+    { 'tob.bloatFirstDownHpPercent': '100.5' },
     { 'tfa.guardianDownCount': '9002' },
     { 'tfa.borkCannonballsHit': '9002' },
     { 'tfa.borkCannonballsMissed': '9002' },
