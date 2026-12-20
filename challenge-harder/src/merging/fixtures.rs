@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use blert::proto::event::sote_maze::Maze;
 use blert::proto::event::{VerzikPhase, XarpusPhase};
-use blert::proto::{Coords, Event, event};
+use blert::proto::{Coords, Event, Target, event, target};
 use blert::{
     BuildRejection, ConfigVersion, ItemDelta, NpcAttack, PartyIndex, PlayerAttack, PlayerSpell,
     PluginVersion, PrayerSet, Recording, RecordingBuilder, Rsn, SkillLevel, Timeline,
@@ -408,7 +408,7 @@ pub fn player_death_event(
 }
 
 #[derive(Clone, Copy, Default)]
-pub struct NpcEvent {
+pub struct NpcEvent<'a> {
     pub tick: Tick,
     pub stage: Stage,
     pub coords: (i32, i32),
@@ -418,10 +418,11 @@ pub struct NpcEvent {
     pub prayers: Option<u64>,
     pub animation: Option<u32>,
     pub animation_start_tick: Tick,
+    pub target: Option<&'a str>,
     pub kind: Option<event::npc::Type>,
 }
 
-fn npc_event(event_type: event::Type, options: NpcEvent) -> Event {
+fn npc_event(event_type: event::Type, options: NpcEvent<'_>) -> Event {
     let mut event = Event {
         tick: options.tick.0,
         stage: options.stage as i32,
@@ -437,21 +438,24 @@ fn npc_event(event_type: event::Type, options: NpcEvent) -> Event {
         active_prayers: options.prayers.unwrap_or_default(),
         animation: options.animation,
         animation_start_tick: options.animation_start_tick.0,
+        target: options.target.map(|name| Target {
+            target: Some(target::Target::Player(name.to_string())),
+        }),
         r#type: options.kind,
         ..Default::default()
     });
     event
 }
 
-pub fn npc_spawn_event(options: NpcEvent) -> Event {
+pub fn npc_spawn_event(options: NpcEvent<'_>) -> Event {
     npc_event(event::Type::NpcSpawn, options)
 }
 
-pub fn npc_update_event(options: NpcEvent) -> Event {
+pub fn npc_update_event(options: NpcEvent<'_>) -> Event {
     npc_event(event::Type::NpcUpdate, options)
 }
 
-pub fn npc_death_event(options: NpcEvent) -> Event {
+pub fn npc_death_event(options: NpcEvent<'_>) -> Event {
     npc_event(event::Type::NpcDeath, options)
 }
 
@@ -495,7 +499,7 @@ pub fn projectiles_event(tick: Tick, stage: Stage, projectiles: Vec<event::Proje
     event
 }
 
-pub fn maiden_crab_leak_event(options: NpcEvent) -> Event {
+pub fn maiden_crab_leak_event(options: NpcEvent<'_>) -> Event {
     npc_event(event::Type::TobMaidenCrabLeak, options)
 }
 

@@ -2450,3 +2450,168 @@ async fn verify_ocellus_stage_rows(
     row.get::<_, Option<serde_json::Value>>(3)
         .expect("custom data present")
 }
+
+const OCELLUS_MERGE_DISAPPEARED_TARGET_UUID: &str = "7ebda0ed-a223-4def-9203-369fdeaa3951";
+
+#[tokio::test]
+async fn ocellus_merge_disappeared_target_test() {
+    let Some(db) = db::test_database().await else {
+        return;
+    };
+    let Some(redis) = redis::tests::test_store().await else {
+        return;
+    };
+    let _fixture_lock = super::FIXTURE_TESTS.lock().await;
+    let client = db.checkout().await.expect("client");
+
+    let uuid: Uuid = OCELLUS_MERGE_DISAPPEARED_TARGET_UUID
+        .parse()
+        .expect("uuid is valid");
+    let party = &OCELLUS_PARTY[..3];
+
+    client
+        .execute("DELETE FROM challenges WHERE uuid = $1", &[&uuid])
+        .await
+        .unwrap();
+    client
+        .execute(
+            "DELETE FROM players WHERE normalized_username = ANY($1)",
+            &[&party],
+        )
+        .await
+        .unwrap();
+
+    let fixture = load_fixture("tfa_ocellus_merge_disappeared_target");
+    prepare_fixture(uuid, Stage::TfaOcellus, &fixture.records).await;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let pipeline = Pipeline::new(
+        Arc::new(db),
+        Arc::new(redis),
+        DataRepository::new(Box::new(FilesystemBackend::new(dir.path().to_path_buf()))),
+        Arc::new(PriceResolver::new(None)),
+        ProcessorConfig {
+            latest_config_version: fixture.latest_config_version,
+            ..ProcessorConfig::default()
+        },
+    )
+    .with_capturer(StreamCapturer::new(
+        DataRepository::new(Box::new(FilesystemBackend::new(dir.path().to_path_buf()))),
+        false,
+        CaptureRates {
+            baseline: 1.0,
+            unmerged_clients: 1.0,
+            ..CaptureRates::default()
+        },
+    ));
+
+    let info = ChallengeInfo {
+        uuid,
+        session_uuid: Uuid::new_v4(),
+        challenge_type: ChallengeType::Tfa,
+        mode: ChallengeMode::TfaNormal,
+        party: party
+            .iter()
+            .map(|name| Rsn::try_from(*name).unwrap())
+            .collect(),
+        party_changed: false,
+        stage: Stage::TfaOcellus,
+        stage_attempt: None,
+        status: ChallengeStatus::InProgress,
+        created_unix_ms: OCELLUS_CREATED_UNIX_MS,
+        reported_times: None,
+        finished_unix_ms: None,
+    };
+
+    let payload = pipeline
+        .process(ProcessingRequest {
+            trigger: Trigger::Create { seq: JournalSeq(1) },
+            challenge: info.clone(),
+        })
+        .await
+        .expect("create runs");
+    assert_eq!(payload, ProcessingPayload::None);
+
+    let repository =
+        DataRepository::new(Box::new(FilesystemBackend::new(dir.path().to_path_buf())));
+    let (challenge_id, player_ids) = verify_creation(&client, uuid, &repository, party, None).await;
+
+    let payload = pipeline
+        .process(ProcessingRequest {
+            trigger: Trigger::Stage {
+                seq: JournalSeq(2),
+                stage: Stage::TfaOcellus,
+                attempt: None,
+            },
+            challenge: info.clone(),
+        })
+        .await
+        .expect("stage runs");
+    assert_eq!(
+        payload,
+        ProcessingPayload::Stage {
+            status: StageStatus::Wiped,
+            ticks: 391,
+        },
+    );
+
+    let row = client
+        .query_one(
+            "SELECT processed_seq, outcome_status, outcome_ticks, custom_data
+             FROM challenge_processing_state WHERE challenge_id = $1",
+            &[&challenge_id],
+        )
+        .await
+        .expect("processing state");
+    assert_eq!(row.get::<_, i64>(0), 2);
+    assert_eq!(
+        row.get::<_, Option<i16>>(1),
+        Some(StageStatus::Wiped as i16),
+    );
+    assert_eq!(row.get::<_, Option<i32>>(2), Some(391));
+    let custom_data = row
+        .get::<_, Option<serde_json::Value>>(3)
+        .expect("custom data present");
+
+    let stored_data = repository
+        .load_challenge(uuid)
+        .await
+        .expect("challenge file");
+    let events = repository
+        .load_stage_events(uuid, Stage::TfaOcellus, None)
+        .await
+        .expect("ocellus events");
+    let merge_report = super::merge_report_rows(&client, challenge_id, Stage::TfaOcellus).await;
+    let capture = super::capture_file(&repository, uuid, Stage::TfaOcellus).await;
+    golden::assert_stage_artifacts(
+        "tfa_ocellus_merge_disappeared_target",
+        &custom_data,
+        &stored_data,
+        &events,
+        &merge_report,
+        &capture,
+    );
+
+    client
+        .execute("DELETE FROM challenges WHERE uuid = $1", &[&uuid])
+        .await
+        .expect("challenge cleanup");
+    client
+        .execute("DELETE FROM players WHERE id = ANY($1)", &[&player_ids])
+        .await
+        .expect("player cleanup");
+    client
+        .execute(
+            "DELETE FROM challenge_sessions WHERE uuid = $1",
+            &[&info.session_uuid],
+        )
+        .await
+        .expect("session cleanup");
+    client
+        .execute(
+            "DELETE FROM effect_events WHERE key LIKE $1",
+            &[&format!("{uuid}%")],
+        )
+        .await
+        .expect("outbox cleanup");
+}

@@ -349,9 +349,17 @@ fn check_attack_target_presence(timeline: &Timeline, issues: &mut Vec<MergeConsi
     // clients, so a merge bug could drop the target's state while keeping the
     // attack's reference to it.
     //
-    // The exception to this is players who have died; some boss NPC attacks
-    // have long wind-up times and can target a player who has recently died.
+    // The exception to this is players who have died or logged out; some boss
+    // NPC attacks have long wind-up times and can target a player who has
+    // recently been removed.
     let mut dead_players: BTreeSet<PartyIndex> = BTreeSet::new();
+
+    let mut last_seen_players: BTreeMap<PartyIndex, Tick> = BTreeMap::new();
+    for tick in Tick(0).through(timeline.last_tick()) {
+        if let Some(state) = timeline.get_state(tick) {
+            last_seen_players.extend(state.players.iter().map(|(player, _)| (player, tick)));
+        }
+    }
 
     for tick in Tick(0).through(timeline.last_tick()) {
         let Some(state) = timeline.get_state(tick) else {
@@ -376,14 +384,21 @@ fn check_attack_target_presence(timeline: &Timeline, issues: &mut Vec<MergeConsi
                     let Some(target) = attack.target else {
                         continue;
                     };
-                    // Ignore NPC attacks on dead players.
+                    // Ignore NPC attacks on dead or gone players.
                     // TODO(frolv): This would ideally be smarter, but that
                     // requires investigating what exact patterns attacks on
                     // dead players take. Duplicate player deaths might also
                     // throw this off, but those are a hard rejection anyway
                     // so it doesn't affect the outcome.
-                    let ignored =
-                        matches!(target, Actor::Player(player) if dead_players.contains(&player));
+                    let ignored = match target {
+                        Actor::Player(player) => {
+                            dead_players.contains(&player)
+                                || last_seen_players.get(&player).is_some_and(|&last_seen| {
+                                    last_seen < tick && tick - last_seen <= Ticks(2)
+                                })
+                        }
+                        Actor::Npc(_) => false,
+                    };
                     if !ignored && !state.has_actor(target) {
                         issues.push(MergeConsistencyIssue::AttackTargetMissing {
                             tick,
@@ -1037,6 +1052,151 @@ mod tests {
                     blert::NpcAttack::TobMaidenAuto,
                     Some("1Ogp"),
                 ),
+            ],
+        );
+        assert_eq!(check(&timeline), Ok(()));
+    }
+
+    #[test]
+    fn target_permits_attacks_on_a_player_that_disappeared_right_before() {
+        let timeline = fixtures::timeline(
+            Stage::TfaOcellus,
+            ChallengeMode::TfaNormal,
+            &PARTY,
+            Tick(2),
+            vec![
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TfaOcellus, "1Ogp", (4135, 5678))
+                    .build(),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(0),
+                    stage: Stage::TfaOcellus,
+                    coords: (4132, 5678),
+                    npc_id: 16677,
+                    room_id: 35029,
+                    target: Some("1Ogp"),
+                    ..Default::default()
+                }),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(1),
+                    stage: Stage::TfaOcellus,
+                    coords: (4132, 5678),
+                    npc_id: 16677,
+                    room_id: 35029,
+                    animation: Some(14846),
+                    animation_start_tick: Tick(1),
+                    ..Default::default()
+                }),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(2),
+                    stage: Stage::TfaOcellus,
+                    coords: (4132, 5678),
+                    npc_id: 16677,
+                    room_id: 35029,
+                    animation: Some(14846),
+                    animation_start_tick: Tick(1),
+                    ..Default::default()
+                }),
+            ],
+        );
+        assert_eq!(check(&timeline), Ok(()));
+    }
+
+    #[test]
+    fn target_flags_attacks_on_a_player_that_disappeared_well_before() {
+        let timeline = fixtures::timeline(
+            Stage::TfaOcellus,
+            ChallengeMode::TfaNormal,
+            &PARTY,
+            Tick(3),
+            vec![
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TfaOcellus, "1Ogp", (4135, 5678))
+                    .build(),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(0),
+                    stage: Stage::TfaOcellus,
+                    coords: (4132, 5678),
+                    npc_id: 16677,
+                    room_id: 35029,
+                    target: Some("1Ogp"),
+                    ..Default::default()
+                }),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(1),
+                    stage: Stage::TfaOcellus,
+                    coords: (4132, 5678),
+                    npc_id: 16677,
+                    room_id: 35029,
+                    target: Some("1Ogp"),
+                    ..Default::default()
+                }),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(2),
+                    stage: Stage::TfaOcellus,
+                    coords: (4132, 5678),
+                    npc_id: 16677,
+                    room_id: 35029,
+                    animation: Some(14846),
+                    animation_start_tick: Tick(2),
+                    ..Default::default()
+                }),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(3),
+                    stage: Stage::TfaOcellus,
+                    coords: (4132, 5678),
+                    npc_id: 16677,
+                    room_id: 35029,
+                    animation: Some(14846),
+                    animation_start_tick: Tick(2),
+                    ..Default::default()
+                }),
+            ],
+        );
+        assert_eq!(
+            check(&timeline),
+            Err(vec![MergeConsistencyIssue::AttackTargetMissing {
+                tick: Tick(3),
+                attacker: Actor::Npc(RoomId(35029)),
+                target: Actor::Player(timeline.party_index(&PARTY[0]).unwrap()),
+            }]),
+        );
+    }
+
+    #[test]
+    fn target_permits_attacks_on_a_player_that_died() {
+        let timeline = fixtures::timeline(
+            Stage::TobMaiden,
+            ChallengeMode::TobRegular,
+            &PARTY,
+            Tick(1),
+            vec![
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TobMaiden, "1Ogp", (3168, 4449))
+                    .build(),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(0),
+                    stage: Stage::TobMaiden,
+                    coords: (3162, 4444),
+                    npc_id: 8360,
+                    room_id: 50979,
+                    ..Default::default()
+                }),
+                fixtures::npc_update_event(NpcEvent {
+                    tick: Tick(1),
+                    stage: Stage::TobMaiden,
+                    coords: (3162, 4444),
+                    npc_id: 8360,
+                    room_id: 50979,
+                    ..Default::default()
+                }),
+                fixtures::npc_attack_event(
+                    Tick(1),
+                    Stage::TobMaiden,
+                    (3162, 4444),
+                    8360,
+                    50979,
+                    blert::NpcAttack::TobMaidenAuto,
+                    Some("1Ogp"),
+                ),
+                fixtures::player_death_event(Tick(1), Stage::TobMaiden, (0, 0), "1Ogp", 0),
             ],
         );
         assert_eq!(check(&timeline), Ok(()));
