@@ -349,11 +349,17 @@ impl ArchiveProcessor {
         }
     }
 
-    fn process_ocellus_tick(&mut self, ctx: &mut StageContext, tick: Tick, state: &TickState) {
+    fn process_ocellus_tick(
+        &mut self,
+        ctx: &mut StageContext,
+        tick: Tick,
+        state: &TickState,
+        previous: Option<&TickState>,
+    ) {
         for event in &state.events {
             match event.kind {
                 EventKind::OcellusPhase(phase) => {
-                    self.process_ocellus_phase(ctx, tick, state, phase);
+                    self.process_ocellus_phase(ctx, tick, state, previous, phase);
                 }
                 EventKind::NpcAttack(NpcAttacked {
                     attack: NpcAttack::TfaOcellusP3Untether,
@@ -382,6 +388,7 @@ impl ArchiveProcessor {
         ctx: &mut StageContext,
         tick: Tick,
         state: &TickState,
+        previous: Option<&TickState>,
         phase: OcellusPhase,
     ) {
         match phase {
@@ -397,9 +404,17 @@ impl ArchiveProcessor {
                 }
             }
             OcellusPhase::P3QuadrantStart(quadrant) => {
-                self.ocellus.quadrant_start_ticks.push((quadrant, tick));
+                // Record Ocellus' HP at the start of P3. Ocellus exists in his
+                // P3 form before the first quadrant begins, so require a
+                // previous tick to avoid falsely counting a mid-P3 start.
                 if quadrant == OcellusQuadrant::First
-                    && tick > Tick(0)
+                    && self.ocellus.quadrant_start_tick(quadrant).is_none()
+                    && previous.is_some_and(|previous| {
+                        previous
+                            .npcs
+                            .values()
+                            .any(|npc| npc.id == npc::id::OCELLUS_P3)
+                    })
                     && let Some(ocellus) = state
                         .npcs
                         .values()
@@ -407,6 +422,7 @@ impl ArchiveProcessor {
                 {
                     self.ocellus.p3_start_hp_percent = ocellus.hitpoints.percentage();
                 }
+                self.ocellus.quadrant_start_ticks.push((quadrant, tick));
             }
             OcellusPhase::P3QuadrantEnd(quadrant) => {
                 if let Some(split) = quadrant_split(quadrant)
@@ -559,7 +575,12 @@ impl ChallengeProcessor for ArchiveProcessor {
             Stage::TfaBork => self.process_bork_tick(tick, state, timeline),
             Stage::TfaMoia => self.process_moia_tick(ctx, tick, state),
             Stage::TfaXarth => self.process_xarth_tick(tick, state),
-            Stage::TfaOcellus => self.process_ocellus_tick(ctx, tick, state),
+            Stage::TfaOcellus => {
+                let previous = (tick > Tick(0))
+                    .then_some(tick.pred())
+                    .and_then(|previous_tick| timeline.get_state(previous_tick));
+                self.process_ocellus_tick(ctx, tick, state, previous);
+            }
             _ => {}
         }
     }
