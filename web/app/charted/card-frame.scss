@@ -1,0 +1,24 @@
+@use '@/mixins.scss' as *;
+@use '@/charted/units.scss' as *;
+
+@mixin cardFrame {
+  @include panel;
+  position: relative;
+  container-type: size;
+  aspect-ratio: $CARD_ASPECT_RATIO;
+  overflow: hidden;
+
+  &[data-challenge] {
+    background: var(--challenge-color-end, var(--challenge-color));
+  }
+}
+
+// Gives the site's text tokens values that read on a filled frame.
+@mixin textOnFilledFrame {
+  --blert-font-color-primary-base: var(--challenge-fill-text-base);
+  --blert-font-color-primary: var(--challenge-fill-text);
+  --blert-font-color-secondary-base: var(--challenge-fill-text-base);
+  --blert-font-color-secondary: rgba(var(--challenge-fill-text-base), 0.65);
+
+  color: var(--blert-font-color-primary);
+}

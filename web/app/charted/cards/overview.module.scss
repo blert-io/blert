@@ -1,0 +1,99 @@
+.overview {
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    right: -18em;
+    bottom: -16em;
+    z-index: -1;
+    width: 44em;
+    height: 44em;
+    border-radius: 50%;
+    background: repeating-radial-gradient(
+      circle,
+      transparent 0 2em,
+      rgba(var(--blert-font-color-primary-base), 0.05) 2em 4em
+    );
+    animation: ringsBreathe 4.8s ease-in-out infinite alternate;
+    animation-play-state: var(--charted-loop-play-state, running);
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ringsBreathe {
+  to {
+    scale: 1.06;
+  }
+}
+
+.outcomes {
+  margin: 2.2em 0 2em;
+}
+
+.outcomeBar {
+  display: flex;
+  gap: 0.14em;
+  height: 1.5em;
+
+  span {
+    border-radius: 0.2em;
+    background: var(--blert-font-color-primary);
+  }
+}
+
+.outcomeLegend {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.6em 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+  color: var(--blert-font-color-secondary);
+
+  strong {
+    font-weight: 800;
+    color: var(--blert-font-color-primary);
+  }
+
+  li::before {
+    content: '';
+    display: inline-block;
+    width: 0.7em;
+    height: 0.7em;
+    margin-right: 0.4em;
+    border-radius: 0.15em;
+    background: var(--blert-font-color-primary);
+  }
+}
+
+// Each outcome is drawn in a fainter shade of the text color than the last.
+.outcomeBar span:nth-child(2),
+.outcomeLegend li:nth-child(2)::before {
+  opacity: 0.55;
+}
+
+.outcomeBar span:nth-child(3),
+.outcomeLegend li:nth-child(3)::before {
+  opacity: 0.22;
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin: 0;
+  font-weight: 600;
+  color: var(--blert-font-color-secondary);
+
+  strong {
+    font-size: 2.6em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--blert-font-color-primary);
+  }
+}

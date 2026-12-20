@@ -183,6 +183,7 @@ export {
   handicapLevel,
   MaidenCrabPosition,
   MaidenCrabSpawn,
+  maxPartySize,
   Maze,
   NyloSpawn,
   NyloStyle,

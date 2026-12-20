@@ -1,6 +1,6 @@
 'use client';
 
-import { ChallengeMode, ChallengeType } from '@blert/common';
+import { ChallengeMode, ChallengeType, maxPartySize } from '@blert/common';
 import { useState } from 'react';
 
 import Card from '@/components/card';
@@ -14,12 +14,8 @@ export default function FilteredSessionList({ type }: { type: ChallengeType }) {
   const [scale, setScale] = useState<number | undefined>(undefined);
   const [mode, setMode] = useState<ChallengeMode | undefined>(undefined);
 
-  const isSolo =
-    type === ChallengeType.COLOSSEUM ||
-    type === ChallengeType.INFERNO ||
-    type === ChallengeType.MOKHAIOTL;
   const hasMode = type === ChallengeType.TOB;
-  const maxScale = type === ChallengeType.TFA ? 8 : 5;
+  const maxScale = maxPartySize(type);
 
   return (
     <Card
@@ -27,7 +23,7 @@ export default function FilteredSessionList({ type }: { type: ChallengeType }) {
       header={{ title: <span className={styles.title}>Recent Sessions</span> }}
     >
       <div className={styles.filters}>
-        {!isSolo && (
+        {maxScale > 1 && (
           <div className={styles.filter}>
             <div className={styles.label}>Scale</div>
             <RadioInput.Group

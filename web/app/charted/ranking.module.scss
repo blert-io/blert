@@ -1,0 +1,62 @@
+@use '@/charted/units.scss' as *;
+
+// The fraction of an entrance by which each entry follows the one above it.
+$RANK_STAGGER: 0.25;
+
+.ranking {
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  margin: 2.4em 0 0;
+  padding: 0;
+  list-style: none;
+
+  &.detailed {
+    gap: 1.6em;
+    font-size: 1.25em;
+  }
+
+  .entry {
+    --stagger-delay: calc(#{$TICK} * var(--rank) * #{$RANK_STAGGER});
+    transition-delay: var(--stagger-delay);
+  }
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 0.35em 1em;
+  font-weight: 700;
+
+  strong {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bar {
+  grid-column: 1 / -1;
+  width: calc(var(--share-of-top) * 100%);
+  min-width: 0.4em;
+  height: 0.5em;
+  border-radius: 0.2em;
+  background: var(--challenge-color);
+  transform-origin: left;
+  transition: scale $TICK ease-out var(--stagger-delay);
+
+  &.collapsed {
+    scale: 0 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.details {
+  grid-column: 1 / -1;
+  font-size: 0.75em;
+  font-weight: 500;
+  color: var(--blert-font-color-secondary);
+}

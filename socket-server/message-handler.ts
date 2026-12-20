@@ -2,6 +2,7 @@ import {
   ChallengeMode,
   ChallengeType,
   isPostgresUniqueViolation,
+  maxPartySize,
   normalizeRsn,
   RecordingType,
   Stage,
@@ -378,9 +379,8 @@ export default class MessageHandler {
 
     const partySize = request.getPartyList().length;
 
-    const checkPartySize = (minSize: number, maxSize?: number): boolean => {
-      maxSize = maxSize ?? minSize;
-      if (partySize < minSize || partySize > maxSize) {
+    const checkPartySize = (type: ChallengeType): boolean => {
+      if (partySize < 1 || partySize > maxPartySize(type)) {
         logger.warn('challenge_start_invalid_party_size', {
           challengeType,
           partySize,
@@ -396,13 +396,13 @@ export default class MessageHandler {
 
     switch (challengeType) {
       case ChallengeType.TOB:
-        if (!checkPartySize(1, 5)) {
+        if (!checkPartySize(challengeType)) {
           return;
         }
         break;
 
       case ChallengeType.TFA:
-        if (!checkPartySize(1, 8)) {
+        if (!checkPartySize(challengeType)) {
           return;
         }
         break;
@@ -410,7 +410,7 @@ export default class MessageHandler {
       case ChallengeType.COLOSSEUM:
       case ChallengeType.INFERNO:
       case ChallengeType.MOKHAIOTL:
-        if (!checkPartySize(1)) {
+        if (!checkPartySize(challengeType)) {
           return;
         }
         break;

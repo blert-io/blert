@@ -1,6 +1,11 @@
 'use client';
 
-import { challengeName, ChallengeStatus, ChallengeType } from '@blert/common';
+import {
+  challengeName,
+  ChallengeStatus,
+  ChallengeType,
+  maxPartySize,
+} from '@blert/common';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -487,10 +492,7 @@ export default function ActivityDashboard({
   const [sessionStats, setSessionStats] = useState(initialSessionStats);
   const [mostActiveTeam, setMostActiveTeam] = useState(initialMostActiveTeam);
 
-  const isSolo =
-    challengeType === ChallengeType.COLOSSEUM ||
-    challengeType === ChallengeType.INFERNO ||
-    challengeType === ChallengeType.MOKHAIOTL;
+  const isSolo = maxPartySize(challengeType) === 1;
 
   const fetchTimeout = useRef<number | null>(null);
 
