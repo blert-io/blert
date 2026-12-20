@@ -1,0 +1,12 @@
+@use 'sass:math';
+
+$TICK: 0.6s;
+
+$CARD_ASPECT_RATIO: math.div(9, 16);
+$CARD_WIDTH_IN_EM: 27.8;
+$CARD_SIDE_PADDING: 2em;
+$CARD_CONTENT_WIDTH: $CARD_WIDTH_IN_EM * 1em - 2 * $CARD_SIDE_PADDING;
+$CARD_FONT_SIZE: min(
+  math.div(100cqw, $CARD_WIDTH_IN_EM),
+  math.div(100cqh * $CARD_ASPECT_RATIO, $CARD_WIDTH_IN_EM)
+);

@@ -1,0 +1,73 @@
+@use '@/charted/card-frame.scss' as *;
+@use '@/charted/units.scss' as *;
+
+.card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 5.2em
+    max($CARD_SIDE_PADDING, calc((100cqw - $CARD_CONTENT_WIDTH) / 2)) 2.4em;
+  font-size: $CARD_FONT_SIZE;
+  line-height: 1.25;
+  overflow: hidden;
+
+  [data-challenge] > & {
+    @include textOnFilledFrame;
+  }
+}
+
+.leadIn {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blert-font-color-secondary);
+}
+
+$BIG_COUNT_MAX_FONT_SIZE: 8.4em;
+// The width of an average character of the count as a fraction of its font size.
+$BIG_COUNT_CHARACTER_WIDTH: 0.58;
+
+// Sizes a `Count` to span the card's content.
+.bigCount {
+  display: block;
+  font-size: min(
+    $BIG_COUNT_MAX_FONT_SIZE,
+    calc($CARD_CONTENT_WIDTH / (var(--characters) * $BIG_COUNT_CHARACTER_WIDTH))
+  );
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.countUnit {
+  margin: 0;
+  font-size: 2em;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.closingLine {
+  margin: auto 0 0;
+  font-size: 0.95em;
+  font-weight: 500;
+  color: var(--blert-font-color-secondary);
+}
+
+.entrance {
+  transition: $TICK cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transition-property: opacity, translate;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.notEntered {
+  opacity: 0;
+  translate: 0 1.2em;
+}

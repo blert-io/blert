@@ -1631,3 +1631,26 @@ export function isMokhaiotlStage(stage: Stage): stage is MokhaiotlStage {
     stage >= Stage.MOKHAIOTL_DELVE_1 && stage <= Stage.MOKHAIOTL_DELVE_8PLUS
   );
 }
+
+/**
+ * Returns the maximum party size that Blert records for a given challenge type.
+ */
+export function maxPartySize(challenge: ChallengeType): number {
+  switch (challenge) {
+    case ChallengeType.TOB:
+      return 5;
+    case ChallengeType.TOA:
+    case ChallengeType.TFA:
+      return 8;
+    case ChallengeType.COLOSSEUM:
+    case ChallengeType.INFERNO:
+    case ChallengeType.MOKHAIOTL:
+      return 1;
+
+    case ChallengeType.COX:
+      // Only solo CMs are planned to be recorded, at least at first.
+      return 1;
+  }
+  const _exhaustive: never = challenge;
+  return 1;
+}

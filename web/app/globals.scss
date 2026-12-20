@@ -465,10 +465,13 @@ button {
 //
 //   - `--challenge-color-text` for text, icons, and borders.
 //   - `--challenge-color` / `--challenge-color-end` for fills and gradients.
+//   - `--challenge-fill-text` for text drawn on such a fill.
 //
 [data-challenge],
 [data-scale] {
   --challenge-color-text: var(--challenge-color);
+  --challenge-fill-text-base: 17, 18, 33;
+  --challenge-fill-text: rgb(var(--challenge-fill-text-base));
 }
 
 [data-challenge='tob'] {

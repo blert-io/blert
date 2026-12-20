@@ -1,0 +1,155 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+
+import Button from '@/components/button';
+import { isEditableTarget } from '@/utils/dom';
+import { TICK_MS } from '@/utils/tick';
+
+import { CardDefinition, frameChallenge } from './card';
+import {
+  advanceTick,
+  goToCard,
+  move,
+  NOT_STARTED,
+  playedFraction,
+} from './playback';
+
+import styles from './story.module.scss';
+
+const BACK_TAP_FRACTION = 0.3;
+
+function TapHint({ children }: { children: string }) {
+  return (
+    <p className={styles.tapHint}>
+      <span className={styles.touchHint}>Tap to {children}</span>
+      <span className={styles.pointerHint}>Click or press → to {children}</span>
+    </p>
+  );
+}
+
+export function Story<Summary>({
+  summary,
+  deck,
+  year,
+}: {
+  summary: Summary;
+  deck: CardDefinition<Summary>[];
+  year: number;
+}) {
+  const [playback, setPlayback] = useState(NOT_STARTED);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) {
+      return;
+    }
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        setPlayback((current) => advanceTick(current, deck));
+      }
+    }, TICK_MS);
+    return () => clearInterval(interval);
+  }, [paused, deck]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+
+      const target =
+        e.target instanceof Element ? e.target : document.activeElement;
+      if (isEditableTarget(target)) {
+        return;
+      }
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setPlayback((current) => move(current, deck, -1, paused));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setPlayback((current) => move(current, deck, 1, paused));
+      } else if (e.key === ' ') {
+        if (
+          target !== null &&
+          target.closest('button, a, summary, [role="button"]') !== null
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setPaused((current) => !current);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [deck, paused]);
+
+  const handleTap = (e: React.MouseEvent<HTMLDivElement>) => {
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    const direction = e.clientX - left < width * BACK_TAP_FRACTION ? -1 : 1;
+    setPlayback((current) => move(current, deck, direction, paused));
+  };
+
+  const card = deck[playback.cardIndex];
+  const lastCardIndex = deck.length - 1;
+  const inFinalState = playback.tick >= card.finalStateTick;
+
+  return (
+    <div className={`${styles.story} ${paused ? styles.paused : ''}`}>
+      <div
+        className={`${styles.cardFrame} ${playback.entrancesSkipped ? styles.entrancesSkipped : ''}`}
+        data-challenge={frameChallenge(card, summary)}
+      >
+        <card.Component
+          key={playback.cardIndex}
+          summary={summary}
+          tick={playback.tick}
+        />
+        {inFinalState && !playback.started && <TapHint>begin</TapHint>}
+        {inFinalState &&
+          playback.started &&
+          playback.cardIndex === lastCardIndex && <TapHint>replay</TapHint>}
+        <div className={styles.tapSurface} onClick={handleTap} />
+        <header className={styles.header}>
+          <div className={styles.progress}>
+            {deck.map(({ name, durationTicks }, cardIndex) => (
+              <button
+                key={cardIndex}
+                type="button"
+                className={styles.progressSegment}
+                aria-label={`Go to ${name}`}
+                aria-current={cardIndex === playback.cardIndex}
+                onClick={() => setPlayback(goToCard(cardIndex, deck, paused))}
+              >
+                <span
+                  className={styles.progressFill}
+                  style={{
+                    transform: `scaleX(${playedFraction(playback, cardIndex, durationTicks)})`,
+                  }}
+                />
+              </button>
+            ))}
+          </div>
+          <div className={styles.titleBar}>
+            <strong>Blert Charted {year}</strong>
+            <Button
+              className={styles.pauseButton}
+              icon
+              subtle
+              aria-pressed={paused}
+              onClick={() => setPaused(!paused)}
+            >
+              <i
+                className={paused ? 'fas fa-play' : 'fas fa-pause'}
+                aria-hidden="true"
+              />
+              <span className="sr-only">Pause</span>
+            </Button>
+          </div>
+        </header>
+      </div>
+    </div>
+  );
+}

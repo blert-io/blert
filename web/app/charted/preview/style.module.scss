@@ -1,0 +1,100 @@
+@use '@/mixins.scss' as *;
+@use '@/charted/card-frame.scss' as *;
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100dvh - var(--email-banner-height, 0px));
+
+  @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
+    height: calc(100dvh - $TOPBAR_HEIGHT - var(--email-banner-height, 0px));
+  }
+}
+
+.toolbar {
+  display: flex;
+  gap: 8px 16px;
+  padding: 8px 12px;
+}
+
+.cardPreview {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  gap: 24px;
+  min-height: 0;
+  padding: 12px;
+
+  @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+}
+
+.cardControls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 360px;
+  max-width: 100%;
+}
+
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+
+  input {
+    flex: 1;
+  }
+}
+
+.summaryFields {
+  flex: 1;
+  min-height: 160px;
+  padding: 8px;
+  border: 1px solid var(--blert-divider-color);
+  border-radius: var(--blert-radius);
+  background: var(--blert-surface-dark);
+  color: var(--blert-font-color-primary);
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 0.8rem;
+  resize: none;
+
+  &.invalid {
+    border-color: var(--blert-red);
+  }
+}
+
+.cardFrames {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+
+  &.everyFill {
+    flex: 1;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 16px;
+    overflow-y: auto;
+
+    .cardFrame {
+      width: 280px;
+      height: auto;
+    }
+  }
+}
+
+.cardFrame {
+  @include cardFrame;
+  height: 100%;
+  max-width: 100%;
+
+  @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
+    flex: none;
+    width: 100%;
+    height: auto;
+  }
+}

@@ -1,0 +1,114 @@
+@use 'sass:math';
+@use '@/charted/units.scss' as *;
+
+section.cover {
+  padding-top: 4em;
+}
+
+.year {
+  display: block;
+
+  // The artwork is 17 pixels wide, so one of its pixels is 0.85em.
+  width: 14.5em;
+  height: auto;
+  margin: 0.6em 0 0;
+
+  // Digits 1 and 2 are the "20" and digits 3 and 4 the current year.
+  // The SVG loader prefixes the artwork's class names with its file name.
+  [class*='fill'][class*='digit-1'],
+  [class*='fill'][class*='digit-2'],
+  [class*='line'][class*='digit-3'],
+  [class*='line'][class*='digit-4'] {
+    color: var(--blert-font-color-primary);
+  }
+
+  [class*='line'][class*='digit-1'],
+  [class*='line'][class*='digit-2'],
+  [class*='fill'][class*='digit-3'],
+  [class*='fill'][class*='digit-4'] {
+    color: var(--blert-purple);
+  }
+}
+
+.title {
+  margin: 0.2em 0 0;
+  font-size: 4.2em;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--blert-purple);
+}
+
+$RIBBON_TILT: 8deg;
+
+.ribbons {
+  position: absolute;
+  left: -15%;
+  right: -15%;
+  // The tilt lifts a ribbon this far above its middle at the card's right edge.
+  bottom: calc(-20cqw * math.tan($RIBBON_TILT));
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  rotate: -$RIBBON_TILT;
+}
+
+.ribbon {
+  overflow: hidden;
+  padding: 0.35em 0;
+  background: var(--challenge-color);
+  color: var(--challenge-fill-text);
+  font-size: 1.25em;
+  font-weight: 800;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: $TICK cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transition-property: opacity, translate;
+
+  &.notEntered {
+    opacity: 0;
+    translate: -30% 0;
+  }
+
+  &:nth-child(even) {
+    &.notEntered {
+      translate: 30% 0;
+    }
+
+    .ribbonNames {
+      animation-direction: reverse;
+    }
+  }
+}
+
+.ribbonNames {
+  display: flex;
+  width: max-content;
+  animation: ribbonScroll 60s linear infinite;
+  animation-play-state: var(--charted-loop-play-state, running);
+
+  span {
+    display: flex;
+    align-items: center;
+  }
+
+  img {
+    height: 1.2em;
+    margin: 0 0.8em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon {
+    transition: none;
+  }
+
+  .ribbonNames {
+    animation: none;
+  }
+}
+
+@keyframes ribbonScroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
