@@ -1507,6 +1507,21 @@ export const TFA_ROWS: Stage[][] = [
   [Stage.TFA_OCELLUS],
 ];
 
+/**
+ * Encodes a list of bosses found in a raid to the stored `route` format.
+ *
+ * If the list does not include either boss in a row with a choice, the output
+ * is indistinguishable from having chosen the left side boss. The `route` must
+ * be combined with the last stage that the raid reached to be meaningful.
+ */
+export function encodeTfaRoute(bosses: TfaStage[]): number {
+  return TFA_ROWS.filter((row) => row.length === 2).reduce(
+    (route, [, right], choice) =>
+      bosses.includes(right as TfaStage) ? route | (1 << choice) : route,
+    0,
+  );
+}
+
 export type ColosseumStage =
   | Stage.COLOSSEUM_WAVE_1
   | Stage.COLOSSEUM_WAVE_2

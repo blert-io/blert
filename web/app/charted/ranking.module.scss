@@ -25,13 +25,36 @@ $RANK_STAGGER: 0.25;
 .entry {
   display: grid;
   grid-template-columns: 1fr auto;
-  align-items: baseline;
+  align-items: center;
   gap: 0.35em 1em;
   font-weight: 700;
 
   strong {
     font-weight: 800;
     font-variant-numeric: tabular-nums;
+  }
+}
+
+$IMAGE_SIZE: 2em;
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+
+  .illustrated & {
+    min-height: $IMAGE_SIZE;
+  }
+}
+
+.image {
+  position: relative;
+  flex: none;
+  width: $IMAGE_SIZE;
+  height: $IMAGE_SIZE;
+
+  img {
+    object-fit: contain;
   }
 }
 

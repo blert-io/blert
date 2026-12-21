@@ -1,0 +1,301 @@
+@use 'sass:math';
+@use '@/charted/units.scss' as *;
+
+.archiveRoute {
+  justify-content: space-between;
+  background:
+    radial-gradient(
+      ellipse 95% 55% at 50% 48%,
+      color-mix(in srgb, var(--blert-purple) 6%, transparent),
+      transparent 72%
+    ),
+    var(--blert-surface-darker);
+}
+
+.headline {
+  margin: 0 -0.5em;
+  font-size: 1.4em;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+
+  strong {
+    color: var(--blert-purple);
+  }
+}
+
+// Positions on the hub are in pixels of hub.webp, which has these dimensions.
+$HUB_IMAGE_WIDTH: 1500;
+$HUB_IMAGE_HEIGHT: 2400;
+
+@function hubXToPercent($x) {
+  @return math.percentage(math.div($x, $HUB_IMAGE_WIDTH));
+}
+
+@function hubYToPercent($y) {
+  @return math.percentage(math.div($y, $HUB_IMAGE_HEIGHT));
+}
+
+$HUB_WIDTH: $CARD_WIDTH_IN_EM * 1em;
+
+.hub {
+  --side-fade: clamp(0em, (100cqw - #{$HUB_WIDTH}) * 4, 2em);
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: $HUB_WIDTH;
+  aspect-ratio: math.div($HUB_IMAGE_WIDTH, $HUB_IMAGE_HEIGHT);
+  // Overlap the image's transparent top and bottom with the rest of the card.
+  margin: -4.5em 0 -4.7em;
+}
+
+.room {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--side-fade),
+    #000 calc(100% - var(--side-fade)),
+    transparent
+  );
+}
+
+.choice {
+  position: absolute;
+  inset-inline: 0;
+}
+
+@mixin corridors($top, $bottom, $left-door, $right-door) {
+  --left-door: #{hubXToPercent($left-door)};
+  --right-door: #{hubXToPercent($right-door)};
+  top: hubYToPercent($top);
+  height: hubYToPercent($bottom - $top);
+}
+
+.firstChoice {
+  @include corridors(1463, 1617, 272, 1186);
+}
+
+.secondChoice {
+  @include corridors(1082, 1223, 292, 1168);
+}
+
+.thirdChoice {
+  @include corridors(731, 862, 310, 1152);
+}
+
+.bossImage {
+  position: relative;
+  flex: none;
+  width: 2em;
+  height: 3em;
+
+  img {
+    object-fit: contain;
+  }
+}
+
+$FAVORITE_BAR_WIDTH: 0.36em;
+
+.door {
+  --band-direction: to right;
+  --band-edge: color-mix(in srgb, var(--blert-purple) 25%, transparent);
+  --band-door: color-mix(in srgb, var(--blert-purple) 35%, transparent);
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(
+    var(--band-direction),
+    transparent,
+    var(--band-edge) var(--side-fade),
+    var(--band-door)
+  );
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    width: 0.2em;
+    background: var(--blert-purple);
+  }
+
+  &.left {
+    left: 0;
+    width: var(--left-door);
+    padding-right: $FAVORITE_BAR_WIDTH;
+
+    &::after {
+      right: 0;
+    }
+  }
+
+  &.right {
+    --band-direction: to left;
+    left: var(--right-door);
+    right: 0;
+    flex-direction: row-reverse;
+    padding-left: $FAVORITE_BAR_WIDTH;
+
+    &::after {
+      left: 0;
+    }
+  }
+
+  &.favorite {
+    --band-edge: color-mix(in srgb, var(--blert-purple) 40%, transparent);
+    --band-door: color-mix(in srgb, var(--blert-purple) 65%, transparent);
+
+    &::after {
+      width: $FAVORITE_BAR_WIDTH;
+      border-radius: calc($FAVORITE_BAR_WIDTH / 2);
+      background: #fff;
+      box-shadow: 0 0 0.9em var(--blert-purple);
+    }
+  }
+}
+
+// Space for the percentage between the image and bar of the narrowest door.
+$PERCENT_WIDTH: 2.1em;
+$PERCENT_CHARACTER_WIDTH: 0.5625;
+
+.percent {
+  flex: 1;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: var(--font-runescape), sans-serif;
+  font-size: min(
+    1.5em,
+    calc($PERCENT_WIDTH / (var(--characters) * $PERCENT_CHARACTER_WIDTH))
+  );
+  font-weight: 400;
+  line-height: 1;
+  text-align: center;
+  text-shadow: 0.06em 0.06em 0 rgba(0, 0, 0, 0.7);
+
+  .favorite & {
+    color: #fff;
+  }
+}
+
+.bossLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-shadow: 0 0 0.3em var(--blert-surface-darker);
+
+  .door & {
+    position: absolute;
+    top: calc(100% + 0.4em);
+  }
+
+  .left & {
+    left: $CARD_SIDE_PADDING;
+    align-items: flex-start;
+  }
+
+  .right & {
+    right: $CARD_SIDE_PADDING;
+    align-items: flex-end;
+  }
+}
+
+.name {
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+.wipes {
+  color: var(--blert-red);
+  font-size: 0.76em;
+  font-weight: 600;
+}
+
+$HUB_CENTER: hubXToPercent(735);
+$HUB_CENTER_WIDTH: 12em;
+
+.guardian,
+.ocellus {
+  position: absolute;
+  left: $HUB_CENTER;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: $HUB_CENTER_WIDTH;
+  margin-left: calc($HUB_CENTER_WIDTH / -2);
+}
+
+.guardian {
+  top: hubYToPercent(1040);
+  gap: 0.4em;
+
+  .bossImage {
+    width: 2.4em;
+    height: 3.25em;
+  }
+
+  .bossLabel {
+    padding: 0.25em 0.6em;
+    border-radius: 0.3em;
+    background: color-mix(
+      in srgb,
+      var(--blert-surface-darker) 85%,
+      transparent
+    );
+  }
+}
+
+$GATE_WIDTH: 3.82em;
+
+.ocellus {
+  bottom: hubYToPercent($HUB_IMAGE_HEIGHT - 528);
+  gap: 0.15em;
+
+  // Tint the gate behind the boss.
+  &::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: calc(50% - $GATE_WIDTH / 2);
+    width: $GATE_WIDTH;
+    height: 2.98em;
+    background: color-mix(in srgb, var(--blert-purple) 40%, transparent);
+  }
+
+  .bossImage {
+    width: 2.4em;
+    height: 3.2em;
+  }
+}
+
+.legend {
+  display: flex;
+  justify-content: center;
+  gap: 1.6em;
+  margin: 0;
+  color: var(--blert-font-color-secondary);
+  font-size: 0.76em;
+  font-weight: 600;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  i {
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 0.2em;
+  }
+}
+
+.legendDoor i {
+  background: var(--blert-purple);
+}
+
+.legendWipes i {
+  background: var(--blert-red);
+}

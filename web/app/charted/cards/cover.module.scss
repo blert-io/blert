@@ -91,7 +91,9 @@ $RIBBON_TILT: 8deg;
     align-items: center;
   }
 
-  img {
+  .item {
+    position: relative;
+    width: 1.35em;
     height: 1.2em;
     margin: 0 0.8em;
   }

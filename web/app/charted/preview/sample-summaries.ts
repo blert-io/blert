@@ -1,8 +1,8 @@
-import { ChallengeMode, ChallengeType } from '@blert/common';
+import { ChallengeMode, ChallengeType, Stage } from '@blert/common';
 
-import { PlayerYearSummary } from '../data';
+import { Player2026Summary } from '../2026/data';
 
-export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
+export const SAMPLE_SUMMARIES: Player2026Summary[] = [
   {
     username: 'Raider',
     year: 2026,
@@ -15,15 +15,28 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 812, wipes: 268, resets: 143 },
           totalChallengeTicks: 1_589_900,
         },
+        countByScale: [
+          { scale: 1, count: 14 },
+          { scale: 2, count: 96 },
+          { scale: 3, count: 487 },
+          { scale: 4, count: 402 },
+          { scale: 5, count: 224 },
+        ],
       },
       {
         type: ChallengeType.TFA,
         mode: ChallengeMode.TFA_NORMAL,
         stats: {
           count: 205,
-          outcomes: { completions: 131, wipes: 49, resets: 25 },
+          outcomes: { completions: 98, wipes: 82, resets: 25 },
           totalChallengeTicks: 430_500,
         },
+        countByScale: [
+          { scale: 2, count: 18 },
+          { scale: 3, count: 77 },
+          { scale: 4, count: 64 },
+          { scale: 5, count: 46 },
+        ],
       },
       {
         type: ChallengeType.TOB,
@@ -33,6 +46,11 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 94, wipes: 62, resets: 27 },
           totalChallengeTicks: 292_800,
         },
+        countByScale: [
+          { scale: 3, count: 21 },
+          { scale: 4, count: 58 },
+          { scale: 5, count: 104 },
+        ],
       },
       {
         type: ChallengeType.COLOSSEUM,
@@ -42,6 +60,7 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 38, wipes: 71, resets: 12 },
           totalChallengeTicks: 157_300,
         },
+        countByScale: [{ scale: 1, count: 121 }],
       },
       {
         type: ChallengeType.INFERNO,
@@ -51,6 +70,7 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 3, wipes: 55, resets: 6 },
           totalChallengeTicks: 121_600,
         },
+        countByScale: [{ scale: 1, count: 64 }],
       },
       {
         type: ChallengeType.MOKHAIOTL,
@@ -60,15 +80,83 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 17, wipes: 22, resets: 6 },
           totalChallengeTicks: 38_250,
         },
+        countByScale: [{ scale: 1, count: 45 }],
       },
     ],
     challengeTotals: {
       count: 1841,
-      outcomes: { completions: 1095, wipes: 527, resets: 219 },
+      outcomes: { completions: 1062, wipes: 560, resets: 219 },
       totalChallengeTicks: 2_630_350,
     },
     challengeCountPercentile: 97.4,
     firstRecordedAt: '2024-03-02T19:00:00Z',
+    totalDeaths: 745,
+    deathsByStage: [
+      { stage: Stage.TOB_VERZIK, count: 148 },
+      { stage: Stage.TOB_SOTETSEG, count: 96 },
+      { stage: Stage.TOB_BLOAT, count: 71 },
+      { stage: Stage.TOB_NYLOCAS, count: 58 },
+      { stage: Stage.TFA_MOIA, count: 57 },
+      { stage: Stage.TFA_OCELLUS, count: 44 },
+      { stage: Stage.TOB_XARPUS, count: 39 },
+      { stage: Stage.COLOSSEUM_WAVE_12, count: 38 },
+      { stage: Stage.TOB_MAIDEN, count: 27 },
+      { stage: Stage.INFERNO_WAVE_63, count: 20 },
+      { stage: Stage.TFA_XARTH, count: 19 },
+      { stage: Stage.COLOSSEUM_WAVE_10, count: 18 },
+      { stage: Stage.COLOSSEUM_WAVE_7, count: 15 },
+      { stage: Stage.INFERNO_WAVE_68, count: 14 },
+      { stage: Stage.MOKHAIOTL_DELVE_8PLUS, count: 13 },
+      { stage: Stage.INFERNO_WAVE_67, count: 12 },
+      { stage: Stage.INFERNO_WAVE_69, count: 9 },
+      { stage: Stage.TFA_EZEKIEL, count: 9 },
+      { stage: Stage.TFA_BORK, count: 8 },
+      { stage: Stage.TFA_DAGONHAI, count: 8 },
+      { stage: Stage.TFA_GUARDIAN, count: 7 },
+      { stage: Stage.TFA_DREADNOTH, count: 6 },
+      { stage: Stage.MOKHAIOTL_DELVE_7, count: 5 },
+      { stage: Stage.MOKHAIOTL_DELVE_6, count: 4 },
+    ],
+    archive: {
+      firstRecordedAt: '2026-10-22T19:00:00Z',
+      challengesSinceFirstRaid: 250,
+      bosses: {
+        [Stage.TFA_GUARDIAN]: { attempts: 205, wipes: 3 },
+        [Stage.TFA_EZEKIEL]: { attempts: 132, wipes: 4 },
+        [Stage.TFA_BORK]: { attempts: 62, wipes: 5 },
+        [Stage.TFA_MOIA]: { attempts: 136, wipes: 48 },
+        [Stage.TFA_DREADNOTH]: { attempts: 43, wipes: 3 },
+        [Stage.TFA_DAGONHAI]: { attempts: 42, wipes: 3 },
+        [Stage.TFA_XARTH]: { attempts: 81, wipes: 4 },
+        [Stage.TFA_OCELLUS]: { attempts: 112, wipes: 12 },
+      },
+      progression: {
+        scale: 3,
+        personalBests: [
+          { recordedAt: '2026-10-22T21:00:00Z', ticks: 2187 },
+          { recordedAt: '2026-10-24T20:00:00Z', ticks: 2043 },
+          { recordedAt: '2026-10-27T22:00:00Z', ticks: 1958 },
+          { recordedAt: '2026-10-31T19:00:00Z', ticks: 1876 },
+          { recordedAt: '2026-11-04T21:00:00Z', ticks: 1803 },
+          { recordedAt: '2026-11-09T20:00:00Z', ticks: 1742 },
+          { recordedAt: '2026-11-15T22:00:00Z', ticks: 1688 },
+          { recordedAt: '2026-11-22T19:00:00Z', ticks: 1637 },
+          { recordedAt: '2026-12-03T21:00:00Z', ticks: 1596 },
+          { recordedAt: '2026-12-12T20:00:00Z', ticks: 1561 },
+        ],
+        weeklyMedians: [
+          { weekStart: '2026-10-19T00:00:00Z', ticks: 2196 },
+          { weekStart: '2026-10-26T00:00:00Z', ticks: 1994 },
+          { weekStart: '2026-11-02T00:00:00Z', ticks: 1902 },
+          { weekStart: '2026-11-09T00:00:00Z', ticks: 1761 },
+          { weekStart: '2026-11-16T00:00:00Z', ticks: 1696 },
+          { weekStart: '2026-11-23T00:00:00Z', ticks: 1675 },
+          { weekStart: '2026-11-30T00:00:00Z', ticks: 1671 },
+          { weekStart: '2026-12-07T00:00:00Z', ticks: 1687 },
+          { weekStart: '2026-12-14T00:00:00Z', ticks: 1664 },
+        ],
+      },
+    },
   },
   {
     username: 'Soloer',
@@ -82,6 +170,7 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 1240, wipes: 823, resets: 1758 },
           totalChallengeTicks: 3_784_200,
         },
+        countByScale: [{ scale: 1, count: 3821 }],
       },
       {
         type: ChallengeType.MOKHAIOTL,
@@ -91,6 +180,7 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 452, wipes: 247, resets: 124 },
           totalChallengeTicks: 987_600,
         },
+        countByScale: [{ scale: 1, count: 823 }],
       },
       {
         type: ChallengeType.INFERNO,
@@ -100,6 +190,7 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 64, wipes: 32, resets: 28 },
           totalChallengeTicks: 421_600,
         },
+        countByScale: [{ scale: 1, count: 124 }],
       },
     ],
     challengeTotals: {
@@ -109,6 +200,22 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
     },
     challengeCountPercentile: 99.6,
     firstRecordedAt: '2025-01-18T02:00:00Z',
+    totalDeaths: 1102,
+    deathsByStage: [
+      { stage: Stage.COLOSSEUM_WAVE_12, count: 301 },
+      { stage: Stage.COLOSSEUM_WAVE_10, count: 142 },
+      { stage: Stage.MOKHAIOTL_DELVE_8PLUS, count: 139 },
+      { stage: Stage.COLOSSEUM_WAVE_11, count: 118 },
+      { stage: Stage.COLOSSEUM_WAVE_9, count: 97 },
+      { stage: Stage.COLOSSEUM_WAVE_7, count: 88 },
+      { stage: Stage.COLOSSEUM_WAVE_8, count: 77 },
+      { stage: Stage.MOKHAIOTL_DELVE_8, count: 61 },
+      { stage: Stage.MOKHAIOTL_DELVE_7, count: 47 },
+      { stage: Stage.INFERNO_WAVE_69, count: 14 },
+      { stage: Stage.INFERNO_WAVE_68, count: 10 },
+      { stage: Stage.INFERNO_WAVE_66, count: 8 },
+    ],
+    archive: null,
   },
   {
     username: 'TobDataEgirl',
@@ -122,6 +229,7 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 19, wipes: 6, resets: 2 },
           totalChallengeTicks: 37_800,
         },
+        countByScale: [{ scale: 3, count: 27 }],
       },
     ],
     challengeTotals: {
@@ -131,6 +239,15 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
     },
     challengeCountPercentile: 31,
     firstRecordedAt: '2026-09-12T20:00:00Z',
+    totalDeaths: 7,
+    deathsByStage: [
+      { stage: Stage.TOB_VERZIK, count: 2 },
+      { stage: Stage.TOB_SOTETSEG, count: 2 },
+      { stage: Stage.TOB_BLOAT, count: 1 },
+      { stage: Stage.TOB_NYLOCAS, count: 1 },
+      { stage: Stage.TOB_XARPUS, count: 1 },
+    ],
+    archive: null,
   },
   {
     username: 'Static Hands',
@@ -144,6 +261,11 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
           outcomes: { completions: 960, wipes: 435, resets: 755 },
           totalChallengeTicks: 1_655_600,
         },
+        countByScale: [
+          { scale: 3, count: 22 },
+          { scale: 4, count: 97 },
+          { scale: 5, count: 2031 },
+        ],
       },
     ],
     challengeTotals: {
@@ -153,5 +275,15 @@ export const SAMPLE_SUMMARIES: PlayerYearSummary[] = [
     },
     challengeCountPercentile: 98.2,
     firstRecordedAt: '2024-06-10T17:00:00Z',
+    totalDeaths: 1515,
+    deathsByStage: [
+      { stage: Stage.TOB_MAIDEN, count: 729 },
+      { stage: Stage.TOB_BLOAT, count: 656 },
+      { stage: Stage.TOB_SOTETSEG, count: 44 },
+      { stage: Stage.TOB_NYLOCAS, count: 34 },
+      { stage: Stage.TOB_VERZIK, count: 31 },
+      { stage: Stage.TOB_XARPUS, count: 21 },
+    ],
+    archive: null,
   },
 ];

@@ -13,3 +13,43 @@
   font-weight: 500;
   color: var(--blert-font-color-secondary);
 }
+
+.raidScales {
+  margin-top: auto;
+}
+
+.scaleBar {
+  display: flex;
+  gap: 0.14em;
+  margin-top: 0.7em;
+}
+
+.scale {
+  flex-basis: 0;
+  height: 1.7em;
+  border-radius: 0.16em;
+  background: var(--challenge-color);
+}
+
+.scaleLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1.2em;
+  margin-top: 0.8em;
+  color: var(--blert-font-color-secondary);
+  font-size: 0.8em;
+  font-weight: 600;
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  i {
+    width: 0.8em;
+    height: 0.8em;
+    border-radius: 0.2em;
+    background: var(--challenge-color);
+  }
+}

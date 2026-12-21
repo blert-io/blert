@@ -4,8 +4,12 @@ import { TICK_MS } from '@/utils/tick';
 
 const COUNT_TICKS = 3;
 
-function countAtTick(total: number, tick: number, startTick: number): number {
-  const progress = (tick - startTick) / COUNT_TICKS;
+function countAfterTick(
+  total: number,
+  tick: number,
+  startTick: number,
+): number {
+  const progress = (tick + 1 - startTick) / COUNT_TICKS;
   const clamped = Math.min(Math.max(progress, 0), 1);
   return Math.round(total * (1 - (1 - clamped) ** 2));
 }
@@ -55,7 +59,7 @@ export function Count({
   startTick: number;
   className?: string;
 }) {
-  const shown = useGlidingValue(countAtTick(total, tick, startTick), tick);
+  const shown = useGlidingValue(countAfterTick(total, tick, startTick), tick);
 
   return (
     <span

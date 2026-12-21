@@ -216,6 +216,7 @@ export {
   type TfaStage,
   type ToaStage,
   type TobStage,
+  encodeTfaRoute,
   isColosseumStage,
   isCoxStage,
   isInfernoStage,

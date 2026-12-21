@@ -1,6 +1,6 @@
 import { ChallengeType, maxPartySize } from '@blert/common';
 
-import { challengeSlug } from '@/utils/challenge';
+import { challengeSlug, scaleNameAndColor } from '@/utils/challenge';
 
 import { CardDefinition, CardProps, entranceClass } from '../card';
 import { PlayerYearSummary } from '../data';
@@ -59,8 +59,9 @@ function shareLine(
     return 'Other content exists, as you are aware.';
   }
 
-  // TODO(frolv): Also check if they only soloed raids
-  if (challenges.every((c) => maxPartySize(c.type) === 1)) {
+  if (
+    challenges.every((c) => c.countByScale.every(({ scale }) => scale === 1))
+  ) {
     return "Unfortunately, you can't blame anyone else.";
   }
 
@@ -79,12 +80,79 @@ function shareLine(
     return "You'll run anything that can kill you.";
   }
 
-  return `${Math.round(top.share * 100)}% of everything you recorded.`;
+  return `was ${Math.round(top.share * 100)}% of everything you recorded.`;
 }
 
 const RANKING_ENTRANCE_TICK = 4;
 
 const DETAILED_RANKING_LIMIT = 3;
+
+const RAID_SCALES_ENTRANCE_TICK = 7;
+
+type ScaleCount = RankedChallenge['countByScale'][number];
+
+function raidsByScale(challenges: RankedChallenge[]): ScaleCount[] {
+  const counts = new Map<number, number>();
+  for (const { type, countByScale } of challenges) {
+    if (maxPartySize(type) === 1) {
+      continue;
+    }
+    for (const { scale, count } of countByScale) {
+      counts.set(scale, (counts.get(scale) ?? 0) + count);
+    }
+  }
+  return Array.from(counts, ([scale, count]) => ({ scale, count })).sort(
+    (a, b) => a.scale - b.scale,
+  );
+}
+
+function RaidScales({
+  challenges,
+  tick,
+}: {
+  challenges: RankedChallenge[];
+  tick: number;
+}) {
+  const scales = raidsByScale(challenges);
+  if (scales.length === 0) {
+    return null;
+  }
+
+  const favorite = scales.reduce((mostPlayed, scale) =>
+    scale.count > mostPlayed.count ? scale : mostPlayed,
+  );
+  const [favoriteName] = scaleNameAndColor(favorite.scale);
+  const raidCount = scales.reduce((total, { count }) => total + count, 0);
+  const favoritePercent = Math.floor((favorite.count * 100) / raidCount);
+
+  return (
+    <div
+      className={`${styles.raidScales} ${entranceClass(tick, RAID_SCALES_ENTRANCE_TICK)}`}
+    >
+      <p className={cardStyles.leadIn}>
+        Favorite scale: {favoriteName} ({favoritePercent}%)
+      </p>
+      <div className={styles.scaleBar}>
+        {scales.map(({ scale, count }) => (
+          <span
+            key={scale}
+            className={styles.scale}
+            data-scale={scale}
+            style={{ flexGrow: count }}
+          />
+        ))}
+      </div>
+      <div className={styles.scaleLegend}>
+        {scales.map(({ scale }) => (
+          <span key={scale} data-scale={scale}>
+            <i />
+            {scaleNameAndColor(scale)[0]}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function Challenges({ summary, tick }: CardProps<ChallengesSummary>) {
   const total = summary.challengeTotals.count;
@@ -137,6 +205,7 @@ function Challenges({ summary, tick }: CardProps<ChallengesSummary>) {
         tick={tick}
         entranceTick={RANKING_ENTRANCE_TICK}
       />
+      <RaidScales challenges={challenges} tick={tick} />
     </section>
   );
 }
@@ -144,7 +213,7 @@ function Challenges({ summary, tick }: CardProps<ChallengesSummary>) {
 export const CHALLENGES_DEFINITION: CardDefinition<ChallengesSummary> = {
   name: 'Challenges',
   summaryFields: SUMMARY_FIELDS,
-  finalStateTick: 7,
-  durationTicks: 13,
+  finalStateTick: 8,
+  durationTicks: 14,
   Component: Challenges,
 };

@@ -13,6 +13,10 @@
   }
 }
 
+@mixin tintedCard($color) {
+  background: color-mix(in srgb, $color 9%, transparent);
+}
+
 // Gives the site's text tokens values that read on a filled frame.
 @mixin textOnFilledFrame {
   --blert-font-color-primary-base: var(--challenge-fill-text-base);

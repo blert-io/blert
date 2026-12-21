@@ -4,6 +4,12 @@ import {
   ChallengeMode,
   ChallengeStatus,
   ChallengeType,
+  isColosseumStage,
+  isCoxStage,
+  isInfernoStage,
+  isMokhaiotlStage,
+  isToaStage,
+  NpcId,
   SplitType,
   Stage,
   stageName,
@@ -145,6 +151,97 @@ export function stageTerm(type: ChallengeType, plural: boolean = false) {
     return plural ? 'Delves' : 'Delve';
   }
   return plural ? 'Rooms' : 'Room';
+}
+
+/** Returns the ID of the NPC that best represents a stage. */
+export function canonicalNpcForStage(stage: Stage): NpcId | null {
+  if (isColosseumStage(stage)) {
+    if (stage === Stage.COLOSSEUM_WAVE_12) {
+      return NpcId.SOL_HEREDIT;
+    }
+    if (stage >= Stage.COLOSSEUM_WAVE_8) {
+      return NpcId.MINOTAUR;
+    }
+    if (stage === Stage.COLOSSEUM_WAVE_7) {
+      return NpcId.SHOCKWAVE_COLOSSUS;
+    }
+    if (stage >= Stage.COLOSSEUM_WAVE_4) {
+      return NpcId.MANTICORE;
+    }
+    if (stage >= Stage.COLOSSEUM_WAVE_2) {
+      return NpcId.JAVELIN_COLOSSUS;
+    }
+    return NpcId.SERPENT_SHAMAN;
+  }
+
+  if (isInfernoStage(stage)) {
+    if (stage === Stage.INFERNO_WAVE_69) {
+      return NpcId.TZKAL_ZUK;
+    }
+    if (stage >= Stage.INFERNO_WAVE_67) {
+      return NpcId.JALTOK_JAD;
+    }
+    if (stage >= Stage.INFERNO_WAVE_35) {
+      return NpcId.JAL_ZEK;
+    }
+    if (stage >= Stage.INFERNO_WAVE_18) {
+      return NpcId.JAL_XIL;
+    }
+    if (stage >= Stage.INFERNO_WAVE_9) {
+      return NpcId.JAL_IMKOT;
+    }
+    if (stage >= Stage.INFERNO_WAVE_4) {
+      return NpcId.JAL_AK;
+    }
+    return NpcId.JAL_MEJRAH;
+  }
+
+  if (isMokhaiotlStage(stage)) {
+    return NpcId.MOKHAIOTL;
+  }
+
+  if (isCoxStage(stage) || isToaStage(stage)) {
+    // See you in 2027
+    return null;
+  }
+
+  switch (stage) {
+    case Stage.TOB_MAIDEN:
+      return NpcId.MAIDEN_REGULAR;
+    case Stage.TOB_BLOAT:
+      return NpcId.BLOAT_REGULAR;
+    case Stage.TOB_NYLOCAS:
+      return NpcId.NYLOCAS_VASILIAS_MELEE_REGULAR;
+    case Stage.TOB_SOTETSEG:
+      return NpcId.SOTETSEG_REGULAR;
+    case Stage.TOB_XARPUS:
+      return NpcId.XARPUS_REGULAR;
+    case Stage.TOB_VERZIK:
+      return NpcId.VERZIK_P3_REGULAR;
+
+    case Stage.TFA_GUARDIAN:
+      return NpcId.ARCHIVE_GUARDIAN;
+    case Stage.TFA_EZEKIEL:
+      return NpcId.EZEKIEL;
+    case Stage.TFA_BORK:
+      return NpcId.BORK;
+    case Stage.TFA_MOIA:
+      return NpcId.MOIA;
+    case Stage.TFA_DREADNOTH:
+      return NpcId.DREADNOTH;
+    case Stage.TFA_DAGONHAI:
+      return NpcId.DAGONHAI_ELDER;
+    case Stage.TFA_XARTH:
+      return NpcId.XARTH;
+    case Stage.TFA_OCELLUS:
+      return NpcId.OCELLUS_P3;
+
+    case Stage.UNKNOWN:
+      return null;
+  }
+
+  const _exhaustive: never = stage;
+  return null;
 }
 
 export function relevantTicks(
