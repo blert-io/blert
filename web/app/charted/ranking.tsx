@@ -1,4 +1,6 @@
 import type { ChallengeType, ChallengeMode } from '@blert/common';
+import Image from 'next/image';
+
 import { challengeSlug } from '@/utils/challenge';
 
 import { entranceClass } from './card';
@@ -11,6 +13,7 @@ export type RankedEntry = {
   challengeType: ChallengeType;
   challengeMode: ChallengeMode;
   details?: string;
+  imageUrl?: string;
 };
 
 /** Lists `entries` in order with bars sized relative to largest count. */
@@ -25,12 +28,18 @@ export function Ranking({
 }) {
   const largestCount = Math.max(...entries.map((entry) => entry.count));
   const detailed = entries.some((entry) => entry.details !== undefined);
+  const illustrated = entries.some((entry) => entry.imageUrl !== undefined);
   const entered = tick >= entranceTick;
 
   return (
-    <ol className={`${styles.ranking} ${detailed ? styles.detailed : ''}`}>
+    <ol
+      className={`${styles.ranking} ${detailed ? styles.detailed : ''} ${illustrated ? styles.illustrated : ''}`}
+    >
       {entries.map(
-        ({ name, count, challengeType, challengeMode, details }, rank) => (
+        (
+          { name, count, challengeType, challengeMode, details, imageUrl },
+          rank,
+        ) => (
           <li
             key={rank}
             className={`${styles.entry} ${entranceClass(tick, entranceTick)}`}
@@ -42,7 +51,14 @@ export function Ranking({
               } as React.CSSProperties
             }
           >
-            <span>{name}</span>
+            <span className={styles.name}>
+              {imageUrl !== undefined && (
+                <span className={styles.image}>
+                  <Image src={imageUrl} alt="" fill sizes="48px" />
+                </span>
+              )}
+              {name}
+            </span>
             <strong>{count.toLocaleString()}</strong>
             <span
               className={`${styles.bar} ${entered ? '' : styles.collapsed}`}

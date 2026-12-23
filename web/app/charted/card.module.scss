@@ -30,12 +30,16 @@ $BIG_COUNT_MAX_FONT_SIZE: 8.4em;
 // The width of an average character of the count as a fraction of its font size.
 $BIG_COUNT_CHARACTER_WIDTH: 0.58;
 
-// Sizes a `Count` to span the card's content.
+// Sizes a `Count` to span the card's content, leaving `--count-label-width`
+// for a label on the same line.
 .bigCount {
   display: block;
   font-size: min(
     $BIG_COUNT_MAX_FONT_SIZE,
-    calc($CARD_CONTENT_WIDTH / (var(--characters) * $BIG_COUNT_CHARACTER_WIDTH))
+    calc(
+      ($CARD_CONTENT_WIDTH - var(--count-label-width, 0em)) /
+        (var(--characters) * $BIG_COUNT_CHARACTER_WIDTH)
+    )
   );
   font-weight: 800;
   line-height: 0.95;

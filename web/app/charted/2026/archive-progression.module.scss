@@ -1,0 +1,134 @@
+@use '@/charted/units.scss' as *;
+
+.archiveProgression {
+  background:
+    radial-gradient(
+      ellipse 95% 55% at 50% 48%,
+      color-mix(in srgb, var(--challenge-color) 16%, transparent),
+      transparent 72%
+    ),
+    color-mix(in srgb, var(--challenge-color) 8%, transparent);
+}
+
+.heroDelta {
+  margin: 0.08em 0 0;
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: min(4.9em, calc($CARD_CONTENT_WIDTH / (var(--characters) * 0.6)));
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--challenge-color-text);
+}
+
+.measure {
+  margin: 0.35em 0 0;
+  font-size: 1.05em;
+  font-weight: 600;
+  color: var(--blert-font-color-secondary);
+}
+
+.chart {
+  flex: 1;
+  min-height: 15em;
+  display: flex;
+  flex-direction: column;
+  margin: 1.5em 0 0;
+  padding: 0.9em 0.9em 0.75em;
+  border-radius: 0.75em;
+  border: 1px solid color-mix(in srgb, var(--challenge-color) 24%, transparent);
+  background: color-mix(in srgb, var(--blert-surface-darker) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.chartLegend {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.1em;
+  padding: 0 0.3em 0.4em;
+  font-size: 0.76em;
+  font-weight: 600;
+  color: var(--blert-font-color-secondary);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+  }
+
+  i {
+    display: inline-block;
+    width: 1.25em;
+    height: 0;
+  }
+}
+
+.legendYou {
+  color: var(--blert-font-color-primary);
+
+  i {
+    border-top: 0.2em solid var(--challenge-color);
+  }
+}
+
+.legendMedian i {
+  border-top: 0.16em dashed
+    color-mix(in srgb, var(--blert-font-color-primary) 50%, transparent);
+}
+
+.chartPlot {
+  flex: 1;
+  min-height: 0;
+  padding: 0 1.4em;
+
+  :global(.recharts-surface) {
+    overflow: visible;
+  }
+
+  :global(.recharts-cartesian-axis-tick-value) {
+    font-family: var(--font-roboto-mono), monospace;
+    font-size: 0.76em;
+    font-weight: 600;
+  }
+}
+
+.firstPoint circle {
+  r: 0.26em;
+}
+
+.bestHalo circle {
+  r: 0.72em;
+}
+
+.bestPoint circle {
+  r: 0.38em;
+}
+
+.firstTime,
+.bestTime {
+  font-family: var(--font-roboto-mono), monospace;
+}
+
+.firstTime {
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.bestTime {
+  font-size: 1.05em;
+  font-weight: 700;
+}
+
+.medianChange {
+  margin: 1.4em 0 0;
+  font-size: 0.92em;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--blert-font-color-secondary);
+
+  strong {
+    font-family: var(--font-roboto-mono), monospace;
+    font-weight: 700;
+    color: var(--blert-font-color-primary);
+  }
+}

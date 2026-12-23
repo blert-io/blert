@@ -5,7 +5,10 @@ export function withIndefiniteArticle(phrase: string): string {
 }
 
 /** Formats a list of items as a comma-separated string. */
-export function oxford(items: string[]): string {
+export function oxford(
+  items: string[],
+  conjunction: 'and' | 'or' = 'and',
+): string {
   if (items.length === 0) {
     return '';
   }
@@ -13,7 +16,11 @@ export function oxford(items: string[]): string {
     return items[0];
   }
   if (items.length === 2) {
-    return items.join(' and ');
+    return items.join(` ${conjunction} `);
   }
-  return items.slice(0, -1).join(', ') + ', and ' + items[items.length - 1];
+  return (
+    items.slice(0, -1).join(', ') +
+    `, ${conjunction} ` +
+    items[items.length - 1]
+  );
 }

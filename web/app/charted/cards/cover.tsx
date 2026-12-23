@@ -1,4 +1,5 @@
 import { ChallengeMode, ChallengeType } from '@blert/common';
+import Image from 'next/image';
 
 import { challengeSlug } from '@/utils/challenge';
 import { getItemImageUrl } from '@/utils/item';
@@ -58,9 +59,6 @@ export const COVER_DEFINITION: Omit<
   durationTicks: RIBBON_CAPACITY + 5,
 };
 
-// Item doesn't support sizing in em, so use a plain img element.
-/* eslint-disable @next/next/no-img-element */
-
 export function Cover({
   summary,
   tick,
@@ -97,11 +95,14 @@ export function Cover({
               {Array.from({ length: NAMES_PER_RIBBON }, (_, position) => (
                 <span key={position}>
                   {recordedChallengeName(type, mode)}
-                  <img
-                    src={getItemImageUrl(itemId)}
-                    alt=""
-                    crossOrigin="anonymous"
-                  />
+                  <span className={styles.item}>
+                    <Image
+                      src={getItemImageUrl(itemId)}
+                      alt=""
+                      fill
+                      sizes="36px"
+                    />
+                  </span>
                 </span>
               ))}
             </div>

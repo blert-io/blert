@@ -149,6 +149,23 @@ $PROGRESS_BAR_HEIGHT: 3px;
   justify-content: space-between;
   color: var(--blert-font-color-primary);
   font-size: 0.85rem;
+
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  .logo {
+    position: relative;
+    width: 2em;
+    height: 2em;
+  }
+
+  .chapter {
+    font-weight: 600;
+    color: var(--blert-font-color-secondary);
+  }
 }
 
 .header .titleBar .pauseButton {

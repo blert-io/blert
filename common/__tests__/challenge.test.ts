@@ -1,6 +1,7 @@
 import {
   challengeForStage,
   ChallengeType,
+  encodeTfaRoute,
   isColosseumStage,
   isCoxStage,
   isInfernoStage,
@@ -10,6 +11,7 @@ import {
   isTobStage,
   Stage,
   stagesForChallenge,
+  TfaStage,
 } from '../challenge';
 
 describe('Stage classification', () => {
@@ -114,6 +116,27 @@ describe('Stage classification', () => {
         stage,
         predicates.find(([, isStage]) => isStage(stage))?.[0] ?? null,
       ]),
+    );
+  });
+});
+
+describe('encodeTfaRoute', () => {
+  it('sets a bit for each right side boss, starting from the first row', () => {
+    const { TFA_GUARDIAN, TFA_OCELLUS } = Stage;
+    const { TFA_EZEKIEL, TFA_MOIA, TFA_DAGONHAI } = Stage;
+    const { TFA_BORK, TFA_DREADNOTH, TFA_XARTH } = Stage;
+
+    const routes: [TfaStage[], number][] = [
+      [[TFA_GUARDIAN], 0b000],
+      [[TFA_GUARDIAN, TFA_BORK], 0b001],
+      [[TFA_GUARDIAN, TFA_EZEKIEL, TFA_DREADNOTH], 0b010],
+      [[TFA_GUARDIAN, TFA_EZEKIEL, TFA_MOIA, TFA_DAGONHAI, TFA_OCELLUS], 0b000],
+      [[TFA_GUARDIAN, TFA_EZEKIEL, TFA_MOIA, TFA_XARTH, TFA_OCELLUS], 0b100],
+      [[TFA_GUARDIAN, TFA_BORK, TFA_MOIA, TFA_XARTH, TFA_OCELLUS], 0b101],
+      [[TFA_GUARDIAN, TFA_BORK, TFA_DREADNOTH, TFA_XARTH, TFA_OCELLUS], 0b111],
+    ];
+    expect(routes.map(([bosses]) => encodeTfaRoute(bosses))).toEqual(
+      routes.map(([, route]) => route),
     );
   });
 });

@@ -1,12 +1,13 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
 import Button from '@/components/button';
 import { isEditableTarget } from '@/utils/dom';
 import { TICK_MS } from '@/utils/tick';
 
-import { CardDefinition, frameChallenge } from './card';
+import { DeckCard, frameChallenge } from './card';
 import {
   advanceTick,
   goToCard,
@@ -34,7 +35,7 @@ export function Story<Summary>({
   year,
 }: {
   summary: Summary;
-  deck: CardDefinition<Summary>[];
+  deck: DeckCard<Summary>[];
   year: number;
 }) {
   const [playback, setPlayback] = useState(NOT_STARTED);
@@ -133,7 +134,20 @@ export function Story<Summary>({
             ))}
           </div>
           <div className={styles.titleBar}>
-            <strong>Blert Charted {year}</strong>
+            <div className={styles.title}>
+              <span className={styles.logo}>
+                <Image
+                  src="/images/blert-square.png"
+                  alt=""
+                  fill
+                  sizes="32px"
+                />
+              </span>
+              <strong>Blert Charted {year}</strong>
+              {card.chapter !== undefined && (
+                <span className={styles.chapter}>{card.chapter}</span>
+              )}
+            </div>
             <Button
               className={styles.pauseButton}
               icon

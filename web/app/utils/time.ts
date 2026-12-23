@@ -7,6 +7,9 @@ export const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 /** Number of milliseconds in one day. */
 export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
+/** Number of milliseconds in one week. */
+export const MS_PER_WEEK = 7 * MS_PER_DAY;
+
 /** Average days in a Gregorian year. */
 export const DAYS_PER_YEAR = 365.2425;
 

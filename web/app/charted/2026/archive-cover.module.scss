@@ -1,0 +1,48 @@
+@use '@/charted/card-frame.scss' as *;
+
+.archiveCover {
+  @include tintedCard(var(--challenge-color));
+}
+
+.logo {
+  position: relative;
+  align-self: center;
+  width: 20em;
+  height: 14em;
+  margin: 1.4em 0;
+
+  img {
+    object-fit: contain;
+  }
+}
+
+// "raids" label following the count
+$LABEL_GAP: 0.8em;
+$LABEL_WIDTH: 5.8em;
+
+.raidCount {
+  --count-label-width: #{$LABEL_GAP + $LABEL_WIDTH};
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: $LABEL_GAP;
+  margin: 0;
+}
+
+.raids {
+  color: var(--challenge-color-text);
+}
+
+.firstRaid {
+  margin: auto 0 0;
+  font-size: 1.3em;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+
+  strong {
+    font-weight: 800;
+    color: var(--challenge-color-text);
+  }
+}
