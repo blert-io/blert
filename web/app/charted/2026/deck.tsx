@@ -10,8 +10,10 @@ import { DEATHS_DEFINITION } from '../cards/deaths';
 import { OVERVIEW_DEFINITION } from '../cards/overview';
 import { PERSONAL_BESTS_DEFINITION } from '../cards/personal-bests';
 import { SESSION_DEFINITION } from '../cards/session';
+import { Summary, SUMMARY_DEFINITION } from '../cards/summary';
 import { TEAMMATES_DEFINITION } from '../cards/teammates';
 import { TIME_OF_DAY_DEFINITION } from '../cards/time-of-day';
+import { TOB_SPEEDRUNS_DEFINITION } from '../cards/tob-speedruns';
 
 import { ARCHIVE_COVER_DEFINITION } from './archive-cover';
 import { ARCHIVE_PROGRESSION_DEFINITION } from './archive-progression';
@@ -27,6 +29,15 @@ const COVER: CardDefinition<Player2026Summary> = {
   Component: Cover2026,
 };
 
+function Summary2026(props: CardProps<Player2026Summary>) {
+  return <Summary {...props} YearArtwork={YearArtwork} />;
+}
+
+const SUMMARY: CardDefinition<Player2026Summary> = {
+  ...SUMMARY_DEFINITION,
+  Component: Summary2026,
+};
+
 export const CARDS: CardDefinition<Player2026Summary>[] = [
   COVER,
   OVERVIEW_DEFINITION,
@@ -37,9 +48,11 @@ export const CARDS: CardDefinition<Player2026Summary>[] = [
   TEAMMATES_DEFINITION,
   DEATHS_DEFINITION,
   PERSONAL_BESTS_DEFINITION,
+  TOB_SPEEDRUNS_DEFINITION,
   ARCHIVE_COVER_DEFINITION,
   ARCHIVE_PROGRESSION_DEFINITION,
   ARCHIVE_ROUTE_DEFINITION,
+  SUMMARY,
 ];
 
 // Excludes the cover and the summary.
@@ -67,8 +80,9 @@ export function buildDeck(
     SESSION_DEFINITION,
     TEAMMATES_DEFINITION,
     PERSONAL_BESTS_DEFINITION,
+    TOB_SPEEDRUNS_DEFINITION,
     DEATHS_DEFINITION,
   ]);
 
-  return [COVER, ...contentCards.cards];
+  return [COVER, ...contentCards.cards, SUMMARY];
 }

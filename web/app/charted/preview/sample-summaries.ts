@@ -286,6 +286,7 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
         scale: 3,
       },
     },
+    tobSpeedruns: null,
     archive: {
       firstRecordedAt: '2026-10-22T19:00:00Z',
       challengesSinceFirstRaid: 250,
@@ -466,6 +467,7 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
       ],
     },
     teammates: null,
+    tobSpeedruns: null,
     archive: null,
   },
   {
@@ -538,6 +540,7 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
         scale: 3,
       },
     },
+    tobSpeedruns: null,
     archive: null,
   },
   {
@@ -700,6 +703,20 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
         type: ChallengeType.TOB,
         mode: ChallengeMode.TOB_REGULAR,
         scale: 5,
+      },
+    },
+    tobSpeedruns: {
+      mode: ChallengeMode.TOB_REGULAR,
+      scale: 5,
+      completions: 240,
+      bestTicks: 1188,
+      failuresByStage: {
+        [Stage.TOB_MAIDEN]: { wipes: 170, resets: 430 },
+        [Stage.TOB_BLOAT]: { wipes: 180, resets: 130 },
+        [Stage.TOB_NYLOCAS]: { wipes: 15, resets: 70 },
+        [Stage.TOB_SOTETSEG]: { wipes: 12, resets: 40 },
+        [Stage.TOB_XARPUS]: { wipes: 20, resets: 1 },
+        [Stage.TOB_VERZIK]: { wipes: 15, resets: 0 },
       },
     },
     archive: null,

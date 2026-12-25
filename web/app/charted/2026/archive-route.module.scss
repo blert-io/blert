@@ -178,6 +178,8 @@ $PERCENT_CHARACTER_WIDTH: 0.5625;
   }
 }
 
+$BOSS_LABEL_INSET: 0.7em;
+
 .bossLabel {
   display: flex;
   flex-direction: column;
@@ -192,12 +194,12 @@ $PERCENT_CHARACTER_WIDTH: 0.5625;
   }
 
   .left & {
-    left: $CARD_SIDE_PADDING;
+    left: $BOSS_LABEL_INSET;
     align-items: flex-start;
   }
 
   .right & {
-    right: $CARD_SIDE_PADDING;
+    right: $BOSS_LABEL_INSET;
     align-items: flex-end;
   }
 }

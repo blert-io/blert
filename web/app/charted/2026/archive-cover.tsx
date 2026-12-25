@@ -68,7 +68,7 @@ function firstRaidSentence(
 
   return (
     <>
-      Since {date}, it&apos;s made up {sharePercent}% of your challenges.
+      Since {date}, it&apos;s made up {sharePercent}% of all your runs.
     </>
   );
 }
@@ -102,6 +102,9 @@ function ArchiveCover({ summary, tick }: CardProps<ArchiveCoverSummary>) {
           sizes="360px"
         />
       </div>
+      <p className={`${cardStyles.leadIn} ${entranceClass(tick, 3)}`}>
+        You recorded
+      </p>
       <p
         className={`${styles.raidCount} ${entranceClass(tick, COUNT_START_TICK)}`}
       >

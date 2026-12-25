@@ -6,28 +6,9 @@ section.cover {
 }
 
 .year {
-  display: block;
-
   // The artwork is 17 pixels wide, so one of its pixels is 0.85em.
   width: 14.5em;
-  height: auto;
   margin: 0.6em 0 0;
-
-  // Digits 1 and 2 are the "20" and digits 3 and 4 the current year.
-  // The SVG loader prefixes the artwork's class names with its file name.
-  [class*='fill'][class*='digit-1'],
-  [class*='fill'][class*='digit-2'],
-  [class*='line'][class*='digit-3'],
-  [class*='line'][class*='digit-4'] {
-    color: var(--blert-font-color-primary);
-  }
-
-  [class*='line'][class*='digit-1'],
-  [class*='line'][class*='digit-2'],
-  [class*='fill'][class*='digit-3'],
-  [class*='fill'][class*='digit-4'] {
-    color: var(--blert-purple);
-  }
 }
 
 .title {

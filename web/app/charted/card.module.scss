@@ -47,6 +47,27 @@ $BIG_COUNT_CHARACTER_WIDTH: 0.58;
   font-variant-numeric: tabular-nums;
 }
 
+.yearArtwork {
+  display: block;
+  height: auto;
+
+  // Digits 1 and 2 are the "20" and digits 3 and 4 the current year.
+  // The SVG loader prefixes the artwork's class names with its file name.
+  [class*='fill'][class*='digit-1'],
+  [class*='fill'][class*='digit-2'],
+  [class*='line'][class*='digit-3'],
+  [class*='line'][class*='digit-4'] {
+    color: var(--blert-font-color-primary);
+  }
+
+  [class*='line'][class*='digit-1'],
+  [class*='line'][class*='digit-2'],
+  [class*='fill'][class*='digit-3'],
+  [class*='fill'][class*='digit-4'] {
+    color: var(--blert-purple);
+  }
+}
+
 .countUnit {
   margin: 0;
   font-size: 2em;

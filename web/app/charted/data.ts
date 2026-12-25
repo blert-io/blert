@@ -3,6 +3,7 @@ import {
   ChallengeStatus,
   ChallengeType,
   Stage,
+  TobStage,
 } from '@blert/common';
 
 type ChallengeStats = {
@@ -88,5 +89,22 @@ export type PlayerYearSummary = {
       mode: ChallengeMode;
       scale: number;
     };
+  } | null;
+
+  /**
+   * Raids in the player's ToB speedrun sessions, at the mode and scale they
+   * speedran most. `null` if they are not a ToB speedrunner.
+   */
+  tobSpeedruns: {
+    mode: ChallengeMode;
+    scale: number;
+    completions: number;
+    /**
+     * Fastest time this year, including outside of speedrun sessions.
+     * `null` if no completion was accurately timed.
+     */
+    bestTicks: number | null;
+    /** Raids which ended in each room. */
+    failuresByStage: Record<TobStage, { wipes: number; resets: number }>;
   } | null;
 };

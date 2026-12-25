@@ -39,6 +39,7 @@ describe('connectedPlayersCache', () => {
   });
 
   afterEach(async () => {
+    await sql`DELETE FROM charted_summaries`;
     await sql`DELETE FROM users WHERE id = ${userId}`;
     await sql`DELETE FROM players WHERE id = ANY(${[...playerIds.values()]})`;
     mockedRedis.mockReset();
@@ -55,15 +56,33 @@ describe('connectedPlayersCache', () => {
     `;
   }
 
-  it('returns players in the order they were linked', async () => {
+  it('returns players and their charted summaries in the order they were linked', async () => {
     await link('tobdataegirl');
     await link('versik mele');
     await link('Tob Data Boy');
+    await sql`
+      INSERT INTO charted_summaries (public_id, player_id, year, summary)
+      VALUES
+        ('versik-2026', ${playerIds.get('versik mele')!}, 2026, '{}'),
+        ('versik-2025', ${playerIds.get('versik mele')!}, 2025, '{}')
+    `;
 
     expect(await connectedPlayersCache.get(userId)).toEqual([
-      { id: playerIds.get('tobdataegirl'), username: 'tobdataegirl' },
-      { id: playerIds.get('versik mele'), username: 'versik mele' },
-      { id: playerIds.get('Tob Data Boy'), username: 'Tob Data Boy' },
+      {
+        id: playerIds.get('tobdataegirl'),
+        username: 'tobdataegirl',
+        chartedId: null,
+      },
+      {
+        id: playerIds.get('versik mele'),
+        username: 'versik mele',
+        chartedId: 'versik-2026',
+      },
+      {
+        id: playerIds.get('Tob Data Boy'),
+        username: 'Tob Data Boy',
+        chartedId: null,
+      },
     ]);
   });
 
