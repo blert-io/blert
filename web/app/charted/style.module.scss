@@ -1,0 +1,366 @@
+@use '@/mixins.scss' as *;
+
+$SITE_PAGE_SIDE_PADDING: 10px;
+
+.charted {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  gap: 28px;
+  min-height: calc(100dvh - var(--email-banner-height, 0px));
+  margin-inline: -$SITE_PAGE_SIDE_PADDING;
+  padding: 48px 24px;
+  overflow: hidden;
+  background: var(--blert-purple);
+  color: var(--blert-accent-text);
+  text-align: center;
+
+  @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
+    min-height: calc(100dvh - $TOPBAR_HEIGHT - var(--email-banner-height, 0px));
+  }
+}
+
+.title {
+  position: relative;
+  margin: 0;
+  font-size: clamp(44px, 9vw, 84px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-shadow: 0.08em 0.08em 0 rgba(0, 0, 0, 0.45);
+
+  &::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: transparent;
+    text-shadow: none;
+    background: linear-gradient(
+      110deg,
+      transparent 42%,
+      rgba(var(--blert-accent-complement-base), 0.9) 47%,
+      #fff 50%,
+      rgba(var(--blert-accent-complement-base), 0.9) 53%,
+      transparent 58%
+    );
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    background-clip: text;
+    -webkit-background-clip: text;
+    animation: titleGlint 4.5s ease-in-out infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      display: none;
+    }
+  }
+}
+
+@keyframes titleGlint {
+  0%,
+  70% {
+    background-position: 100% 0;
+  }
+
+  95%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes sparkle {
+  0%,
+  30%,
+  100% {
+    transform: scale(0);
+  }
+
+  15% {
+    transform: scale(1);
+  }
+}
+
+@keyframes cursorSparkle {
+  0% {
+    transform: translate(0, 0) scale(0);
+    opacity: 0.45;
+  }
+
+  25% {
+    transform: translate(calc(var(--dx) * 0.3), calc(var(--dy) * 0.25))
+      scale(1.15);
+    opacity: 0.45;
+  }
+
+  100% {
+    transform: translate(var(--dx), var(--dy)) scale(0);
+    opacity: 0;
+  }
+}
+
+$SUNBURST_SIZE: 180vmax;
+
+.sunburst {
+  position: absolute;
+  z-index: -1;
+  top: calc(50% - $SUNBURST_SIZE / 2);
+  left: calc(50% - $SUNBURST_SIZE / 2);
+  width: $SUNBURST_SIZE;
+  height: $SUNBURST_SIZE;
+  background: repeating-conic-gradient(
+    rgba(0, 0, 0, 0.16) 0deg 9.9deg,
+    transparent 10deg 19.9deg,
+    rgba(0, 0, 0, 0.16) 20deg
+  );
+  animation: spin 180s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+$YEAR_WIDTH: clamp(170px, 32vmin, 260px);
+$YEAR_WIDTH_IN_PIXELS: 17;
+
+.year {
+  --pixel: calc(#{$YEAR_WIDTH} / #{$YEAR_WIDTH_IN_PIXELS});
+  position: relative;
+  width: $YEAR_WIDTH;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(var(--pixel) var(--pixel) 0 rgba(0, 0, 0, 0.45));
+  }
+
+  [class*='line'] {
+    display: none;
+  }
+
+  [class*='fill'] {
+    color: var(--blert-accent-text);
+  }
+}
+
+@mixin sparkleAt($x, $y, $size, $delay) {
+  top: $y;
+  left: $x;
+  width: $size;
+  height: $size;
+  animation-delay: $delay;
+}
+
+@mixin pixelPlus {
+  background: var(--blert-accent-text);
+  // A pixelated plus.
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 33%,
+    100% 33%,
+    100% 67%,
+    67% 67%,
+    67% 100%,
+    33% 100%,
+    33% 67%,
+    0 67%,
+    0 33%,
+    33% 33%
+  );
+}
+
+.sparkle {
+  @include pixelPlus;
+  position: absolute;
+  transform: scale(0);
+  animation: sparkle 4s ease-in-out infinite;
+
+  &:nth-of-type(1) {
+    @include sparkleAt(108%, 2%, 34px, 0s);
+  }
+
+  &:nth-of-type(2) {
+    @include sparkleAt(-24%, 24%, 24px, 0.8s);
+  }
+
+  &:nth-of-type(3) {
+    @include sparkleAt(116%, 56%, 20px, 1.6s);
+  }
+
+  &:nth-of-type(4) {
+    @include sparkleAt(-18%, 84%, 30px, 2.4s);
+  }
+
+  &:nth-of-type(5) {
+    @include sparkleAt(44%, -14%, 18px, 3.2s);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+    animation: none;
+  }
+}
+
+.cursorSparkles {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+.cursorSparkle {
+  @include pixelPlus;
+  position: absolute;
+  will-change: transform, opacity;
+  animation: cursorSparkle ease-out forwards;
+}
+
+$VERZIK_SIZE: clamp(64px, 14vmin, 120px);
+
+.verzik {
+  position: absolute;
+  top: 56px;
+  left: 0;
+  width: $VERZIK_SIZE;
+  height: $VERZIK_SIZE;
+  transform: translateX(-100%);
+  pointer-events: none;
+
+  img {
+    object-fit: contain;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+@keyframes circleHead {
+  0%,
+  100% {
+    transform: translate(-26px, 0);
+  }
+
+  25% {
+    transform: translate(0, 7px) scale(1.2);
+  }
+
+  50% {
+    transform: translate(26px, 0);
+  }
+
+  75% {
+    transform: translate(0, -7px) scale(0.7);
+  }
+}
+
+$STUN_STAR_SIZE: 12px;
+$STUN_CIRCLE_SECONDS: 0.6s;
+
+.stunStar {
+  @include pixelPlus;
+  position: absolute;
+  top: calc(28% - $STUN_STAR_SIZE / 2);
+  left: calc(46% - $STUN_STAR_SIZE / 2);
+  display: none;
+  width: $STUN_STAR_SIZE;
+  height: $STUN_STAR_SIZE;
+  background: #ffe600;
+  animation: circleHead $STUN_CIRCLE_SECONDS linear infinite;
+
+  &:nth-of-type(2) {
+    animation-delay: calc($STUN_CIRCLE_SECONDS / -3);
+  }
+
+  &:nth-of-type(3) {
+    animation-delay: calc($STUN_CIRCLE_SECONDS / -1.5);
+  }
+
+  .verzik[data-stunned] & {
+    display: block;
+  }
+}
+
+.hitCount {
+  position: absolute;
+  top: 18px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  font-family: var(--font-runescape), sans-serif;
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1;
+  pointer-events: none;
+
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+.cabbage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+}
+
+.options {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 22px;
+  border-radius: 12px;
+  background: var(--blert-surface-darker);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  color: var(--blert-font-color-primary);
+  font-size: 1.25em;
+  font-weight: 700;
+  transition: transform 0.15s ease;
+
+  &:hover {
+    transform: scale(1.03);
+  }
+
+  i {
+    margin-left: auto;
+  }
+}
+
+.message {
+  position: relative;
+  max-width: 440px;
+  margin: 0;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: var(--blert-surface-darker);
+  color: var(--blert-font-color-primary);
+  line-height: 1.5;
+  text-wrap: balance;
+}
