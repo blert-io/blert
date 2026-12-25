@@ -83,7 +83,9 @@ jobs:
           BLERT_DATABASE_URI: postgres://blert:blert@localhost:5432/blert_test
 
       - name: Set up Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@1.99.0
+        with:
+          components: rustfmt, clippy
 
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
