@@ -66,6 +66,10 @@ const monthDay = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
 });
+const longMonthDay = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  day: 'numeric',
+});
 const monthDayYear = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -76,9 +80,28 @@ const monthYear = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
 });
 
+/** Converts an hour of the UTC day to the local time zone. */
+export function utcHourToLocal(utcHour: number): number {
+  const date = new Date();
+  date.setUTCHours(utcHour, 0, 0, 0);
+  return date.getHours();
+}
+
+/** Formats an hour of the day as "8 PM". */
+export function formatHour(hour: number): string {
+  const period = hour >= 12 ? 'PM' : 'AM';
+  const twelveHour = hour % 12 === 0 ? 12 : hour % 12;
+  return `${twelveHour} ${period}`;
+}
+
 /** Formats a date as "Feb 18". */
 export function formatMonthDay(date: Date): string {
   return monthDay.format(date);
+}
+
+/** Formats a date as "February 18". */
+export function formatLongMonthDay(date: Date): string {
+  return longMonthDay.format(date);
 }
 
 /** Formats a date as "Feb 18, 2026". */

@@ -184,6 +184,14 @@ function routeHeadline(choices: BossChoice[], bosses: Bosses): React.ReactNode {
             You were a <strong>right side enjoyer</strong>
           </>
         );
+      default:
+        return (
+          <>
+            You had a type.
+            <br />
+            <strong>Three of them</strong>, actually.
+          </>
+        );
     }
   }
 
@@ -193,23 +201,12 @@ function routeHeadline(choices: BossChoice[], bosses: Bosses): React.ReactNode {
         favoritePercent >= OVERWHELMING_PREFERENCE_PERCENT,
     )
     .map(({ left, right, favorite }) => (favorite === left ? right : left));
-  if (avoidedBosses.length > 0) {
-    const plural =
-      avoidedBosses.length > 1 || avoidedBosses[0] === Stage.TFA_DAGONHAI;
+  // Few people choose Dagon'hai, so it isn't notable.
+  if (avoidedBosses.some((boss) => boss !== Stage.TFA_DAGONHAI)) {
     return (
       <>
         In your world, {oxford(avoidedBosses.map(bossNameMidSentence))}{' '}
-        {plural ? 'are' : 'is'} <strong>non-canon</strong>
-      </>
-    );
-  }
-
-  if (allLopsided) {
-    return (
-      <>
-        You had a type.
-        <br />
-        <strong>Three of them</strong>, actually.
+        {avoidedBosses.length > 1 ? 'are' : 'is'} <strong>non-canon</strong>
       </>
     );
   }
@@ -224,7 +221,7 @@ function routeHeadline(choices: BossChoice[], bosses: Bosses): React.ReactNode {
 
   if (choices[2].favorite === Stage.TFA_XARTH) {
     const dagonhaiPercent = 100 - choices[2].favoritePercent;
-    if (dagonhaiPercent >= 15 && dagonhaiPercent <= 30) {
+    if (dagonhaiPercent >= 10 && dagonhaiPercent <= 30) {
       return (
         <>
           You&apos;re <strong>Dagon&apos;hai-curious</strong>

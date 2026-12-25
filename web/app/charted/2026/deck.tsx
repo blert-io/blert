@@ -3,10 +3,15 @@ import { challengeName, ChallengeType } from '@blert/common';
 import YearArtwork from '@/svg/charted-2026.svg';
 
 import { CardDefinition, CardProps, Deck, DeckCard } from '../card';
+import { CALENDAR_DEFINITION } from '../cards/calendar';
 import { CHALLENGES_DEFINITION } from '../cards/challenges';
 import { Cover, COVER_DEFINITION } from '../cards/cover';
 import { DEATHS_DEFINITION } from '../cards/deaths';
 import { OVERVIEW_DEFINITION } from '../cards/overview';
+import { PERSONAL_BESTS_DEFINITION } from '../cards/personal-bests';
+import { SESSION_DEFINITION } from '../cards/session';
+import { TEAMMATES_DEFINITION } from '../cards/teammates';
+import { TIME_OF_DAY_DEFINITION } from '../cards/time-of-day';
 
 import { ARCHIVE_COVER_DEFINITION } from './archive-cover';
 import { ARCHIVE_PROGRESSION_DEFINITION } from './archive-progression';
@@ -26,7 +31,12 @@ export const CARDS: CardDefinition<Player2026Summary>[] = [
   COVER,
   OVERVIEW_DEFINITION,
   CHALLENGES_DEFINITION,
+  CALENDAR_DEFINITION,
+  TIME_OF_DAY_DEFINITION,
+  SESSION_DEFINITION,
+  TEAMMATES_DEFINITION,
   DEATHS_DEFINITION,
+  PERSONAL_BESTS_DEFINITION,
   ARCHIVE_COVER_DEFINITION,
   ARCHIVE_PROGRESSION_DEFINITION,
   ARCHIVE_ROUTE_DEFINITION,
@@ -40,7 +50,12 @@ export function buildDeck(
   summary: Player2026Summary,
 ): DeckCard<Player2026Summary>[] {
   const contentCards = new Deck(summary, MAX_CONTENT_CARDS);
-  contentCards.extend([OVERVIEW_DEFINITION, CHALLENGES_DEFINITION]);
+  contentCards.extend([
+    OVERVIEW_DEFINITION,
+    CHALLENGES_DEFINITION,
+    CALENDAR_DEFINITION,
+    TIME_OF_DAY_DEFINITION,
+  ]);
 
   contentCards.addChapter(`The ${challengeName(ChallengeType.TFA)}`, [
     ARCHIVE_COVER_DEFINITION,
@@ -48,7 +63,12 @@ export function buildDeck(
     ARCHIVE_ROUTE_DEFINITION,
   ]);
 
-  contentCards.extend([DEATHS_DEFINITION]);
+  contentCards.extend([
+    SESSION_DEFINITION,
+    TEAMMATES_DEFINITION,
+    PERSONAL_BESTS_DEFINITION,
+    DEATHS_DEFINITION,
+  ]);
 
   return [COVER, ...contentCards.cards];
 }

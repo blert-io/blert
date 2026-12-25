@@ -1,4 +1,9 @@
-import { ChallengeMode, ChallengeType, Stage } from '@blert/common';
+import {
+  ChallengeMode,
+  ChallengeStatus,
+  ChallengeType,
+  Stage,
+} from '@blert/common';
 
 type ChallengeStats = {
   /** Sum of the listed outcomes; excluding abandoned challenges. */
@@ -29,7 +34,7 @@ export type PlayerYearSummary = {
     countByScale: { scale: number; count: number }[];
   }[];
   challengeTotals: ChallengeStats;
-  /** Percentage of players who recorded fewer challenges this year. */
+  /** Percentage of other linked players with fewer challenges this year. */
   challengeCountPercentile: number;
   /** Time of the player's first challenge, as an ISO string. */
   firstRecordedAt: string;
@@ -37,4 +42,51 @@ export type PlayerYearSummary = {
   totalDeaths: number;
   /** Stages with nonzero deaths, sorted by descending `count`. */
   deathsByStage: { stage: Stage; count: number }[];
+
+  /** Number of (type,mode,scale) combinations with a PB this year. */
+  personalBestCount: number;
+  /** Up to three of the counted PBs, most notable first. */
+  topPersonalBests: {
+    type: ChallengeType;
+    mode: ChallengeMode;
+    scale: number;
+    ticks: number;
+    lastYearPb: number | null;
+    firstTimeThisYear: number;
+  }[];
+
+  /** Number of challenges on each UTC day from January 1 to the cutoff. */
+  dailyChallengeCounts: number[];
+  /**
+   * Number of challenges started in each of the week's 168 UTC hours,
+   * from Monday at midnight.
+   */
+  weeklyHourCounts: number[];
+
+  /** `null` if no session was long enough to show. */
+  longestSession: {
+    type: ChallengeType;
+    mode: ChallengeMode;
+    scale: number;
+    startedAt: string;
+    durationMinutes: number;
+    partners: string[];
+    /** Outcome of each challenge chronologically, excluding abandoned ones. */
+    outcomes: (
+      ChallengeStatus.COMPLETED | ChallengeStatus.WIPED | ChallengeStatus.RESET
+    )[];
+  } | null;
+
+  /** `null` if the player had no regular tomatoes. */
+  teammates: {
+    distinctPartners: number;
+    /** Up to five teammates, sorted by descending `challengeCount`. */
+    topPartners: { username: string; challengeCount: number }[];
+    /** What the player did most with their closest teammate. */
+    mostSharedChallenge: {
+      type: ChallengeType;
+      mode: ChallengeMode;
+      scale: number;
+    };
+  } | null;
 };

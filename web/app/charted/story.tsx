@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
 import Button from '@/components/button';
+import { challengeSlug } from '@/utils/challenge';
 import { isEditableTarget } from '@/utils/dom';
 import { TICK_MS } from '@/utils/tick';
 
@@ -27,6 +28,26 @@ function TapHint({ children }: { children: string }) {
       <span className={styles.pointerHint}>Click or press → to {children}</span>
     </p>
   );
+}
+
+function Glow<Summary>({
+  card,
+  summary,
+}: {
+  card: DeckCard<Summary>;
+  summary: Summary;
+}) {
+  const { glow } = card;
+  if (glow !== undefined && 'color' in glow) {
+    return (
+      <div className={styles.glow} style={{ backgroundColor: glow.color }} />
+    );
+  }
+  const challenge =
+    glow !== undefined
+      ? challengeSlug(glow.challenge)
+      : frameChallenge(card, summary);
+  return <div className={styles.glow} data-challenge={challenge} />;
 }
 
 export function Story<Summary>({
@@ -99,6 +120,7 @@ export function Story<Summary>({
 
   return (
     <div className={`${styles.story} ${paused ? styles.paused : ''}`}>
+      <Glow card={card} summary={summary} />
       <div
         className={`${styles.cardFrame} ${playback.entrancesSkipped ? styles.entrancesSkipped : ''}`}
         data-challenge={frameChallenge(card, summary)}

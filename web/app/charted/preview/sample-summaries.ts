@@ -1,6 +1,83 @@
-import { ChallengeMode, ChallengeType, Stage } from '@blert/common';
+import {
+  ChallengeMode,
+  ChallengeStatus,
+  ChallengeType,
+  Stage,
+} from '@blert/common';
 
 import { Player2026Summary } from '../2026/data';
+
+function seededRandom(seed: number): () => number {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
+// January 1 to December 24.
+const COLLECTED_DAYS = 358;
+
+/** Spreads `total` challenges over random active days, favoring weekends. */
+function randomDailyCounts({
+  seed,
+  total,
+  activeShare,
+  firstDay = 0,
+}: {
+  seed: number;
+  total: number;
+  activeShare: number;
+  firstDay?: number;
+}): number[] {
+  const random = seededRandom(seed);
+
+  const weights = Array.from({ length: COLLECTED_DAYS }, (_, day) => {
+    if (day < firstDay || random() >= activeShare) {
+      return 0;
+    }
+    const weekday = new Date(Date.UTC(2026, 0, day + 1)).getUTCDay();
+    const weekend = weekday === 0 || weekday === 6;
+    return random() * (weekend ? 2 : 1);
+  });
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+
+  const counts = weights.map(() => 0);
+  for (let i = 0; i < total; i++) {
+    let remaining = random() * totalWeight;
+    const day = weights.findIndex((weight) => {
+      remaining -= weight;
+      return remaining < 0;
+    });
+    counts[day]++;
+  }
+  return counts;
+}
+
+/** Spreads each UTC hour's challenges over random days of the week. */
+function randomWeeklyHourCounts({
+  seed,
+  hourlyCounts,
+  weekdayShare,
+}: {
+  seed: number;
+  hourlyCounts: number[];
+  weekdayShare: number;
+}): number[] {
+  const random = seededRandom(seed);
+  const counts = new Array<number>(7 * 24).fill(0);
+  hourlyCounts.forEach((hourlyCount, hour) => {
+    for (let i = 0; i < hourlyCount; i++) {
+      const day =
+        random() < weekdayShare
+          ? Math.floor(random() * 5)
+          : 5 + Math.floor(random() * 2);
+      counts[day * 24 + hour]++;
+    }
+  });
+  return counts;
+}
 
 export const SAMPLE_SUMMARIES: Player2026Summary[] = [
   {
@@ -11,17 +88,27 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
         type: ChallengeType.TOB,
         mode: ChallengeMode.TOB_REGULAR,
         stats: {
-          count: 1223,
-          outcomes: { completions: 812, wipes: 268, resets: 143 },
-          totalChallengeTicks: 1_589_900,
+          count: 900,
+          outcomes: { completions: 546, wipes: 268, resets: 86 },
+          totalChallengeTicks: 1_170_000,
         },
         countByScale: [
-          { scale: 1, count: 14 },
-          { scale: 2, count: 96 },
-          { scale: 3, count: 487 },
-          { scale: 4, count: 402 },
-          { scale: 5, count: 224 },
+          { scale: 1, count: 10 },
+          { scale: 2, count: 71 },
+          { scale: 3, count: 358 },
+          { scale: 4, count: 296 },
+          { scale: 5, count: 165 },
         ],
+      },
+      {
+        type: ChallengeType.COLOSSEUM,
+        mode: ChallengeMode.NO_MODE,
+        stats: {
+          count: 444,
+          outcomes: { completions: 304, wipes: 71, resets: 69 },
+          totalChallengeTicks: 577_200,
+        },
+        countByScale: [{ scale: 1, count: 444 }],
       },
       {
         type: ChallengeType.TFA,
@@ -51,16 +138,6 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
           { scale: 4, count: 58 },
           { scale: 5, count: 104 },
         ],
-      },
-      {
-        type: ChallengeType.COLOSSEUM,
-        mode: ChallengeMode.NO_MODE,
-        stats: {
-          count: 121,
-          outcomes: { completions: 38, wipes: 71, resets: 12 },
-          totalChallengeTicks: 157_300,
-        },
-        countByScale: [{ scale: 1, count: 121 }],
       },
       {
         type: ChallengeType.INFERNO,
@@ -117,6 +194,98 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
       { stage: Stage.MOKHAIOTL_DELVE_7, count: 5 },
       { stage: Stage.MOKHAIOTL_DELVE_6, count: 4 },
     ],
+    personalBestCount: 11,
+    topPersonalBests: [
+      {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 3,
+        ticks: 1414,
+        lastYearPb: 1452,
+        firstTimeThisYear: 1587,
+      },
+      {
+        type: ChallengeType.TFA,
+        mode: ChallengeMode.TFA_NORMAL,
+        scale: 4,
+        ticks: 1655,
+        lastYearPb: null,
+        firstTimeThisYear: 2204,
+      },
+      {
+        type: ChallengeType.COLOSSEUM,
+        mode: ChallengeMode.NO_MODE,
+        scale: 1,
+        ticks: 1980,
+        lastYearPb: 2252,
+        firstTimeThisYear: 2391,
+      },
+    ],
+    dailyChallengeCounts: randomDailyCounts({
+      seed: 1,
+      total: 1841,
+      activeShare: 0.6,
+    }),
+    weeklyHourCounts: randomWeeklyHourCounts({
+      seed: 1,
+      hourlyCounts: [
+        92, 118, 161, 214, 263, 248, 197, 141, 88, 47, 21, 8, 3, 1, 2, 5, 9, 14,
+        19, 24, 31, 38, 44, 53,
+      ],
+      weekdayShare: 0.6,
+    }),
+    longestSession: {
+      type: ChallengeType.TOB,
+      mode: ChallengeMode.TOB_REGULAR,
+      scale: 3,
+      startedAt: '2026-10-03T14:00:00Z',
+      durationMinutes: 582,
+      partners: ['1Ogp', 'WWWWWWWWWWQQ'],
+      outcomes: [
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+      ],
+    },
+    teammates: {
+      distinctPartners: 143,
+      topPartners: [
+        { username: '1Ogp', challengeCount: 412 },
+        { username: 'WWWWWWWWWWQQ', challengeCount: 388 },
+        { username: 'Yieldofin', challengeCount: 203 },
+        { username: 'vShawneh', challengeCount: 131 },
+        { username: 'Caps lock13', challengeCount: 96 },
+      ],
+      mostSharedChallenge: {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 3,
+      },
+    },
     archive: {
       firstRecordedAt: '2026-10-22T19:00:00Z',
       challengesSinceFirstRaid: 250,
@@ -215,6 +384,88 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
       { stage: Stage.INFERNO_WAVE_68, count: 10 },
       { stage: Stage.INFERNO_WAVE_66, count: 8 },
     ],
+    personalBestCount: 3,
+    topPersonalBests: [
+      {
+        type: ChallengeType.COLOSSEUM,
+        mode: ChallengeMode.NO_MODE,
+        scale: 1,
+        ticks: 1432,
+        lastYearPb: 1489,
+        firstTimeThisYear: 1618,
+      },
+      {
+        type: ChallengeType.MOKHAIOTL,
+        mode: ChallengeMode.NO_MODE,
+        scale: 1,
+        ticks: 735,
+        lastYearPb: 812,
+        firstTimeThisYear: 904,
+      },
+      {
+        type: ChallengeType.INFERNO,
+        mode: ChallengeMode.NO_MODE,
+        scale: 1,
+        ticks: 4460,
+        lastYearPb: 5135,
+        firstTimeThisYear: 5320,
+      },
+    ],
+    dailyChallengeCounts: randomDailyCounts({
+      seed: 2,
+      total: 4768,
+      activeShare: 0.75,
+    }),
+    weeklyHourCounts: randomWeeklyHourCounts({
+      seed: 2,
+      hourlyCounts: [
+        104, 121, 148, 187, 236, 301, 388, 472, 541, 563, 498, 352, 201, 96, 41,
+        18, 12, 19, 34, 52, 71, 88, 103, 122,
+      ],
+      weekdayShare: 0.65,
+    }),
+    longestSession: {
+      type: ChallengeType.COLOSSEUM,
+      mode: ChallengeMode.NO_MODE,
+      scale: 1,
+      startedAt: '2026-02-15T15:00:00Z',
+      durationMinutes: 352,
+      partners: [],
+      outcomes: [
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+      ],
+    },
+    teammates: null,
     archive: null,
   },
   {
@@ -247,6 +498,46 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
       { stage: Stage.TOB_NYLOCAS, count: 1 },
       { stage: Stage.TOB_XARPUS, count: 1 },
     ],
+    personalBestCount: 1,
+    topPersonalBests: [
+      {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 3,
+        ticks: 1772,
+        lastYearPb: null,
+        firstTimeThisYear: 1904,
+      },
+    ],
+    dailyChallengeCounts: randomDailyCounts({
+      seed: 3,
+      total: 27,
+      activeShare: 0.15,
+      firstDay: 254,
+    }),
+    weeklyHourCounts: randomWeeklyHourCounts({
+      seed: 3,
+      hourlyCounts: [
+        3, 2, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 6, 4,
+      ],
+      weekdayShare: 0.95,
+    }),
+    longestSession: null,
+    teammates: {
+      distinctPartners: 9,
+      topPartners: [
+        { username: '715', challengeCount: 22 },
+        { username: 'Caps lock13', challengeCount: 9 },
+        { username: 'Sacolyn', challengeCount: 7 },
+        { username: '1Ogp', challengeCount: 5 },
+        { username: 'WWWWWWWWWWQQ', challengeCount: 4 },
+      ],
+      mostSharedChallenge: {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 3,
+      },
+    },
     archive: null,
   },
   {
@@ -284,6 +575,133 @@ export const SAMPLE_SUMMARIES: Player2026Summary[] = [
       { stage: Stage.TOB_VERZIK, count: 31 },
       { stage: Stage.TOB_XARPUS, count: 21 },
     ],
+    personalBestCount: 3,
+    topPersonalBests: [
+      {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 5,
+        ticks: 1188,
+        lastYearPb: 1204,
+        firstTimeThisYear: 1263,
+      },
+      {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 4,
+        ticks: 1365,
+        lastYearPb: 1421,
+        firstTimeThisYear: 1477,
+      },
+      {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 3,
+        ticks: 1550,
+        lastYearPb: null,
+        firstTimeThisYear: 1550,
+      },
+    ],
+    dailyChallengeCounts: randomDailyCounts({
+      seed: 4,
+      total: 2150,
+      activeShare: 0.4,
+    }),
+    weeklyHourCounts: randomWeeklyHourCounts({
+      seed: 4,
+      hourlyCounts: [
+        212, 388, 431, 402, 297, 148, 52, 11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 9,
+        16, 23, 34, 49, 74,
+      ],
+      weekdayShare: 0.8,
+    }),
+    longestSession: {
+      type: ChallengeType.TOB,
+      mode: ChallengeMode.TOB_REGULAR,
+      scale: 5,
+      startedAt: '2026-07-18T15:00:00Z',
+      durationMinutes: 511,
+      partners: ['Yieldofin', 'Caps lock13', 'vShawneh', 'TobDataEgirl'],
+      outcomes: [
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+        ChallengeStatus.WIPED,
+        ChallengeStatus.COMPLETED,
+        ChallengeStatus.RESET,
+      ],
+    },
+    teammates: {
+      distinctPartners: 31,
+      topPartners: [
+        { username: 'Yieldofin', challengeCount: 1842 },
+        { username: 'Caps lock13', challengeCount: 1655 },
+        { username: 'vShawneh', challengeCount: 1519 },
+        { username: 'Yieldofin', challengeCount: 1206 },
+        { username: 'aSaradomin', challengeCount: 402 },
+      ],
+      mostSharedChallenge: {
+        type: ChallengeType.TOB,
+        mode: ChallengeMode.TOB_REGULAR,
+        scale: 5,
+      },
+    },
     archive: null,
   },
 ];

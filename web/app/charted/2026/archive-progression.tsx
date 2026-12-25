@@ -214,8 +214,6 @@ const ProgressionChart = memo(function ProgressionChart({
 const CHART_ENTRANCE_TICK = 4;
 const CHART_DRAWN_TICK = CHART_ENTRANCE_TICK + LINE_DRAW_TICKS;
 
-const MINIMUM_IMPROVEMENT_TICKS = 100;
-
 function ArchiveProgression({
   summary,
   tick,
@@ -301,15 +299,7 @@ export const ARCHIVE_PROGRESSION_DEFINITION = {
   summaryFields: SUMMARY_FIELDS,
   finalStateTick: 9,
   durationTicks: 15,
-  eligible: (summary) => {
-    const progression = summary.archive?.progression ?? null;
-    if (progression === null) {
-      return false;
-    }
-
-    const first = progression.personalBests[0];
-    const best = progression.personalBests.at(-1)!;
-    return first.ticks - best.ticks >= MINIMUM_IMPROVEMENT_TICKS;
-  },
+  eligible: ({ archive }) => archive !== null && archive.progression !== null,
+  glow: { challenge: ChallengeType.TFA },
   Component: ArchiveProgression,
 } satisfies CardDefinition<ArchiveProgressionSummary>;

@@ -27,6 +27,8 @@ export type CardDefinition<Summary> = CardTiming & {
     type: ChallengeType;
     mode: ChallengeMode;
   } | null;
+  /** Overrides the light behind the card, which defaults to its fill color. */
+  glow?: { challenge: ChallengeType } | { color: string };
   Component: (props: CardProps<Summary>) => React.ReactNode;
 };
 

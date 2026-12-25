@@ -62,7 +62,10 @@ function Deaths({ summary, tick }: CardProps<DeathsSummary>) {
 
   return (
     <section className={`${cardStyles.card} ${styles.deaths}`}>
-      <i className={`fas fa-skull ${styles.skull}`} aria-hidden="true" />
+      <i
+        className={`fas fa-skull ${cardStyles.backgroundIcon}`}
+        aria-hidden="true"
+      />
       <p className={`${cardStyles.leadIn} ${entranceClass(tick, 1)}`}>
         You died
       </p>
@@ -82,7 +85,7 @@ function Deaths({ summary, tick }: CardProps<DeathsSummary>) {
         tick={tick}
         entranceTick={RANKING_ENTRANCE_TICK}
       />
-      <p className={`${styles.deathMessage} ${entranceClass(tick, 8)}`}>
+      <p className={`${cardStyles.chatMessage} ${entranceClass(tick, 8)}`}>
         Oh dear, you are dead!
       </p>
     </section>
@@ -103,5 +106,6 @@ export const DEATHS_DEFINITION = {
     }
     return summary.totalDeaths >= MINIMUM_DEATHS && topDeaths >= 3;
   },
+  glow: { color: 'var(--blert-red)' },
   Component: Deaths,
 } satisfies CardDefinition<DeathsSummary>;

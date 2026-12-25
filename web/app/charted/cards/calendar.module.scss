@@ -1,0 +1,49 @@
+$ACTIVE_COLOR: #4fe0c8;
+$EMPTY_COLOR: rgba(255, 255, 255, 0.08);
+
+.calendar {
+  background: linear-gradient(#06282d, #0a1220);
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1em 1.1em;
+  margin: auto 0;
+}
+
+.monthName {
+  display: block;
+  margin-bottom: 0.35em;
+  font-size: 0.75em;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blert-font-color-secondary);
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.16em;
+
+  i {
+    aspect-ratio: 1;
+    border-radius: 0.12em;
+    background: color-mix(
+      in srgb,
+      $ACTIVE_COLOR calc(var(--brightness) * 100%),
+      $EMPTY_COLOR
+    );
+  }
+
+  .upcoming {
+    border: 1px solid $EMPTY_COLOR;
+    background: none;
+  }
+
+  .busiest {
+    outline: 0.12em solid var(--blert-font-color-primary);
+    outline-offset: 0.1em;
+  }
+}

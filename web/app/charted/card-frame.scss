@@ -11,6 +11,25 @@
   &[data-challenge] {
     background: var(--challenge-color-end, var(--challenge-color));
   }
+
+  // Aero: replace the panel with a dark one.
+  :global([data-theme='aero']) & {
+    --blert-font-color-primary-base: 195, 199, 201;
+    --blert-font-color-primary: rgb(var(--blert-font-color-primary-base));
+    --blert-font-color-secondary-base: 130, 134, 176;
+    --blert-font-color-secondary: rgb(var(--blert-font-color-secondary-base));
+    --blert-purple-base: 88, 101, 242;
+    --blert-purple: rgb(var(--blert-purple-base));
+    --blert-surface-dark: rgb(23, 24, 33);
+    --blert-surface-darker: rgb(17, 18, 33);
+    --blert-panel-surface: rgb(27, 28, 37);
+    color-scheme: dark;
+    color: var(--blert-font-color-primary);
+
+    [data-challenge] {
+      --challenge-color-text: var(--challenge-color);
+    }
+  }
 }
 
 @mixin tintedCard($color) {

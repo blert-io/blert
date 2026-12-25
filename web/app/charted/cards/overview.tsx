@@ -27,6 +27,11 @@ const CUTOFF_PERCENTILE = 60;
 const APRIL = 3; // 0-based
 
 function closingLine(summary: OverviewSummary): string | null {
+  const percent = Math.floor(summary.challengeCountPercentile);
+  if (percent >= 99) {
+    return "You're in the top 1% of Blert users. Feel special?";
+  }
+
   const tobStats = summary.recordedChallenges.find(
     (c) => c.mode === ChallengeMode.TOB_REGULAR,
   )?.stats;
@@ -49,15 +54,11 @@ function closingLine(summary: OverviewSummary): string | null {
     return 'You occasionally get to Wave 5.';
   }
 
-  const percent = Math.floor(summary.challengeCountPercentile);
-  if (percent >= 99) {
-    return "You're in the top 1% of Blert. Touch grass.";
-  }
   if (percent >= 90) {
-    return `That's more than ${percent}% of Blert. Thanks for the data.`;
+    return `That's more than ${percent}% of Blert users. Thanks for the data.`;
   }
   if (percent > CUTOFF_PERCENTILE) {
-    return `That's more than ${percent}% of Blert.`;
+    return `That's more than ${percent}% of Blert users.`;
   }
 
   const firstRecorded = new Date(summary.firstRecordedAt);
@@ -115,11 +116,11 @@ function Overview({ summary, tick }: CardProps<OverviewSummary>) {
           ))}
         </ul>
       </div>
-      <p className={`${styles.figure} ${entranceClass(tick, 6)}`}>
+      <p className={`${cardStyles.figure} ${entranceClass(tick, 6)}`}>
         <strong>{totalTime.amount.toLocaleString()}</strong> {totalTime.unit}{' '}
         potting
       </p>
-      <p className={`${styles.figure} ${entranceClass(tick, 7)}`}>
+      <p className={`${cardStyles.figure} ${entranceClass(tick, 7)}`}>
         <strong>{ticks.toLocaleString()}</strong> game ticks
       </p>
       {closing !== null && (
