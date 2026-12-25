@@ -100,7 +100,7 @@ function Overview({ summary, tick }: CardProps<OverviewSummary>) {
       <p
         className={`${cardStyles.countUnit} ${entranceClass(tick, COUNT_START_TICK)}`}
       >
-        challenges
+        runs
       </p>
       <div className={`${styles.outcomes} ${entranceClass(tick, 5)}`}>
         <div className={styles.outcomeBar}>

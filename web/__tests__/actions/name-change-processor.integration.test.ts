@@ -68,6 +68,28 @@ type TestPlayer = {
 
 type CountResult = { count: string };
 
+async function makeCharted(
+  publicId: string,
+  playerId: number,
+  year: number,
+): Promise<void> {
+  await sql`
+    INSERT INTO charted_summaries (public_id, player_id, year, summary)
+    VALUES (${publicId}, ${playerId}, ${year}, '{}')
+  `;
+}
+
+async function loadChartedOwners(): Promise<Record<string, number | null>> {
+  const rows = await sql<{ public_id: string; player_id: number | null }[]>`
+    SELECT public_id, player_id FROM charted_summaries
+  `;
+  return Object.fromEntries(rows.map((row) => [row.public_id, row.player_id]));
+}
+
+afterEach(async () => {
+  await sql`DELETE FROM charted_summaries`;
+});
+
 describe('processNameChange', () => {
   type SeededSplit = {
     id: number;
@@ -424,6 +446,9 @@ describe('processNameChange', () => {
 
   it('successfully migrates data from the new player to the old', async () => {
     await seedDefaultHistory();
+    await makeCharted('old-2026', oldPlayerId, 2026);
+    await makeCharted('new-2026', newPlayerId, 2026);
+    await makeCharted('new-2025', newPlayerId, 2025);
 
     // Mock the OSRS Hiscores API responses.
     // First response (old player): doesn't exist.
@@ -583,11 +608,20 @@ describe('processNameChange', () => {
     const updatedRequest = await loadNameChangeRequest(id);
     expect(updatedRequest.status).toBe(NameChangeStatus.ACCEPTED);
     expect(updatedRequest.processedAt).not.toBeNull();
-    // 12 = 2 challenge_players + 2 api_keys + 2 player_stats + 6 PB history.
-    expect(updatedRequest.migratedDocuments).toBe(12);
+    // 13 = 2 challenge_players + 2 api_keys + 2 player_stats + 6 PB history +
+    // 1 Charted summary.
+    expect(updatedRequest.migratedDocuments).toBe(13);
+
+    expect(await loadChartedOwners()).toEqual({
+      'old-2026': oldPlayerId,
+      'new-2026': null,
+      'new-2025': oldPlayerId,
+    });
   });
 
   it('succeeds when a player has previously existed with the new name', async () => {
+    await makeCharted('previous-holder-2026', newPlayerId, 2026);
+
     // Add some data for the new player at an earlier date.
     await sql`
       UPDATE players
@@ -839,6 +873,10 @@ describe('processNameChange', () => {
     expect(updatedRequest.status).toBe(NameChangeStatus.ACCEPTED);
     expect(updatedRequest.processedAt).not.toBeNull();
     expect(updatedRequest.migratedDocuments).toBe(11);
+
+    expect(await loadChartedOwners()).toEqual({
+      'previous-holder-2026': newPlayerId,
+    });
   });
 
   it('updates name without any migration if the new player has no data', async () => {
@@ -3922,6 +3960,10 @@ describe('historic name changes', () => {
       await sql`UPDATE players SET total_recordings = 1 WHERE id = ${fooId}`;
       await sql`UPDATE players SET total_recordings = 2 WHERE id = ${barId}`;
       await sql`UPDATE players SET total_recordings = 1 WHERE id = ${bazId}`;
+      await makeCharted('foo-2025', fooId, 2025);
+      await makeCharted('foo-2026', fooId, 2026);
+      await makeCharted('bar-2025', barId, 2025);
+      await makeCharted('baz-2026', bazId, 2026);
 
       const sequenceId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
       await insertHistoricSequence(sequenceId, [
@@ -3949,6 +3991,13 @@ describe('historic name changes', () => {
       expect(await recordingsOf(barId)).toBe(1);
       expect(await challengesOf(barId)).toEqual([barLater]);
 
+      expect(await loadChartedOwners()).toEqual({
+        'foo-2025': bazId,
+        'foo-2026': null,
+        'bar-2025': barId,
+        'baz-2026': bazId,
+      });
+
       // The sequence is accepted and now belongs to the target, so it surfaces
       // as baz's name history.
       const rows = await sql<
@@ -3969,8 +4018,9 @@ describe('historic name changes', () => {
         expect(row.status).toBe(NameChangeStatus.ACCEPTED);
         expect(row.player_id).toBe(bazId);
         expect(row.processed_at).not.toBeNull();
-        // 2 challenge_players + 1 stat + 1 key + 2 recomputed PBs.
-        expect(row.migrated_documents).toBe(6);
+        // 2 challenge_players + 1 stat + 1 key + 1 Charted summary +
+        // 2 recomputed PBs.
+        expect(row.migrated_documents).toBe(7);
       }
     });
 

@@ -254,6 +254,28 @@ export async function updateApiKeys(
   return updated.count;
 }
 
+/**
+ * Reassigns Charted summaries from a source player which is about to be deleted
+ * to the target, except for years in which the target already has one.
+ *
+ * @returns The number of summaries reassigned.
+ */
+async function updateChartedSummaries(
+  targetPlayerId: number,
+  sourcePlayerId: number,
+  db: Db,
+): Promise<number> {
+  const updated = await db`
+    UPDATE charted_summaries
+    SET player_id = ${targetPlayerId}
+    WHERE player_id = ${sourcePlayerId}
+      AND year NOT IN (
+        SELECT year FROM charted_summaries WHERE player_id = ${targetPlayerId}
+      )
+  `;
+  return updated.count;
+}
+
 type SplitRow = {
   id: number;
   type: number;
@@ -1036,6 +1058,10 @@ export async function apply(
     );
   }
 
+  for (const sourceId of plan.emptiedSourceIds) {
+    migratedDocuments += await updateChartedSummaries(targetId, sourceId, db);
+  }
+
   // Recompute PBs for each surviving source record and the target over each
   // of their affected windows.
   const recompute = async (playerId: number, challengeIds: number[]) => {
@@ -1694,6 +1720,11 @@ async function processStandardNameChange(
         WHERE id = ${newPlayer.id}
       `;
     } else {
+      migratedDocuments += await updateChartedSummaries(
+        playerId,
+        newPlayer.id,
+        db,
+      );
       await db`DELETE FROM players WHERE id = ${newPlayer.id}`;
       deletedPlayerId = newPlayer.id;
     }

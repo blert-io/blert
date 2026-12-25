@@ -1,9 +1,10 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import Button from '@/components/button';
+import { trackEvent } from '@/utils/analytics';
 import { challengeSlug } from '@/utils/challenge';
 import { isEditableTarget } from '@/utils/dom';
 import { TICK_MS } from '@/utils/tick';
@@ -61,6 +62,28 @@ export function Story<Summary>({
 }) {
   const [playback, setPlayback] = useState(NOT_STARTED);
   const [paused, setPaused] = useState(false);
+  const viewedCards = useRef(new Set<number>());
+  const wasStarted = useRef(false);
+
+  useEffect(() => {
+    if (viewedCards.current.has(playback.cardIndex)) {
+      return;
+    }
+    viewedCards.current.add(playback.cardIndex);
+    trackEvent('charted_card_viewed', {
+      card: deck[playback.cardIndex].name,
+      position: playback.cardIndex + 1,
+      deckSize: deck.length,
+      year,
+    });
+  }, [playback.cardIndex, deck, year]);
+
+  useEffect(() => {
+    if (wasStarted.current && !playback.started) {
+      trackEvent('charted_replayed', { year });
+    }
+    wasStarted.current = playback.started;
+  }, [playback.started, year]);
 
   useEffect(() => {
     if (paused) {
