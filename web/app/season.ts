@@ -50,3 +50,11 @@ export function currentSeason(): Season | null {
   );
   return activeWindow?.season ?? null;
 }
+
+const CHARTED_START = Date.UTC(2026, 11, 25);
+const CHARTED_END = Date.UTC(2027, 0, 8);
+
+export function isChartedSeason(): boolean {
+  const now = Date.now();
+  return now >= CHARTED_START && now < CHARTED_END;
+}

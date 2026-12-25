@@ -12,7 +12,7 @@ import Tooltip, { GLOBAL_TOOLTIP_ID } from './components/tooltip';
 import Topbar from './components/topbar';
 import { mainLogo } from './logo';
 import Providers from './providers';
-import { currentSeason } from './season';
+import { currentSeason, isChartedSeason } from './season';
 import { THEME_INIT_SCRIPT } from './theme/theme-script';
 
 import './globals.scss';
@@ -122,7 +122,7 @@ export default function RootLayout({
         <Providers>
           <Topbar logo={logo} />
           <LayoutContent className={styles.siteParent}>
-            <LeftNav logo={logo} />
+            <LeftNav logo={logo} showCharted={isChartedSeason()} />
             <div id="portal-root" />
             <EmailVerificationBanner />
             <div className={styles.pageParentContent}>{children}</div>

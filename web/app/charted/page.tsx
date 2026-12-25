@@ -1,8 +1,10 @@
 import { ResolvingMetadata } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 
 import { getSession } from '@/auth';
 import PlayerAvatar from '@/components/player-avatar';
+import { isChartedSeason } from '@/season';
 import YearArtwork from '@/svg/charted-2026.svg';
 import { basicMetadata } from '@/utils/metadata';
 
@@ -13,6 +15,10 @@ import styles from './style.module.scss';
 const SPARKLE_COUNT = 5;
 
 export default async function ChartedHomePage() {
+  if (!isChartedSeason()) {
+    notFound();
+  }
+
   const session = await getSession();
   const players = (session?.connectedPlayers ?? []).filter(
     ({ chartedId }) => chartedId !== null,
