@@ -14,6 +14,35 @@
   color: var(--blert-font-color-secondary);
 }
 
+.stickerLine {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+}
+
+.sticker {
+  flex: none;
+  width: 5em;
+  height: auto;
+  rotate: 8deg;
+  // Outlines the rat in white, like a die-cut sticker.
+  filter: drop-shadow(0.12em 0 0 #fff) drop-shadow(-0.12em 0 0 #fff)
+    drop-shadow(0 0.12em 0 #fff) drop-shadow(0 -0.12em 0 #fff)
+    drop-shadow(0 0.15em 0.2em rgba(0, 0, 0, 0.5));
+  transition:
+    scale 0.25s ease-in,
+    opacity 0.1s;
+
+  &.notStuck {
+    scale: 1.8;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 .raidScales {
   margin-top: auto;
 }

@@ -1,0 +1,86 @@
+@use '@/charted/units.scss' as *;
+
+.duration {
+  margin: 0;
+  font-size: 7em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+
+  small {
+    font-size: 0.45em;
+    letter-spacing: 0;
+  }
+}
+
+.challengeCount {
+  margin: 0.3em 0 0;
+  font-size: 1.5em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.description {
+  margin: 0.6em 0 0;
+  font-size: 0.95em;
+  font-weight: 500;
+  color: var(--blert-font-color-secondary);
+}
+
+.markers {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), 1fr);
+  gap: 0.15em;
+  margin: auto 0;
+  padding: 0;
+  list-style: none;
+  // One em is the width of a column.
+  font-size: calc($CARD_CONTENT_WIDTH / var(--columns));
+
+  li {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border: 0.04em solid var(--blert-font-color-primary);
+    border-radius: 50%;
+  }
+
+  i {
+    font-size: 0.38em;
+  }
+
+  .completed {
+    background: var(--blert-font-color-primary);
+    color: var(--challenge-color-end, var(--challenge-color));
+  }
+
+  .reset {
+    border-style: dashed;
+    border-color: var(--blert-font-color-secondary);
+    color: var(--blert-font-color-secondary);
+  }
+}
+
+.legend {
+  display: flex;
+  gap: 1.4em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9em;
+  color: var(--blert-font-color-secondary);
+
+  i {
+    margin-right: 0.4em;
+  }
+
+  i,
+  strong {
+    color: var(--blert-font-color-primary);
+  }
+
+  strong {
+    font-weight: 800;
+  }
+}

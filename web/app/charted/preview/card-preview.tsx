@@ -43,26 +43,30 @@ function jsonToSummaryFields<Summary>(json: string): Partial<Summary> | null {
 export function CardPreview<Summary extends object>({
   sample,
   cards,
+  cardIndex,
+  onCardChange,
 }: {
   sample: Summary;
   cards: CardDefinition<Summary>[];
+  cardIndex: number;
+  onCardChange: (index: number) => void;
 }) {
-  const [cardIndex, setCardIndex] = useState(0);
-  const [tick, setTick] = useState(cards[0].finalStateTick);
+  const card = cards[cardIndex];
+
+  const [tick, setTick] = useState(card.finalStateTick);
   const [summary, setSummary] = useState(sample);
   const [fieldsJson, setFieldsJson] = useState(() =>
-    summaryFieldsToJson(sample, cards[0].summaryFields),
+    summaryFieldsToJson(sample, card.summaryFields),
   );
   const [onEveryFill, setOnEveryFill] = useState(false);
 
-  const card = cards[cardIndex];
   const fieldsValid = jsonToSummaryFields<Summary>(fieldsJson) !== null;
   const frameChallenges = onEveryFill
     ? FILL_CHALLENGES
     : [frameChallenge(card, summary)];
 
   const selectCard = (index: number) => {
-    setCardIndex(index);
+    onCardChange(index);
     setTick(cards[index].finalStateTick);
     setFieldsJson(summaryFieldsToJson(summary, cards[index].summaryFields));
   };

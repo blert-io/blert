@@ -1,4 +1,5 @@
 import { ChallengeType, maxPartySize } from '@blert/common';
+import Image from 'next/image';
 
 import { challengeSlug, scaleNameAndColor } from '@/utils/challenge';
 
@@ -25,34 +26,34 @@ type RankedChallenge = ChallengesSummary['recordedChallenges'][number] & {
   share: number;
 };
 
-const DOMINANT_SHARE = 0.8;
+const DOMINANT_SHARE = 0.7;
 
 const CLOSE_RUNNER_UP_RATIO = 0.75;
 const LEADING_PAIR_SHARE = 0.7;
 
-const VARIED_CHALLENGE_COUNT = 5;
+const VARIED_CHALLENGE_COUNT = 4;
 const MAJORITY_TOP_SHARE = 0.5;
+
+const STICKER_TICK = 5;
 
 function shareLine(
   challenges: RankedChallenge[],
   top: RankedChallenge,
   year: number,
-): string {
+  tick: number,
+): React.ReactNode {
   if (year === 2026 && top.type === ChallengeType.TFA) {
     if (top.share > DOMINANT_SHARE && top.stats.count >= 100) {
       return 'One raid every four years, and you made it count.';
     }
-    if (top.share > MAJORITY_TOP_SHARE) {
+    if (top.share > MAJORITY_TOP_SHARE && top.stats.count >= 25) {
       return 'Everything else is old news now.';
     }
   }
 
   const runnerUp = challenges.at(1);
-  if (runnerUp === undefined) {
-    if (top.stats.count >= 250) {
-      return 'Jagex writes game updates, but not for you.';
-    }
-    return 'One challenge. Zero distractions.';
+  if (runnerUp === undefined && top.stats.count >= 200) {
+    return 'Jagex writes game updates, but not for you.';
   }
 
   if (top.share >= DOMINANT_SHARE && top.stats.count >= 100) {
@@ -65,19 +66,35 @@ function shareLine(
     return "Unfortunately, you can't blame anyone else.";
   }
 
+  if (runnerUp === undefined) {
+    return null;
+  }
+
   if (
     runnerUp.share / top.share >= CLOSE_RUNNER_UP_RATIO &&
     top.share + runnerUp.share >= LEADING_PAIR_SHARE
   ) {
     const runnerUpName = recordedChallengeName(runnerUp.type, runnerUp.mode);
-    return `${runnerUpName} was right behind it. Pick a side.`;
+    return `${runnerUpName} was right behind it. Commitment issues?`;
   }
 
   if (
-    challenges.length >= VARIED_CHALLENGE_COUNT &&
-    top.share < MAJORITY_TOP_SHARE
+    challenges.filter(({ stats }) => stats.count >= 50).length >=
+      VARIED_CHALLENGE_COUNT &&
+    top.share <= MAJORITY_TOP_SHARE
   ) {
-    return "You'll run anything that can kill you.";
+    return (
+      <span className={styles.stickerLine}>
+        Thanks for being an unofficial Blert QA tester. Here&apos;s a sticker:
+        <Image
+          className={`${styles.sticker} ${tick < STICKER_TICK ? styles.notStuck : ''}`}
+          src="/images/seasonal/christmas-rat-right.png"
+          alt="Rat in a Santa hat"
+          width={100}
+          height={100}
+        />
+      </span>
+    );
   }
 
   return `was ${Math.round(top.share * 100)}% of everything you recorded.`;
@@ -164,6 +181,8 @@ function Challenges({ summary, tick }: CardProps<ChallengesSummary>) {
     return null;
   }
 
+  const line = shareLine(challenges, top, summary.year, tick);
+
   const detailed = challenges.length <= DETAILED_RANKING_LIMIT;
   const entries = challenges.map(({ type, mode, stats }): RankedEntry => {
     const entry = {
@@ -197,9 +216,11 @@ function Challenges({ summary, tick }: CardProps<ChallengesSummary>) {
       >
         {recordedChallengeName(top.type, top.mode)}
       </p>
-      <p className={`${styles.shareLine} ${entranceClass(tick, 3)}`}>
-        {shareLine(challenges, top, summary.year)}
-      </p>
+      {line !== null && (
+        <p className={`${styles.shareLine} ${entranceClass(tick, 3)}`}>
+          {line}
+        </p>
+      )}
       <Ranking
         entries={entries}
         tick={tick}
