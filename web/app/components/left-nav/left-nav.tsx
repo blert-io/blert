@@ -19,6 +19,7 @@ import IdCardIcon from '@/svg/aero-id-card.svg';
 import LeaderboardsIcon from '@/svg/aero-leaderboards.svg';
 import NameChangesIcon from '@/svg/aero-name-changes.svg';
 import TrendsIcon from '@/svg/aero-trends.svg';
+import ChartedArtwork from '@/svg/charted-2026.svg';
 import ThemePicker from '@/theme/theme-picker';
 
 import AccountStatus, { AccountStatusSkeleton } from './account-status';
@@ -42,6 +43,18 @@ const CHALLENGES: ChallengeLink[] = [
     href: '/raids/tob',
   },
   {
+    type: ChallengeType.TFA,
+    short: 'TFA',
+    label: 'The Fractured Archive',
+    href: '/raids/tfa',
+  },
+  {
+    type: ChallengeType.MOKHAIOTL,
+    short: 'Doom',
+    label: 'Mokhaiotl',
+    href: '/challenges/mokhaiotl',
+  },
+  {
     type: ChallengeType.INFERNO,
     short: 'Inferno',
     label: 'Inferno',
@@ -54,22 +67,10 @@ const CHALLENGES: ChallengeLink[] = [
     href: '/challenges/colosseum',
   },
   {
-    type: ChallengeType.MOKHAIOTL,
-    short: 'Doom',
-    label: 'Mokhaiotl',
-    href: '/challenges/mokhaiotl',
-  },
-  {
     type: ChallengeType.TOA,
     short: 'ToA',
     label: 'Tombs of Amascut',
     href: '/raids/toa',
-  },
-  {
-    type: ChallengeType.COX,
-    short: 'CoX',
-    label: 'Chambers of Xeric',
-    href: '/raids/cox',
   },
 ];
 
@@ -126,9 +127,10 @@ function isUnder(pathname: string, base: string): boolean {
 
 type LeftNavProps = {
   logo: string;
+  showCharted: boolean;
 };
 
-export function LeftNav({ logo }: LeftNavProps) {
+export function LeftNav({ logo, showCharted }: LeftNavProps) {
   const { data: session } = authClient.useSession();
   const isMounted = useClientOnly();
   const isLoggedIn = isMounted && !!session?.user;
@@ -142,6 +144,9 @@ export function LeftNav({ logo }: LeftNavProps) {
 
   const connectedPlayers = session?.connectedPlayers ?? [];
   const defaultPlayer = connectedPlayers[0] ?? null;
+  const hasCharted = connectedPlayers.some(
+    ({ chartedId }) => chartedId !== null,
+  );
 
   const hasPlayerList = !collapsed && connectedPlayers.length > 1;
   const onOwnProfile = connectedPlayers.some((player) =>
@@ -272,27 +277,21 @@ export function LeftNav({ logo }: LeftNavProps) {
           </div>
         )}
 
+        {showCharted && isLoggedIn && hasCharted && (
+          <Link
+            className={`${styles.tile} ${styles.charted} ${isUnder(pathname, '/charted') ? styles.active : ''}`}
+            href="/charted"
+            prefetch={false}
+            title="Blert Charted 2026"
+          >
+            <ChartedArtwork className={styles.chartedArtwork} aria-hidden />
+            <span className={styles.tileLabel}>Blert Charted</span>
+          </Link>
+        )}
+
         <div className={styles.divider} />
 
         <div className={styles.grid}>
-          {/* Featured until TFA becomes a regular challenge tile. */}
-          <Link
-            className={`${styles.tile} ${styles.featured} ${isUnder(pathname, '/raids/tfa') ? styles.active : ''}`}
-            href="/raids/tfa"
-            prefetch={false}
-            title="The Fractured Archive"
-          >
-            <span className={styles.tileIcon}>
-              <Image
-                src="/images/tfa.webp"
-                alt="The Fractured Archive"
-                fill
-                sizes="24px"
-                style={{ objectFit: 'contain', top: 1 }}
-              />
-            </span>
-            <span className={styles.tileLabel}>The Fractured Archive</span>
-          </Link>
           {CHALLENGES.map((challenge) => (
             <Link
               key={challenge.type}
