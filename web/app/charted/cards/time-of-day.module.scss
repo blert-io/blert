@@ -1,0 +1,165 @@
+@use '@/charted/units.scss' as *;
+
+$BUSIEST_COLOR: #ffdf8e;
+$BAR_COLOR: #5c6aa8;
+
+.timeOfDay {
+  isolation: isolate;
+  background: linear-gradient(#0b0d24, #141130);
+
+  // Stars.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image:
+      radial-gradient(circle, #fff 0 0.05em, transparent 0.08em),
+      radial-gradient(circle, #fff 0 0.08em, transparent 0.11em);
+    background-size:
+      7em 9em,
+      13em 11em;
+    background-position:
+      1.5em 2em,
+      5em 7em;
+    opacity: 0.3;
+  }
+}
+
+.headline {
+  margin: 0.3em 0 0;
+  font-size: 1.7em;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+$DIAL_SIZE: 22em;
+$RING_RADIUS: 6.2em;
+$MINIMUM_BAR_HEIGHT: 0.35em;
+$BAR_WIDTH: 0.9em;
+$BAR_STAGGER: 0.04s;
+
+.dial {
+  position: relative;
+  width: $DIAL_SIZE;
+  height: $DIAL_SIZE;
+  margin: auto;
+
+  // Clock.
+  i {
+    position: absolute;
+    left: calc(50% - $BAR_WIDTH / 2);
+    bottom: 50%;
+    width: $BAR_WIDTH;
+    height: calc(
+      $MINIMUM_BAR_HEIGHT + var(--share-of-most) *
+        ($DIAL_SIZE / 2 - $RING_RADIUS - $MINIMUM_BAR_HEIGHT)
+    );
+    transform-origin: bottom;
+    transform: rotate(calc(var(--hour) * 15deg)) translateY(-$RING_RADIUS);
+
+    &::before {
+      content: '';
+      display: block;
+      height: 100%;
+      border-radius: calc($BAR_WIDTH / 2);
+      background: $BAR_COLOR;
+      transform-origin: bottom;
+      transition: scale $TICK cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      transition-delay: calc(var(--hour) * $BAR_STAGGER);
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+      }
+    }
+
+    &.busiest::before {
+      background: $BUSIEST_COLOR;
+    }
+  }
+
+  &.collapsed i::before {
+    scale: 1 0;
+  }
+}
+
+.hourLabel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 0.75em;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--blert-font-color-secondary);
+  transform: translate(-50%, -50%) rotate(calc(var(--hour) * 15deg))
+    translateY(-6.9em) rotate(calc(var(--hour) * -15deg));
+}
+
+$DAY_BAR_HEIGHT: 2.6em;
+
+.days {
+  display: flex;
+  gap: 0.5em;
+  margin-bottom: 1.4em;
+
+  > span {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.3em;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--blert-font-color-secondary);
+  }
+
+  i {
+    width: 100%;
+    height: calc(
+      $MINIMUM_BAR_HEIGHT + var(--share-of-most) *
+        ($DAY_BAR_HEIGHT - $MINIMUM_BAR_HEIGHT)
+    );
+    border-radius: 0.3em;
+    background: $BAR_COLOR;
+    transform-origin: bottom;
+    transition: scale $TICK cubic-bezier(0.2, 0.9, 0.3, 1.2);
+    transition-delay: calc(var(--day) * $BAR_STAGGER);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    &.busiest {
+      background: $BUSIEST_COLOR;
+    }
+  }
+
+  &.collapsed i {
+    scale: 1 0;
+  }
+}
+
+.busiestShare {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  margin: 0;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: var(--blert-font-color-secondary);
+
+  strong {
+    font-size: 3.4em;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: $BUSIEST_COLOR;
+  }
+}

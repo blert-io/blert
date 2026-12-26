@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import {
   LATEST_VERSION,
   parseAndValidate,
@@ -900,6 +902,136 @@ describe('BCF Validator', () => {
           expect(result.errors[0].path).toBe('/config/rowOrder/0');
           expect(result.errors[0].message).toContain('does not reference');
         }
+      });
+
+      it('rejects duplicate IDs in rowOrder', () => {
+        const doc = {
+          ...minimalValidBCF,
+          config: {
+            totalTicks: 10,
+            rowOrder: ['p1', 'p1'],
+          },
+        };
+        const result = validate(doc);
+        expect(result.valid).toBe(false);
+        if (!result.valid) {
+          expect(result.errors).toEqual([
+            {
+              path: '/config/rowOrder/1',
+              message: 'Duplicate row ID: "p1"',
+              type: 'semantic',
+            },
+          ]);
+        }
+      });
+
+      it('rejects duplicate __proto__ IDs in rowOrder', () => {
+        const doc = {
+          ...minimalValidBCF,
+          config: {
+            totalTicks: 10,
+            rowOrder: ['__proto__', '__proto__'],
+          },
+          timeline: {
+            actors: [
+              { type: 'player' as const, id: '__proto__', name: 'Player 1' },
+            ],
+            ticks: [],
+          },
+        };
+        const result = validate(doc);
+        expect(result.valid).toBe(false);
+        if (!result.valid) {
+          expect(result.errors).toEqual([
+            {
+              path: '/config/rowOrder/1',
+              message: 'Duplicate row ID: "__proto__"',
+              type: 'semantic',
+            },
+          ]);
+        }
+      });
+
+      describe('maxErrors', () => {
+        it('caps semantic errors across rowOrder', () => {
+          const rowOrder = Array.from(
+            { length: 500 },
+            (_, i) => `missing_${i}`,
+          );
+          const doc = {
+            ...minimalValidBCF,
+            config: {
+              totalTicks: 10,
+              rowOrder,
+            },
+          };
+
+          const result = validate(doc, { maxErrors: 5 });
+          expect(result.valid).toBe(false);
+          if (!result.valid) {
+            expect(result.errors).toHaveLength(5);
+            expect(result.errors[0].path).toBe('/config/rowOrder/0');
+            expect(result.errors[4].path).toBe('/config/rowOrder/4');
+          }
+        });
+
+        it('caps semantic errors across ticks, cells, and actions', () => {
+          const doc = {
+            ...minimalValidBCF,
+            config: { totalTicks: 10 },
+            timeline: {
+              actors: [{ type: 'player' as const, id: 'p1', name: 'Player 1' }],
+              ticks: Array.from({ length: 50 }, () => ({
+                tick: 99,
+                cells: [
+                  {
+                    actorId: 'missing',
+                    actions: [
+                      {
+                        type: 'attack' as const,
+                        attackType: 'SCYTHE',
+                        specCost: 50,
+                        targetActorId: 'also_missing',
+                      },
+                    ],
+                  },
+                ],
+              })),
+            },
+          };
+
+          const result = validate(doc, { maxErrors: 3 });
+          expect(result.valid).toBe(false);
+          if (!result.valid) {
+            expect(result.errors).toHaveLength(3);
+          }
+        });
+
+        it('caps schema errors when maxErrors is smaller than returned schema errors', () => {
+          const doc = {
+            ...minimalValidBCF,
+            timeline: {
+              actors: [{ type: 'invalid', id: 'p1', name: 'Test' }],
+              ticks: [],
+            },
+          };
+
+          const result = validate(doc, { allErrors: false, maxErrors: 1 });
+          expect(result.valid).toBe(false);
+          if (!result.valid) {
+            expect(result.errors).toHaveLength(1);
+            expect(result.errors[0].type).toBe('schema');
+          }
+        });
+
+        it.each([0, -1, 1.5, NaN])(
+          'rejects invalid maxErrors value %s',
+          (maxErrors) => {
+            expect(() => validate(minimalValidBCF, { maxErrors })).toThrow(
+              RangeError,
+            );
+          },
+        );
       });
 
       it('should accept valid phases array', () => {

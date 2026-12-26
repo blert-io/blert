@@ -2,35 +2,10 @@
 
 .deaths {
   @include tintedCard(var(--blert-red));
+  --icon-color: var(--blert-red);
   isolation: isolate;
-}
-
-.skull {
-  position: absolute;
-  top: 0.12em;
-  right: -0.12em;
-  z-index: -1;
-  font-size: 24em;
-  color: color-mix(in srgb, var(--blert-red) 14%, transparent);
-  rotate: 12deg;
 }
 
 .total {
   color: var(--blert-red);
-}
-
-$CHATBOX_BACKGROUND: #cbbb9d;
-$CHATBOX_BORDER: #5a4f3a;
-$CHATBOX_TEXT: #000;
-
-.deathMessage {
-  align-self: flex-start;
-  margin: auto 0 0;
-  padding: 0.25em 0.6em 0.3em;
-  border: 0.12em solid $CHATBOX_BORDER;
-  background: $CHATBOX_BACKGROUND;
-  color: $CHATBOX_TEXT;
-  font-family: var(--font-runescape), sans-serif;
-  font-size: 1.2em;
-  line-height: 1.1;
 }

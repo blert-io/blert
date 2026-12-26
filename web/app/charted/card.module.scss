@@ -47,6 +47,27 @@ $BIG_COUNT_CHARACTER_WIDTH: 0.58;
   font-variant-numeric: tabular-nums;
 }
 
+.yearArtwork {
+  display: block;
+  height: auto;
+
+  // Digits 1 and 2 are the "20" and digits 3 and 4 the current year.
+  // The SVG loader prefixes the artwork's class names with its file name.
+  [class*='fill'][class*='digit-1'],
+  [class*='fill'][class*='digit-2'],
+  [class*='line'][class*='digit-3'],
+  [class*='line'][class*='digit-4'] {
+    color: var(--blert-font-color-primary);
+  }
+
+  [class*='line'][class*='digit-1'],
+  [class*='line'][class*='digit-2'],
+  [class*='fill'][class*='digit-3'],
+  [class*='fill'][class*='digit-4'] {
+    color: var(--blert-purple);
+  }
+}
+
 .countUnit {
   margin: 0;
   font-size: 2em;
@@ -55,11 +76,55 @@ $BIG_COUNT_CHARACTER_WIDTH: 0.58;
   letter-spacing: -0.02em;
 }
 
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  margin: 0;
+  font-weight: 600;
+  color: var(--blert-font-color-secondary);
+
+  strong {
+    font-size: 2.6em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--blert-font-color-primary);
+  }
+}
+
 .closingLine {
   margin: auto 0 0;
   font-size: 0.95em;
   font-weight: 500;
   color: var(--blert-font-color-secondary);
+}
+
+// A large icon in the corner of a card, in the card's `--icon-color`.
+.backgroundIcon {
+  position: absolute;
+  top: 0.12em;
+  right: -0.12em;
+  z-index: -1;
+  font-size: 24em;
+  color: color-mix(in srgb, var(--icon-color) 14%, transparent);
+  rotate: 12deg;
+}
+
+$CHATBOX_BACKGROUND: #cbbb9d;
+$CHATBOX_BORDER: #5a4f3a;
+$CHATBOX_TEXT: #000;
+
+.chatMessage {
+  align-self: flex-start;
+  margin: auto 0 0;
+  padding: 0.25em 0.6em 0.3em;
+  border: 0.12em solid $CHATBOX_BORDER;
+  background: $CHATBOX_BACKGROUND;
+  color: $CHATBOX_TEXT;
+  font-family: var(--font-runescape), sans-serif;
+  font-size: 1.2em;
+  line-height: 1.1;
 }
 
 .entrance {

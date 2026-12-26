@@ -80,20 +80,3 @@
 .outcomeLegend li:nth-child(3)::before {
   opacity: 0.22;
 }
-
-.figure {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6em;
-  margin: 0;
-  font-weight: 600;
-  color: var(--blert-font-color-secondary);
-
-  strong {
-    font-size: 2.6em;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    font-variant-numeric: tabular-nums;
-    color: var(--blert-font-color-primary);
-  }
-}

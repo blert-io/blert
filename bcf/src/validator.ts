@@ -123,7 +123,7 @@ export interface ValidateOptions {
 
   /**
    * Whether to report every schema error instead of stopping at the first
-   * invalid location. Semantic errors are always reported in full.
+   * invalid location. Semantic errors are bounded separately by `maxErrors`.
    *
    * Collecting every schema error takes time quadratic in the number of errors,
    * so disable this if inputs can be large or untrusted.
@@ -131,6 +131,14 @@ export interface ValidateOptions {
    * @default true
    */
   allErrors?: boolean;
+
+  /**
+   * Maximum number of validation errors to return.
+   *
+   * Must be a positive integer if specified. Set this when validating large or
+   * untrusted inputs to bound response size and allocation cost.
+   */
+  maxErrors?: number;
 }
 
 /**
@@ -283,10 +291,16 @@ class SemanticValidator {
   private readonly npcLifecycles = new Map<string, NpcLifecycle>();
 
   private readonly version: BCFVersion;
+  private readonly maxErrors: number;
 
-  constructor(doc: BlertChartFormatLax, version: BCFVersion) {
+  constructor(
+    doc: BlertChartFormatLax,
+    version: BCFVersion,
+    maxErrors: number = Infinity,
+  ) {
     this.doc = doc;
     this.version = version;
+    this.maxErrors = maxErrors;
   }
 
   validate(): ValidationError[] {
@@ -299,7 +313,9 @@ class SemanticValidator {
   }
 
   private error(path: string, message: string): void {
-    this.errors.push({ path, message, type: 'semantic' });
+    if (this.errors.length < this.maxErrors) {
+      this.errors.push({ path, message, type: 'semantic' });
+    }
   }
 
   private isTickInBounds(tick: number): boolean {
@@ -360,8 +376,15 @@ class SemanticValidator {
       return;
     }
 
+    const seenRowIds = new Set<string>();
+
     for (let i = 0; i < rowOrder.length; i++) {
       const rowId = rowOrder[i];
+      if (seenRowIds.has(rowId)) {
+        this.error(`/config/rowOrder/${i}`, `Duplicate row ID: "${rowId}"`);
+      }
+      seenRowIds.add(rowId);
+
       if (!this.actors.has(rowId)) {
         this.error(
           `/config/rowOrder/${i}`,
@@ -582,8 +605,9 @@ function getTargetActorId<ActionType extends { type: string }>(
 function validateSemantics(
   doc: BlertChartFormatLax,
   version: BCFVersion,
+  maxErrors?: number,
 ): ValidationError[] {
-  return new SemanticValidator(doc, version).validate();
+  return new SemanticValidator(doc, version, maxErrors).validate();
 }
 
 /**
@@ -627,7 +651,12 @@ export function validate(
 
 export function validate(
   data: unknown,
-  options?: { version?: undefined; strict?: undefined; allErrors?: boolean },
+  options?: {
+    version?: undefined;
+    strict?: undefined;
+    allErrors?: boolean;
+    maxErrors?: number;
+  },
 ): ValidationResultLax;
 
 export function validate(
@@ -639,6 +668,15 @@ export function validate(
   data: unknown,
   options?: ValidateOptions,
 ): ValidationResult {
+  const maxErrors = options?.maxErrors;
+  if (
+    maxErrors !== undefined &&
+    maxErrors !== Infinity &&
+    (!Number.isInteger(maxErrors) || maxErrors < 1)
+  ) {
+    throw new RangeError('maxErrors must be a positive integer');
+  }
+
   const strict = options?.strict ?? options?.version !== undefined;
 
   const documentVersion = getDocumentVersion(data);
@@ -694,12 +732,18 @@ export function validate(
     options?.allErrors ?? true,
   );
   if (schemaErrors.length > 0) {
-    return { valid: false, errors: schemaErrors };
+    return {
+      valid: false,
+      errors:
+        maxErrors !== undefined
+          ? schemaErrors.slice(0, maxErrors)
+          : schemaErrors,
+    };
   }
 
   const doc = data as BlertChartFormatLax;
 
-  const semanticErrors = validateSemantics(doc, version);
+  const semanticErrors = validateSemantics(doc, version, maxErrors);
   if (semanticErrors.length > 0) {
     return { valid: false, errors: semanticErrors };
   }
@@ -739,7 +783,12 @@ export function parseAndValidate(
 
 export function parseAndValidate(
   json: string,
-  options?: { version?: undefined; strict?: undefined; allErrors?: boolean },
+  options?: {
+    version?: undefined;
+    strict?: undefined;
+    allErrors?: boolean;
+    maxErrors?: number;
+  },
 ): ValidationResultLax;
 
 export function parseAndValidate(

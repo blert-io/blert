@@ -60,7 +60,6 @@
           "items": {
             "$ref": "#/$defs/idString"
           },
-          "uniqueItems": true,
           "minItems": 1
         }
       }

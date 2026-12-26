@@ -8,6 +8,7 @@ import {
 } from 'recharts';
 
 import { numberLabel } from '@/utils/recharts';
+import { formatHour, utcHourToLocal } from '@/utils/time';
 
 import styles from './style.module.scss';
 
@@ -25,18 +26,6 @@ type ActivityChartProps = {
   valueLabel?: string;
   startHour?: number;
 };
-
-function utcToLocal(utcHour: number) {
-  const date = new Date();
-  date.setUTCHours(utcHour, 0, 0, 0);
-  return date.getHours();
-}
-
-function formatHour(hour: number) {
-  const ampm = hour >= 12 ? 'PM' : 'AM';
-  const h = hour % 12 || 12;
-  return `${h}:00 ${ampm}`;
-}
 
 export default function ActivityChart({
   data,
@@ -84,7 +73,7 @@ export default function ActivityChart({
             dataKey="hour"
             interval="preserveStartEnd"
             tickFormatter={(hour) =>
-              formatHour(utcToLocal((startHour + hour) % 24))
+              formatHour(utcHourToLocal((startHour + hour) % 24))
             }
             stroke="var(--blert-font-color-secondary)"
             tick={{ fontSize: 10 }}
@@ -101,7 +90,7 @@ export default function ActivityChart({
             }}
             formatter={(value) => [`${String(value)} ${valueLabel}`, 'Active']}
             labelFormatter={numberLabel((hour) => {
-              const localHour = utcToLocal((startHour + hour) % 24);
+              const localHour = utcHourToLocal((startHour + hour) % 24);
               return formatHour(localHour);
             })}
           />

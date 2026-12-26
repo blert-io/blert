@@ -1,0 +1,12 @@
+@use '@/mixins.scss' as *;
+
+.charted {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100dvh - var(--email-banner-height, 0px));
+
+  @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
+    height: calc(100dvh - $TOPBAR_HEIGHT - var(--email-banner-height, 0px));
+  }
+}

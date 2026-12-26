@@ -79,7 +79,7 @@ export function Cover({
         {summary.username}&apos;s year in PvM
       </p>
       <YearArtwork
-        className={`${styles.year} ${entranceClass(tick, 2)}`}
+        className={`${cardStyles.yearArtwork} ${styles.year} ${entranceClass(tick, 2)}`}
         role="img"
         aria-label={String(summary.year)}
       />

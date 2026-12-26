@@ -1,0 +1,47 @@
+// The story's replay hint floats over the bottom of its last card.
+$REPLAY_HINT_SPACE: 96px;
+
+section.summary {
+  padding-bottom: $REPLAY_HINT_SPACE;
+}
+
+.year {
+  flex: none;
+  width: 10.5em;
+}
+
+.username {
+  margin: auto 0 0;
+  // Fits twelve Ws, the widest possible username.
+  font-size: 2.1em;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.stats {
+  margin: 0.6em 0 0;
+
+  div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1em;
+    padding: 0.5em 0;
+    border-top: 0.12em solid var(--blert-divider-color);
+  }
+
+  dt {
+    font-weight: 600;
+    color: var(--blert-font-color-secondary);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 1.5em;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+}

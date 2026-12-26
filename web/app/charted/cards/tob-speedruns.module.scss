@@ -1,0 +1,151 @@
+@use '@/charted/units.scss' as *;
+
+$BOSS_WIDTH: 3.4em;
+$ROOM_WIDTH: 4.4em;
+$FAILURES_WIDTH: 7.2em;
+
+.tobSpeedruns {
+  font-variant-numeric: tabular-nums;
+}
+
+.funnel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin: 1.4em 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--blert-font-color-secondary);
+
+  li {
+    flex: 1;
+    display: grid;
+    grid-template-columns: $BOSS_WIDTH $ROOM_WIDTH 1fr $FAILURES_WIDTH;
+    align-items: center;
+  }
+
+  strong {
+    font-weight: 800;
+    color: var(--blert-font-color-primary);
+  }
+}
+
+.boss {
+  position: relative;
+  width: 3em;
+  height: 3.6em;
+
+  img {
+    object-fit: contain;
+  }
+}
+
+.room,
+.failures {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.section {
+  align-self: stretch;
+  // Hides the seam between one room's section and the next.
+  margin-bottom: -1px;
+  background: var(--challenge-color);
+}
+
+.failures {
+  padding-left: 0.3em;
+  white-space: nowrap;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+  }
+
+  i {
+    width: 1.2em;
+    font-size: 0.85em;
+    text-align: center;
+  }
+
+  .wipeIcon {
+    color: var(--blert-red);
+  }
+}
+
+// Centered below the end of the funnel.
+.finished {
+  position: relative;
+  margin: 0.5em $FAILURES_WIDTH 0 ($BOSS_WIDTH + $ROOM_WIDTH);
+
+  p {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    color: var(--blert-font-color-secondary);
+  }
+
+  strong {
+    font-size: 4.6em;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--challenge-color);
+  }
+
+  .best {
+    margin-top: 0.4em;
+    color: var(--blert-font-color-primary);
+  }
+}
+
+.sticker {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  display: grid;
+  place-items: center;
+  width: $FAILURES_WIDTH;
+  translate: 0 -50%;
+  rotate: 12deg;
+  transition:
+    scale 0.25s ease-in,
+    opacity 0.1s;
+
+  &.notStuck {
+    scale: 1.8;
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  i {
+    font-size: 6.2em;
+    color: #ffc93c;
+    // Outlines the star in white, like a die-cut sticker.
+    filter: drop-shadow(0.02em 0 0 #fff) drop-shadow(-0.02em 0 0 #fff)
+      drop-shadow(0 0.02em 0 #fff) drop-shadow(0 -0.02em 0 #fff)
+      drop-shadow(0 0.025em 0.03em rgba(0, 0, 0, 0.5));
+  }
+
+  span {
+    position: relative;
+    margin-top: 0.4em;
+    color: #b3261e;
+    font-size: 1.25em;
+    line-height: 1;
+    text-align: center;
+  }
+}

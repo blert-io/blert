@@ -289,6 +289,8 @@ export type LinkingCode = {
 export type ConnectedPlayer = {
   id: number;
   username: string;
+  /** Public ID of the player's latest Charted. */
+  chartedId: string | null;
 };
 
 /**

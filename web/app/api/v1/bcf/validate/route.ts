@@ -10,6 +10,45 @@ import {
 import { withApiRoute } from '@/api/handler';
 
 const MAX_BODY_SIZE = 5 * 1024 * 1024;
+const MAX_VALIDATION_ERRORS = 100;
+
+class PayloadTooLargeError extends Error {}
+
+async function readTextWithLimit(
+  request: NextRequest,
+  maxBytes: number,
+): Promise<string> {
+  if (request.body === null) {
+    return '';
+  }
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  let totalBytes = 0;
+  let text = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        throw new PayloadTooLargeError();
+      }
+
+      text += decoder.decode(value, { stream: true });
+    }
+
+    text += decoder.decode();
+    return text;
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 type ValidateResponse =
   | { valid: true; version: string }
@@ -19,8 +58,17 @@ export const POST = withApiRoute(
   { route: '/api/v1/bcf/validate' },
   async (request: NextRequest) => {
     const contentLength = request.headers.get('content-length');
-    if (contentLength !== null && parseInt(contentLength, 10) > MAX_BODY_SIZE) {
-      return Response.json({ error: 'payload_too_large' }, { status: 413 });
+    if (contentLength !== null) {
+      const trimmed = contentLength.trim();
+      if (!/^\d+$/.test(trimmed)) {
+        return Response.json(
+          { error: 'invalid_content_length' },
+          { status: 400 },
+        );
+      }
+      if (Number(trimmed) > MAX_BODY_SIZE) {
+        return Response.json({ error: 'payload_too_large' }, { status: 413 });
+      }
     }
 
     const searchParams = request.nextUrl.searchParams;
@@ -54,8 +102,11 @@ export const POST = withApiRoute(
 
     let body: string;
     try {
-      body = await request.text();
-    } catch {
+      body = await readTextWithLimit(request, MAX_BODY_SIZE);
+    } catch (error) {
+      if (error instanceof PayloadTooLargeError) {
+        return Response.json({ error: 'payload_too_large' }, { status: 413 });
+      }
       return Response.json({ error: 'invalid_body' }, { status: 400 });
     }
 
@@ -63,6 +114,7 @@ export const POST = withApiRoute(
       version,
       strict,
       allErrors: false,
+      maxErrors: MAX_VALIDATION_ERRORS,
     });
 
     let response: ValidateResponse;

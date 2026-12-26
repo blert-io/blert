@@ -1,0 +1,152 @@
+@use '@/charted/units.scss' as *;
+
+.teammates {
+  isolation: isolate;
+  background: linear-gradient(#33150e, #150c11);
+
+  &::before {
+    content: '1';
+    position: absolute;
+    top: 0.02em;
+    right: -0.04em;
+    z-index: -1;
+    font-size: 34em;
+    font-weight: 800;
+    line-height: 1;
+    color: transparent;
+    -webkit-text-stroke: 0.008em rgba(255, 154, 92, 0.3);
+  }
+}
+
+.opening {
+  max-width: 16em;
+  margin: 0.8em 0 0;
+  font-size: 1.1em;
+  font-weight: 500;
+  color: var(--blert-font-color-secondary);
+}
+
+.special {
+  position: relative;
+  font-weight: 700;
+  color: #ff9db5;
+  text-shadow: 0 0 0.6em rgba(255, 110, 150, 0.45);
+  animation: heartbeatGlow (4 * $TICK) ease-in-out infinite;
+
+  &::before,
+  &::after {
+    content: '✦' / '';
+    position: absolute;
+    font-size: 0.5em;
+    font-style: normal;
+    line-height: 1;
+    color: #ffe3ea;
+    opacity: 0;
+    // Appear while the glow rests after its second pair of heartbeats.
+    animation: sparkle (1.5 * $TICK) ease-in-out (6.5 * $TICK);
+  }
+
+  &::before {
+    top: -0.3em;
+    right: -0.6em;
+  }
+
+  &::after {
+    bottom: 0;
+    left: -0.8em;
+    animation-delay: 7 * $TICK;
+  }
+
+  &,
+  &::before,
+  &::after {
+    animation-play-state: var(--charted-loop-play-state, running);
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes sparkle {
+  from,
+  to {
+    opacity: 0;
+    scale: 0.3;
+  }
+
+  50% {
+    opacity: 1;
+    scale: 1;
+    rotate: 45deg;
+  }
+}
+
+@keyframes heartbeatGlow {
+  12%,
+  36% {
+    text-shadow: 0 0 0.7em rgba(255, 110, 150, 0.95);
+  }
+
+  24%,
+  60% {
+    text-shadow: 0 0 0.6em rgba(255, 110, 150, 0.45);
+  }
+}
+
+.closest {
+  margin: auto 0 0.1em;
+  font-size: calc(4.6em * var(--fit));
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.challengeCount {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  margin: 0;
+  font-weight: 600;
+  color: var(--blert-font-color-secondary);
+
+  span {
+    font-size: 2.6em;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--blert-font-color-primary);
+  }
+}
+
+.mostShared {
+  margin: 0;
+  font-weight: 600;
+  color: var(--blert-font-color-secondary);
+}
+
+.others {
+  margin: 2em 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: 1.6em 1fr auto;
+    align-items: baseline;
+    padding: 0.55em 0;
+    border-top: 1px solid rgba(var(--blert-font-color-primary-base), 0.2);
+  }
+
+  span {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--blert-font-color-secondary);
+  }
+
+  strong {
+    font-size: 1.3em;
+    font-weight: 800;
+  }
+}

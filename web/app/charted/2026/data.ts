@@ -3,17 +3,14 @@ import { TfaStage } from '@blert/common';
 import { PlayerYearSummary } from '../data';
 
 export type Player2026Summary = PlayerYearSummary & {
-  /** `null` for a player with no TFAs. */
+  /** `null` for a player with sufficiently few TFAs. */
   archive: {
     firstRecordedAt: string;
     /** Challenges of every type the player recorded since their first TFA. */
     challengesSinceFirstRaid: number;
     bosses: Record<TfaStage, { attempts: number; wipes: number } | null>;
 
-    /**
-     * Set if the player has at least two completions in a single scale in
-     * different calendar weeks.
-     */
+    /** `null` if the player did not improve enough at any scale. */
     progression: {
       scale: number;
       /** Player's PBs chronologically. */

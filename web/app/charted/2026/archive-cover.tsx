@@ -30,8 +30,6 @@ function tfaCount(summary: ArchiveCoverSummary): number {
   return raids?.stats.count ?? 0;
 }
 
-const MINIMUM_RAIDS = 15;
-
 const DOMINANT_SHARE_PERCENT = 75;
 const MINOR_SHARE_PERCENT = 25;
 
@@ -70,7 +68,7 @@ function firstRaidSentence(
 
   return (
     <>
-      Since {date}, it&apos;s made up {sharePercent}% of your challenges.
+      Since {date}, it&apos;s made up {sharePercent}% of all your runs.
     </>
   );
 }
@@ -104,6 +102,9 @@ function ArchiveCover({ summary, tick }: CardProps<ArchiveCoverSummary>) {
           sizes="360px"
         />
       </div>
+      <p className={`${cardStyles.leadIn} ${entranceClass(tick, 3)}`}>
+        You recorded
+      </p>
       <p
         className={`${styles.raidCount} ${entranceClass(tick, COUNT_START_TICK)}`}
       >
@@ -131,7 +132,7 @@ export const ARCHIVE_COVER_DEFINITION = {
   summaryFields: SUMMARY_FIELDS,
   finalStateTick: 8,
   durationTicks: 14,
-  eligible: (summary) =>
-    summary.archive !== null && tfaCount(summary) >= MINIMUM_RAIDS,
+  eligible: ({ archive }) => archive !== null,
+  glow: { challenge: ChallengeType.TFA },
   Component: ArchiveCover,
 } satisfies CardDefinition<ArchiveCoverSummary>;
