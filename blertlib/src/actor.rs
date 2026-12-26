@@ -81,6 +81,10 @@ impl TryFrom<String> for Rsn {
     }
 }
 
+#[expect(
+    clippy::try_from_instead_of_from_str,
+    reason = "pairs with TryFrom<String>"
+)]
 impl TryFrom<&str> for Rsn {
     type Error = InvalidRsn;
 

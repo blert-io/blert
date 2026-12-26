@@ -2,6 +2,7 @@
 
 // Disable lints for generated code.
 #![allow(
+    clippy::deprecated_attributes_without_since,
     clippy::doc_markdown,
     clippy::must_use_candidate,
     clippy::too_many_lines
