@@ -57,7 +57,7 @@ pub struct PriceResolver {
 impl PriceResolver {
     pub fn new(fetch_timeout: Option<Duration>) -> PriceResolver {
         let https = hyper_rustls::HttpsConnectorBuilder::new()
-            .with_native_roots()
+            .with_provider_and_native_roots(rustls::crypto::aws_lc_rs::default_provider())
             .expect("native roots")
             .https_or_http()
             .enable_http1()
