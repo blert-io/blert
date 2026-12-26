@@ -136,6 +136,11 @@ export function toBcf(
     });
   }
 
+  const mazeTicks = sotetsegMazeTicks(eventsByType, npcState, totalTicks);
+
+  // Last known cooldowns of players, by name.
+  const offCooldownTicks = new Map<string, number>();
+
   const ticks: BCFTick[] = [];
   for (let tick = 0; tick < totalTicks; tick++) {
     const tickData = buildTick(
@@ -144,6 +149,8 @@ export function toBcf(
       npcState,
       eventsByTick[tick] ?? [],
       npcActorIds,
+      mazeTicks.has(tick),
+      offCooldownTicks,
     );
     if (tickData !== null) {
       ticks.push(tickData);
@@ -299,20 +306,71 @@ function buildBcfEncounterPhases(
   return encounterPhases;
 }
 
+/**
+ * Returns the ticks of each Sotetseg maze, from its proc through the tick on
+ * which Sotetseg is next seen active. Until then he is either idle or, if every
+ * recording player is underground, not visible.
+ */
+function sotetsegMazeTicks(
+  eventsByType: EventTypeMap,
+  npcState: RoomNpcMap,
+  totalTicks: number,
+): Set<number> {
+  const mazeTicks = new Set<number>();
+
+  const procs = eventsByType[EventType.TOB_SOTE_MAZE_PROC] ?? [];
+  if (procs.length === 0) {
+    return mazeTicks;
+  }
+
+  const sotetsegs = [...npcState.values()].filter((npc) =>
+    Npc.isSotetseg(npc.spawnNpcId),
+  );
+  const isActive = (tick: number) =>
+    sotetsegs.some((npc) => {
+      const id = npc.stateByTick[tick]?.id;
+      return id !== undefined && !Npc.isSotetsegIdle(id);
+    });
+
+  for (const { tick: procTick } of procs) {
+    mazeTicks.add(procTick);
+    for (let tick = procTick + 1; tick < totalTicks; tick++) {
+      mazeTicks.add(tick);
+      if (isActive(tick)) {
+        break;
+      }
+    }
+  }
+
+  return mazeTicks;
+}
+
 function buildTick(
   tick: number,
   playerState: PlayerStateMap,
   npcState: RoomNpcMap,
   events: Event[],
   npcActorIds: Map<number, NpcActorId>,
+  inMaze: boolean,
+  offCooldownTicks: Map<string, number>,
 ): BCFTick | null {
   const cells: BCFCell[] = [];
 
   for (const [playerName, player] of playerState) {
     const state = player.stateByTick[tick];
     if (state === null) {
+      // Players in the other realm of a Sotetseg maze can't be seen, but they
+      // lose ticks to it all the same.
+      const offCooldownTick = offCooldownTicks.get(playerName);
+      if (inMaze && offCooldownTick !== undefined && offCooldownTick <= tick) {
+        cells.push({
+          actorId: toBcfNormalizedPlayerName(playerName),
+          state: { offCooldown: true },
+        });
+      }
       continue;
     }
+    offCooldownTicks.set(playerName, state.player.offCooldownTick);
 
     const cell = buildPlayerCell(
       toBcfNormalizedPlayerName(playerName),
