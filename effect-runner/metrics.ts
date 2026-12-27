@@ -67,6 +67,16 @@ const pollDuration = new Histogram({
   registers: [register],
 });
 
+const dispatchDuration = new Histogram({
+  name: 'effect_runner_dispatch_duration_ms',
+  help: 'Time taken by a handler to process a batch of events',
+  labelNames: ['handler'] as const,
+  buckets: [
+    15, 60, 250, 500, 1_000, 2_000, 5_000, 10_000, 30_000, 60_000, 120_000,
+  ],
+  registers: [register],
+});
+
 const sweptEvents = new Counter({
   name: 'effect_runner_swept_events_total',
   help: 'Finished events deleted by the retention sweep',
@@ -117,6 +127,10 @@ export function observeDeliveryLatency(
 export function observePoll(durationMs: number): void {
   polls.inc();
   pollDuration.observe(durationMs);
+}
+
+export function observeDispatch(handler: string, durationMs: number): void {
+  dispatchDuration.observe({ handler }, durationMs);
 }
 
 /** Counts a failed poll iteration. */

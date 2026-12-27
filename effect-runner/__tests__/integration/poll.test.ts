@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { ALL_EFFECT_EVENT_KINDS, EffectEventKind } from '../../effects';
 import { subscriptionsOf } from '../../handlers';
 import {
+  DeliveryOutcome,
   DeliveryRow,
   Dispatcher,
   EffectHandler,
@@ -189,4 +190,79 @@ describe('Poller', () => {
         ]),
       );
     }));
+
+  it('continues delivering to other handlers while one is stuck', async () => {
+    const stuckDelivery = Promise.withResolvers<DeliveryOutcome>();
+    const stuckDeliver = jest
+      .fn<EffectHandler['deliver']>()
+      .mockResolvedValue({ status: 'delivered' })
+      .mockReturnValueOnce(stuckDelivery.promise);
+    const deliver = jest
+      .fn<EffectHandler['deliver']>()
+      .mockResolvedValue({ status: 'delivered' });
+    const plan = () => Promise.resolve([SINGLE_MESSAGE_KEY]);
+    const handlers: EffectHandler[] = [
+      {
+        key: 'stuck',
+        kinds: ALL_EFFECT_EVENT_KINDS,
+        plan,
+        deliver: stuckDeliver,
+      },
+      { key: HANDLER, kinds: ALL_EFFECT_EVENT_KINDS, plan, deliver },
+    ];
+
+    const subscriptions = subscriptionsOf(handlers);
+    await store.registerSubscriptions(subscriptions);
+    const poller = new Poller(
+      store,
+      new Dispatcher(store, handlers),
+      subscriptions,
+      POLL_INTERVAL_MS,
+    );
+
+    const fetchEvents = () => sql<{ id: bigint; completedAt: Date | null }[]>`
+      SELECT id, completed_at AS "completedAt" FROM effect_events ORDER BY id
+    `;
+
+    try {
+      const first = await insertChallengeEvent();
+      poller.start();
+      await until(
+        () =>
+          stuckDeliver.mock.calls.length === 1 &&
+          deliver.mock.calls.length === 1,
+      );
+
+      const second = await insertChallengeEvent();
+      await until(() => deliver.mock.calls.length === 2);
+
+      expect(deliver.mock.calls.map(([event]) => event.id)).toEqual([
+        first,
+        second,
+      ]);
+      expect(stuckDeliver.mock.calls.map(([event]) => event.id)).toEqual([
+        first,
+      ]);
+      expect(await fetchEvents()).toEqual([
+        { id: first, completedAt: null },
+        { id: second, completedAt: null },
+      ]);
+
+      stuckDelivery.resolve({ status: 'delivered' });
+      await until(() => stuckDeliver.mock.calls.length === 2);
+      await poller.stop();
+
+      expect(stuckDeliver.mock.calls.map(([event]) => event.id)).toEqual([
+        first,
+        second,
+      ]);
+      expect(await fetchEvents()).toEqual([
+        { id: first, completedAt: expect.any(Date) },
+        { id: second, completedAt: expect.any(Date) },
+      ]);
+    } finally {
+      stuckDelivery.resolve({ status: 'delivered' });
+      await poller.stop();
+    }
+  });
 });

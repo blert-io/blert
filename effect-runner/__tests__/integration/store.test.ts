@@ -236,6 +236,28 @@ describe('pollReadyEvents', () => {
       [id, [HANDLER]],
     ]);
   });
+
+  it('limits the number of events for each handler separately', async () => {
+    const slowSubscription: Subscription = {
+      kind: EffectEventKind.CHALLENGE_FINISHED,
+      handler: 'slow-handler',
+    };
+    await store.registerSubscriptions([SUBSCRIPTION, slowSubscription]);
+    const backlog: bigint[] = [];
+    for (let i = 0; i < 101; i++) {
+      const id = await insertChallengeEvent();
+      await insertDelivery(id, HANDLER, 'delivered');
+      backlog.push(id);
+    }
+    const latest = await insertChallengeEvent();
+
+    const work = await store.pollReadyEvents([SUBSCRIPTION, slowSubscription]);
+
+    expect(work.map(({ event, handlers }) => [event.id, handlers])).toEqual([
+      ...backlog.slice(0, 100).map((id) => [id, [slowSubscription.handler]]),
+      [latest, [HANDLER]],
+    ]);
+  });
 });
 
 describe('insertPlan', () => {
