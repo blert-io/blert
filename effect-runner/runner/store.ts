@@ -119,20 +119,28 @@ export class EffectStore {
 
     const rows = await this.sql<(EffectEvent & { handlers: string[] })[]>`
       SELECT
-        e.id,
-        e.kind,
-        e.subject,
-        e.created_at AS "createdAt",
-        work.handlers
-      FROM effect_events e
-      CROSS JOIN LATERAL (
-        SELECT ${handlersWithOutstandingWork(this.sql, subscriptions, true)}
-          AS handlers
+        id,
+        kind,
+        subject,
+        created_at AS "createdAt",
+        array_agg(handler) AS handlers
+      FROM (
+        SELECT
+          e.id,
+          e.kind,
+          e.subject,
+          e.created_at,
+          handler,
+          ROW_NUMBER() OVER (PARTITION BY handler ORDER BY e.id) AS position
+        FROM effect_events e
+        CROSS JOIN LATERAL unnest(
+          ${handlersWithOutstandingWork(this.sql, subscriptions, true)}
+        ) AS handler
+        WHERE e.completed_at IS NULL
       ) work
-      WHERE e.completed_at IS NULL
-        AND work.handlers IS NOT NULL
-      ORDER BY e.id
-      LIMIT ${BATCH_LIMIT}
+      WHERE position <= ${BATCH_LIMIT}
+      GROUP BY id, kind, subject, created_at
+      ORDER BY id
     `;
 
     return rows.map(({ handlers, ...event }) => ({ event, handlers }));

@@ -45,6 +45,9 @@ handlers subscribed to its kind. A handler processes an event in two stages:
   attempt budget and schedules the next attempt with backoff, or after a delay
   specified by the handler.
 
+A tick doesn't wait for handlers to finish, so handlers cannot stall the loop.
+Handlers don't receive new events until they have processed their previous batch.
+
 Handlers are recorded in a table on first registration. Events created before
 that registration are never routed to the handler.
 
