@@ -5,7 +5,7 @@ import postgres from 'postgres';
 import { EffectEventKind } from '../../effects';
 import { Dispatcher } from '../dispatch';
 import { DeliveryRow, EffectStore } from '../store';
-import { EffectEvent, EffectHandler } from '../types';
+import { EffectEvent, EffectHandler, TransientError } from '../types';
 
 function makeStore() {
   return {
@@ -438,13 +438,14 @@ describe('planning', () => {
     expect(brokenDeliver).not.toHaveBeenCalled();
   });
 
-  it('leaves an event unplanned when plan fails transiently', async () => {
+  it.each([
+    ['a transient database error', makePostgresError('57014')],
+    ['a TransientError', new TransientError('server is down')],
+  ])('leaves an event unplanned when plan throws %s', async (_, error) => {
     const store = makeStore();
     const deliver = makeDeliver();
     const handler = makeHandler(EffectEventKind.CHALLENGE_FINISHED, {
-      plan: jest
-        .fn<EffectHandler['plan']>()
-        .mockRejectedValue(makePostgresError('57014')),
+      plan: jest.fn<EffectHandler['plan']>().mockRejectedValue(error),
       deliver,
     });
     const event = makeEvent(EffectEventKind.CHALLENGE_FINISHED);
