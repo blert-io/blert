@@ -16,16 +16,21 @@ docker compose up effect-runner
 
 ### Environment variables
 
-| Variable                            | Default    | Description                                   |
-| ----------------------------------- | ---------- | --------------------------------------------- |
-| `BLERT_DATABASE_URI`                | (required) | Postgres holding the effect tables            |
-| `BLERT_REDIS_URI`                   | (required) | Redis carrying the activity feed              |
-| `BLERT_BASE_URL`                    | (required) | Blert base URL for links in outgoing messages |
-| `BLERT_DISCORD_RECORDS_WEBHOOK_URL` | unset      | Records webhook; handler disabled if not set  |
-| `BLERT_EFFECT_POLL_INTERVAL_MS`     | `2000`     | Delay between polls of the outbox             |
-| `PORT`                              | `3003`     | Metrics listener port                         |
-| `BLERT_LOG_LEVEL`                   | `info`     | Log level (`debug` in development)            |
-| `BLERT_STRUCTURED_LOGS`             | `false`    | Whether to output JSON logs                   |
+| Variable                            | Default    | Description                                       |
+| ----------------------------------- | ---------- | ------------------------------------------------- |
+| `BLERT_DATABASE_URI`                | (required) | Postgres holding the effect tables                |
+| `BLERT_REDIS_URI`                   | (required) | Redis carrying the activity feed                  |
+| `BLERT_BASE_URL`                    | (required) | Blert base URL for links in outgoing messages     |
+| `BLERT_DISCORD_RECORDS_WEBHOOK_URL` | unset      | Records webhook; handler disabled if not set      |
+| `BLERT_OLM_SERVER_URL`              | unset      | OLM server; handler disabled if not set           |
+| `BLERT_DATA_REPOSITORY`             | unset      | Challenge repository; required with an OLM server |
+| `BLERT_EFFECT_POLL_INTERVAL_MS`     | `2000`     | Delay between polls of the outbox                 |
+| `PORT`                              | `3003`     | Metrics listener port                             |
+| `BLERT_LOG_LEVEL`                   | `info`     | Log level (`debug` in development)                |
+| `BLERT_STRUCTURED_LOGS`             | `false`    | Whether to output JSON logs                       |
+
+An `s3://` data repository also needs `BLERT_REGION`, `BLERT_ENDPOINT`,
+`BLERT_ACCESS_KEY_ID` and `BLERT_SECRET_ACCESS_KEY`.
 
 In development, the runner also registers a `log` handler that records every
 event it sees for observability.
@@ -39,7 +44,9 @@ handlers subscribed to its kind. A handler processes an event in two stages:
   becomes an `effect_deliveries` row, so a handler that fans out to several
   destinations retries them independently, and a crash between sending and
   recording the result redelivers just that message. A handler without anything
-  to send returns an empty list of keys.
+  to send returns an empty list of keys. If `plan` throws a `TransientError`,
+  the event is planned again on a later poll. Any other error, except a
+  transient database failure, fails the event for that handler.
 - `deliver(event, messageKey)` performs an attempt, returning a status of
   `delivered`, `skipped`, `failed`, or `retry`. A `retry` decrements the key's
   attempt budget and schedules the next attempt with backoff, or after a delay

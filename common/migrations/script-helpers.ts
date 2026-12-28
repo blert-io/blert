@@ -1,4 +1,3 @@
-import { S3Client } from '@aws-sdk/client-s3';
 import { Sql } from 'postgres';
 
 import { DataRepository } from '../data-repository/data-repository';
@@ -23,27 +22,7 @@ export function dataRepositoryFromEnv(): DataRepository {
     throw new Error('BLERT_DATA_REPOSITORY is not set');
   }
 
-  const uri = process.env.BLERT_DATA_REPOSITORY;
-  if (uri.startsWith('file://')) {
-    const root = uri.slice('file://'.length);
-    return new DataRepository(new DataRepository.FilesystemBackend(root));
-  }
-
-  if (uri.startsWith('s3://')) {
-    const s3Client = new S3Client({
-      forcePathStyle: false,
-      region: process.env.BLERT_REGION,
-      endpoint: process.env.BLERT_ENDPOINT,
-      credentials: {
-        accessKeyId: process.env.BLERT_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.BLERT_SECRET_ACCESS_KEY!,
-      },
-    });
-    const bucket = uri.slice('s3://'.length);
-    return new DataRepository(new DataRepository.S3Backend(s3Client, bucket));
-  }
-
-  throw new Error(`Unknown repository backend: ${uri}`);
+  return DataRepository.fromUri(process.env.BLERT_DATA_REPOSITORY);
 }
 
 function formatDuration(nanoseconds: bigint): string {

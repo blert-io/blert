@@ -1,10 +1,13 @@
 import './env';
 
+import { DataRepository } from '@blert/common';
+
 import { Config, loadConfig } from './config';
 import { connect as connectDatabase } from './db';
 import { DiscordWebhook } from './delivery/discord';
 import {
   FeedHandler,
+  OlmHandler,
   RecordsHandler,
   logHandler,
   subscriptionsOf,
@@ -51,6 +54,19 @@ async function main(): Promise<void> {
   } else {
     logger.warn('records_handler_disabled', {
       reason: 'BLERT_DISCORD_RECORDS_WEBHOOK_URL is unset',
+    });
+  }
+  if (config.olm !== null) {
+    handlers.push(
+      new OlmHandler(
+        sql,
+        config.olm.serverUrl,
+        DataRepository.fromUri(config.olm.dataRepositoryUri),
+      ),
+    );
+  } else {
+    logger.warn('olm_handler_disabled', {
+      reason: 'BLERT_OLM_SERVER_URL is unset',
     });
   }
   if (process.env.NODE_ENV === 'development') {

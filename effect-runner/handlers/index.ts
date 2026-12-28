@@ -2,6 +2,7 @@ import { EffectHandler, Subscription } from '../runner';
 
 export { FeedHandler } from './feed';
 export { logHandler } from './log';
+export { OlmHandler } from './olm';
 export { RecordsHandler } from './records';
 
 /**

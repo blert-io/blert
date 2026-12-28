@@ -5,9 +5,15 @@ export interface Config {
   baseUrl: string;
   /** Discord webhook to which records are announced. */
   recordsWebhookUrl: string | null;
+  olm: OlmConfig | null;
   port: number;
   /** Delay between polls of the effect event outbox, in milliseconds. */
   pollIntervalMs: number;
+}
+
+export interface OlmConfig {
+  serverUrl: string;
+  dataRepositoryUri: string;
 }
 
 const DEFAULT_PORT = 3003;
@@ -24,11 +30,26 @@ export function loadConfig(): Config {
     redisUri: requireString('BLERT_REDIS_URI'),
     baseUrl: requireString('BLERT_BASE_URL'),
     recordsWebhookUrl: optionalString('BLERT_DISCORD_RECORDS_WEBHOOK_URL'),
+    olm: loadOlmConfig(),
     port: positiveInt('PORT', DEFAULT_PORT),
     pollIntervalMs: positiveInt(
       'BLERT_EFFECT_POLL_INTERVAL_MS',
       DEFAULT_POLL_INTERVAL_MS,
     ),
+  };
+}
+
+function loadOlmConfig(): OlmConfig | null {
+  const serverUrl = optionalString('BLERT_OLM_SERVER_URL');
+  if (serverUrl === null) {
+    return null;
+  }
+  if (!/^https?:\/\//.test(serverUrl)) {
+    throw new Error('BLERT_OLM_SERVER_URL must start with http:// or https://');
+  }
+  return {
+    serverUrl,
+    dataRepositoryUri: requireString('BLERT_DATA_REPOSITORY'),
   };
 }
 

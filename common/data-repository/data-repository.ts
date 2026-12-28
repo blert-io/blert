@@ -48,6 +48,32 @@ export class DataRepository {
     this.backend = backend;
   }
 
+  /**
+   * Initializes a data repository from a URI referencing a file or a bucket.
+   */
+  public static fromUri(uri: string): DataRepository {
+    if (uri.startsWith('file://')) {
+      const root = uri.slice('file://'.length);
+      return new DataRepository(new DataRepository.FilesystemBackend(root));
+    }
+
+    if (uri.startsWith('s3://')) {
+      const s3Client = new S3Client({
+        forcePathStyle: false,
+        region: process.env.BLERT_REGION,
+        endpoint: process.env.BLERT_ENDPOINT,
+        credentials: {
+          accessKeyId: process.env.BLERT_ACCESS_KEY_ID!,
+          secretAccessKey: process.env.BLERT_SECRET_ACCESS_KEY!,
+        },
+      });
+      const bucket = uri.slice('s3://'.length);
+      return new DataRepository(new DataRepository.S3Backend(s3Client, bucket));
+    }
+
+    throw new Error(`Unknown repository backend: ${uri}`);
+  }
+
   public async loadChallengeDataProto(uuid: string): Promise<ChallengeData> {
     return await this.backend.loadChallengeFile(
       (data) => ChallengeData.deserializeBinary(data),
@@ -557,6 +583,23 @@ export class DataRepository {
     return this.backend.listDir(path);
   }
 
+  /**
+   * Returns the relative path to a data file for a recorded stage.
+   * @param uuid UUID of the challenge to which the stage belongs.
+   * @param stage The stage.
+   * @param attempt Optional attempt number.
+   */
+  public static stageDataPath(
+    uuid: string,
+    stage: Stage,
+    attempt?: number,
+  ): string {
+    return DataRepository.Backend.challengePath(
+      uuid,
+      DataRepository.fileForStage(stage, attempt),
+    );
+  }
+
   private parseColosseumData(data: ChallengeData): ColosseumData {
     const colosseumData: ColosseumData = {
       handicaps: [],
@@ -721,7 +764,7 @@ export namespace DataRepository {
       uuid: string,
       file: string,
     ): Promise<T> {
-      const path = this.relativePath(uuid, file);
+      const path = Backend.challengePath(uuid, file);
       try {
         const data = await this.read(path);
         if (process.env.NODE_ENV === 'development') {
@@ -738,7 +781,7 @@ export namespace DataRepository {
       file: string,
       message: T,
     ): Promise<void> {
-      const path = this.relativePath(uuid, file);
+      const path = Backend.challengePath(uuid, file);
       const data = message.serializeBinary();
       await this.write(path, data);
 
@@ -748,7 +791,7 @@ export namespace DataRepository {
     }
 
     public async deleteAllChallengeFiles(uuid: string): Promise<void> {
-      return this.deleteDir(this.relativePath(uuid));
+      return this.deleteDir(Backend.challengePath(uuid));
     }
 
     /**
@@ -786,7 +829,13 @@ export namespace DataRepository {
      */
     public abstract listDir(relativePath: string): Promise<string[]>;
 
-    private relativePath(uuid: string, file?: string): string {
+    /**
+     * Returns the path to the data directory for a challenge, or to a specific
+     * file within it.
+     * @param uuid The UUID of the challenge.
+     * @param file Optional filename within the challenge directory.
+     */
+    public static challengePath(uuid: string, file?: string): string {
       const subdir = uuid.slice(0, 2);
       const challengeDir = `${subdir}/${uuid.replaceAll('-', '')}`;
       return file === undefined ? challengeDir : `${challengeDir}/${file}`;

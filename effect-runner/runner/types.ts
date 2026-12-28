@@ -23,6 +23,13 @@ export const SINGLE_MESSAGE_KEY = '*';
 /** Message key for a handler which did not schedule anything. */
 export const EMPTY_KEY = '';
 
+export class TransientError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = 'TransientError';
+  }
+}
+
 /** A handler delivers messages triggered by effect events. */
 export interface EffectHandler {
   /** Unique name for the handler. Stable across deploys. */

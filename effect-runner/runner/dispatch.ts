@@ -8,7 +8,12 @@ import {
   recordPlanError,
 } from '../metrics';
 import { DeliveryRow, EffectStore, OutstandingWork } from './store';
-import { DeliveryOutcome, EffectEvent, EffectHandler } from './types';
+import {
+  DeliveryOutcome,
+  EffectEvent,
+  EffectHandler,
+  TransientError,
+} from './types';
 
 const DEFAULT_ATTEMPTS = 3;
 const DEFAULT_BACKOFF_MS = 30_000;
@@ -158,7 +163,8 @@ export class Dispatcher {
         try {
           messageKeys = await handler.plan(event);
         } catch (e) {
-          const transient = isTransientDatabaseError(e);
+          const transient =
+            e instanceof TransientError || isTransientDatabaseError(e);
           logger.error('plan_error', {
             handler: handler.key,
             eventId: event.id.toString(),
