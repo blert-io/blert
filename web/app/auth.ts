@@ -67,6 +67,13 @@ const options = {
       emailVerified: 'email_verified',
       name: 'display_username',
     },
+    additionalFields: {
+      role: {
+        type: 'string',
+        required: false,
+        input: false,
+      },
+    },
     changeEmail: {
       enabled: true,
       updateEmailWithoutVerification: true,

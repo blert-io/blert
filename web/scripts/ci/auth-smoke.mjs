@@ -37,16 +37,24 @@ async function waitForServer() {
   );
 }
 
-async function post(path, body) {
+async function post(path, body, cookie = '') {
   const response = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Origin: BASE_URL,
+      Cookie: cookie,
     },
     body: JSON.stringify(body),
   });
-  return { status: response.status, body: await response.text() };
+  return {
+    status: response.status,
+    body: await response.text(),
+    cookie: response.headers
+      .getSetCookie()
+      .map((setCookie) => setCookie.split(';')[0])
+      .join('; '),
+  };
 }
 
 async function expectOk(label, path, body) {
@@ -73,10 +81,21 @@ async function main() {
       username,
     });
 
-    await expectOk('sign-in', '/api/auth/sign-in/username', {
+    const { cookie } = await expectOk('sign-in', '/api/auth/sign-in/username', {
       username,
       password: PASSWORD,
     });
+
+    const roleUpdate = await post(
+      '/api/auth/update-user',
+      { name: username, role: 'admin' },
+      cookie,
+    );
+    if (roleUpdate.status !== 400) {
+      throw new Error(
+        `role update was not rejected: returned ${roleUpdate.status}\n${roleUpdate.body}`,
+      );
+    }
 
     console.log(`auth smoke passed for ${username}`);
   } finally {
