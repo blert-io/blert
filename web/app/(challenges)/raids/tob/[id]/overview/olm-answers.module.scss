@@ -1,0 +1,385 @@
+@use '@/mixins.scss' as *;
+
+.header {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    i {
+      font-size: 1rem;
+      color: var(--blert-purple);
+    }
+  }
+}
+
+.answeredBy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.85rem;
+  color: var(--blert-font-color-secondary);
+}
+
+.model {
+  padding: 4px 10px;
+  border: 1px solid rgba(var(--blert-purple-base), 0.35);
+  border-radius: 999px;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--blert-purple-base), 0.22),
+    rgba(var(--blert-purple-base), 0.06)
+  );
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 0.8rem;
+  color: var(--blert-font-color-primary);
+}
+
+.hash {
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 0.8rem;
+}
+
+.stages {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 16px;
+}
+
+.stage {
+  @include panel;
+  position: relative;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 6px;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      150deg,
+      rgba(var(--blert-purple-base), 0.12),
+      rgba(var(--blert-purple-base), 0) 45%
+    ),
+    var(--blert-panel-background-color);
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 0.5s ease,
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: calc(var(--stage-index) * 120ms);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      var(--blert-purple),
+      transparent
+    );
+    animation: borderShimmer 3s ease-in-out infinite;
+    animation-delay: calc(var(--stage-index) * 400ms);
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 1.1em;
+    font-weight: 500;
+    color: var(--blert-font-color-primary);
+  }
+
+  dl {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+  }
+
+  :global([data-theme='aero']) & {
+    backdrop-filter: none;
+    @include aeroWell;
+  }
+
+  @media (max-width: $COMPACT_WIDTH_THRESHOLD) {
+    padding: 12px;
+  }
+}
+
+.revealed .stage {
+  opacity: 1;
+  transform: none;
+}
+
+.watermark {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  height: 96px;
+  font-size: 80px;
+  color: var(--blert-purple);
+  opacity: 0.08;
+  pointer-events: none;
+
+  svg {
+    width: auto;
+    height: 100%;
+  }
+
+  svg,
+  path {
+    fill: var(--blert-purple);
+    stroke: var(--blert-purple);
+  }
+}
+
+.question {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 2px 8px;
+  font-size: 0.85rem;
+
+  dt,
+  .name,
+  .likelihood,
+  .reason {
+    padding: 2px 0;
+    line-height: 1.3rem;
+  }
+
+  dt {
+    color: var(--blert-font-color-secondary);
+  }
+
+  dd {
+    grid-column: 2;
+    margin: 0;
+  }
+}
+
+.option {
+  --option-delay: calc(var(--stage-index) * 120ms + 250ms);
+
+  display: flex;
+  color: var(--blert-font-color-secondary);
+
+  &.answer {
+    color: var(--blert-font-color-primary);
+    font-weight: 500;
+  }
+
+  &.labeled {
+    color: var(--blert-font-color-primary);
+  }
+
+  label {
+    cursor: pointer;
+
+    &:hover {
+      color: var(--blert-font-color-primary);
+    }
+
+    &:has(:focus-visible) {
+      text-decoration: underline;
+    }
+  }
+}
+
+.labeling {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: var(--blert-font-color-secondary);
+}
+
+.question .unlabeled {
+  grid-column: 1;
+  grid-row: 2;
+
+  button {
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-size: 0.8rem;
+    line-height: 1.55rem;
+    color: var(--blert-purple);
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.editing {
+  font-size: 1rem;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.95rem;
+  color: var(--blert-font-color-secondary);
+}
+
+.check {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-size: 1.05rem;
+  color: var(--blert-accent-complement);
+  pointer-events: none;
+}
+
+.question .details {
+  margin-top: 8px;
+  padding-left: 10px;
+  line-height: 1.3rem;
+  color: var(--blert-font-color-secondary);
+  overflow-wrap: anywhere;
+
+  strong {
+    font-weight: 500;
+    color: var(--blert-font-color-primary);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.bar {
+  position: relative;
+  flex-grow: 1;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--blert-surface-dark);
+
+  :global([data-theme='aero']) & {
+    background: rgba(224, 238, 250, 0.9);
+  }
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--likelihood);
+  overflow: hidden;
+  background: rgba(var(--blert-font-color-secondary-base), 0.18);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) var(--option-delay);
+
+  .answer & {
+    background: linear-gradient(
+      to right,
+      rgba(var(--blert-purple-base), 0.18),
+      rgba(var(--blert-purple-base), 0.5)
+    );
+    box-shadow: inset -2px 0 0 var(--blert-purple);
+  }
+
+  .answer &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.22) 50%,
+      transparent 70%
+    );
+    transform: translateX(-100%);
+  }
+}
+
+.revealed .fill {
+  transform: none;
+}
+
+.revealed .answer .fill::after {
+  animation: sheen 0.9s ease-out calc(var(--option-delay) + 700ms) forwards;
+}
+
+.name {
+  position: relative;
+  display: block;
+  text-indent: 10px;
+}
+
+.likelihood {
+  width: 80px;
+  text-align: right;
+  font-family: var(--font-roboto-mono), monospace;
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity 0.4s ease calc(var(--option-delay) + 500ms);
+}
+
+.revealed .likelihood {
+  opacity: 1;
+}
+
+.reason {
+  color: var(--blert-font-color-secondary);
+}
+
+.empty {
+  @include panel;
+  justify-content: center;
+  margin: 0;
+  padding: 32px 16px;
+  border-radius: 6px;
+  font-size: 0.9em;
+  color: var(--blert-font-color-secondary);
+
+  :global([data-theme='aero']) & {
+    @include aeroRecess;
+  }
+}
+
+@keyframes borderShimmer {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes sheen {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .fill,
+  .likelihood {
+    transition: none;
+  }
+
+  .stage::before,
+  .revealed .answer .fill::after {
+    animation: none;
+  }
+}
