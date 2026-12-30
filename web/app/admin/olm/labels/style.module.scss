@@ -17,13 +17,23 @@
 .table {
   @include styledScrollbar;
 
-  overflow-x: auto;
+  @media (max-width: 1400px) {
+    overflow-x: auto;
+  }
 
   table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 0.95rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  thead {
+    position: sticky;
+    top: var(--email-banner-height, 0px);
+    z-index: 1;
+    background: var(--blert-surface-dark);
   }
 
   th,
