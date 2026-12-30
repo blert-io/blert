@@ -275,6 +275,142 @@
       "tags": ["tfa", "guardian"]
     },
     {
+      "id": "TFA_EZEKIEL_MELEE",
+      "status": "active",
+      "summary": "Ezekiel melee attack",
+      "introduced": "2026-12-25",
+      "details": "Ezekiel performs a melee attack.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
+      "id": "TFA_EZEKIEL_MAGE",
+      "status": "active",
+      "summary": "Ezekiel magic attack",
+      "introduced": "2026-12-25",
+      "details": "Ezekiel performs a magic attack.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
+      "id": "TFA_EZEKIEL_BLAST",
+      "status": "active",
+      "summary": "Ezekiel blast",
+      "introduced": "2026-12-25",
+      "details": "Ezekiel unleashes a star explosion.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
+      "id": "TFA_EZEKIEL_SWORD",
+      "status": "active",
+      "summary": "Ezekiel swords",
+      "introduced": "2026-12-25",
+      "details": "Ezekiel launches swords across the arena.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
+      "id": "TFA_EZEKIEL_STRIKE_LEFT",
+      "status": "active",
+      "summary": "Ezekiel strike left",
+      "introduced": "2026-12-25",
+      "details": "Lightning strikes all but the left side.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
+      "id": "TFA_EZEKIEL_STRIKE_MIDDLE",
+      "status": "active",
+      "summary": "Ezekiel strike middle",
+      "introduced": "2026-12-25",
+      "details": "Lightning strikes all but the back row.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
+      "id": "TFA_EZEKIEL_STRIKE_RIGHT",
+      "status": "active",
+      "summary": "Ezekiel strike right",
+      "introduced": "2026-12-25",
+      "details": "Lightning strikes all but the right side.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
+      "id": "TFA_BORK_MELEE",
+      "status": "active",
+      "summary": "Bork melee attack",
+      "introduced": "2026-11-21",
+      "details": "Bork performs a melee attack.",
+      "tags": ["tfa", "bork"]
+    },
+    {
+      "id": "TFA_BORK_STOMP",
+      "status": "active",
+      "summary": "Bork stomp",
+      "introduced": "2026-11-21",
+      "details": "Bork stomps.",
+      "tags": ["tfa", "bork"]
+    },
+    {
+      "id": "TFA_SMORKS_RANGE",
+      "status": "active",
+      "summary": "Smorks ranged attack",
+      "introduced": "2026-11-21",
+      "details": "Smorks performs a ranged attack.",
+      "tags": ["tfa", "bork"]
+    },
+    {
+      "id": "TFA_SMORKS_MAGE",
+      "status": "active",
+      "summary": "Smorks magic attack",
+      "introduced": "2026-11-21",
+      "details": "Smorks performs a magic attack.",
+      "tags": ["tfa", "bork"]
+    },
+    {
+      "id": "TFA_SMORKS_NAPALM",
+      "status": "active",
+      "summary": "Smorks napalm",
+      "introduced": "2026-11-21",
+      "details": "Smorks fires an incendiary cannonball.",
+      "tags": ["tfa", "bork"]
+    },
+    {
+      "id": "TFA_SMORKS_CANNONBALL",
+      "status": "active",
+      "summary": "Smorks cannonball",
+      "introduced": "2026-11-21",
+      "details": "Smorks fires a heavy cannonball.",
+      "tags": ["tfa", "bork"]
+    },
+    {
+      "id": "TFA_MOIA_RANGE",
+      "status": "active",
+      "summary": "Moia ranged attack",
+      "introduced": "2026-11-28",
+      "details": "Moia performs a ranged attack.",
+      "tags": ["tfa", "moia"]
+    },
+    {
+      "id": "TFA_MOIA_MAGE",
+      "status": "active",
+      "summary": "Moia magic attack",
+      "introduced": "2026-11-28",
+      "details": "Moia performs a magic attack.",
+      "tags": ["tfa", "moia"]
+    },
+    {
+      "id": "TFA_MOIA_INFECTION",
+      "status": "active",
+      "summary": "Moia infection",
+      "introduced": "2026-11-28",
+      "details": "Moia infects a player.",
+      "tags": ["tfa", "moia"]
+    },
+    {
+      "id": "TFA_MOIA_EXPLOSION",
+      "status": "active",
+      "summary": "Moia explosion",
+      "introduced": "2026-11-28",
+      "details": "Moia unleashes an explosion.",
+      "tags": ["tfa", "moia"]
+    },
+    {
       "id": "TFA_XARTH_MAGE",
       "status": "active",
       "summary": "Xarth magic attack",

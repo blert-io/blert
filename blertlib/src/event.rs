@@ -116,6 +116,12 @@ pub enum EventKind {
     /// A brazier was destroyed.
     GuardianBrazier(RoomId),
 
+    EzekielEnrage,
+    EzekielSwords {
+        hit: bool,
+    },
+    EzekielLightning(EzekielLightning),
+
     BorkCannonAuto(BorkCannonAuto),
     BorkBomb(BorkBomb),
     BorkStun {
@@ -226,6 +232,9 @@ impl EventKind {
             | Self::GuardianRocks(_)
             | Self::GuardianShrooms(_)
             | Self::GuardianBrazier(_)
+            | Self::EzekielEnrage
+            | Self::EzekielSwords { .. }
+            | Self::EzekielLightning(_)
             | Self::BorkSpeedup(_)
             | Self::MoiaEnrage
             | Self::MoiaChant
@@ -496,6 +505,15 @@ pub struct Shroom {
     pub id: u32,
     pub position: Point,
     pub state: ShroomState,
+}
+
+/// The order of a round of lightning strikes during Ezekiel's final phase.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EzekielLightning {
+    LeftMiddleRight,
+    MiddleLeftRight,
+    MiddleRightLeft,
+    RightMiddleLeft,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

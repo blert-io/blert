@@ -55,6 +55,8 @@ pub const fn classify(kind: &EventKind) -> Class {
         | EventKind::GuardianRocks(_)
         | EventKind::GuardianShrooms(_)
         | EventKind::GuardianBrazier(_)
+        | EventKind::EzekielEnrage
+        | EventKind::EzekielSwords { .. }
         | EventKind::BorkStun { .. }
         | EventKind::BorkSpeedup(_)
         | EventKind::MoiaEnrage
@@ -85,6 +87,7 @@ pub const fn classify(kind: &EventKind) -> Class {
         | EventKind::VerzikDawnDropped(_)
         | EventKind::VerzikDawnPickedUp(_)
         | EventKind::VerzikHeal(_)
+        | EventKind::EzekielLightning(_)
         | EventKind::BorkBomb(_)
         | EventKind::OcellusPhase(_)
         | EventKind::OcellusVine(_)
@@ -126,6 +129,7 @@ pub enum EventType {
     TobVerzikDawn,
     TobVerzikDawnDrop,
 
+    TfaEzekielLightning,
     TfaBorkCannonAuto,
     TfaBorkBomb,
     TfaOcellusPhase,
@@ -182,6 +186,7 @@ pub(super) const fn event_type(kind: &EventKind) -> EventType {
         EventKind::VerzikBounce(_) => EventType::TobVerzikBounce,
         EventKind::VerzikHeal(_) => EventType::TobVerzikHeal,
 
+        EventKind::EzekielLightning(_) => EventType::TfaEzekielLightning,
         EventKind::BorkCannonAuto(_) => EventType::TfaBorkCannonAuto,
         EventKind::BorkBomb(_) => EventType::TfaBorkBomb,
         EventKind::OcellusPhase(_) => EventType::TfaOcellusPhase,
@@ -212,6 +217,8 @@ pub(super) const fn event_type(kind: &EventKind) -> EventType {
         | EventKind::GuardianRocks(_)
         | EventKind::GuardianShrooms(_)
         | EventKind::GuardianBrazier(_)
+        | EventKind::EzekielEnrage
+        | EventKind::EzekielSwords { .. }
         | EventKind::BorkStun { .. }
         | EventKind::BorkSpeedup(_)
         | EventKind::MoiaEnrage
@@ -307,6 +314,7 @@ pub(super) fn stream_config(challenge: ChallengeType, kind: EventType) -> Option
 
         EventType::TobVerzikHeal => StreamConfig::new(Some(Ticks(30)), Some(Ticks(10))),
 
+        EventType::TfaEzekielLightning => StreamConfig::new(Some(Ticks(9)), None),
         EventType::TfaBorkBomb => StreamConfig::new(Some(Ticks(20)), Some(Ticks(10))),
         EventType::TfaOcellusPhase => StreamConfig::new(None, None),
         EventType::TfaOcellusVine => StreamConfig::new(Some(Ticks(5)), None),
@@ -401,6 +409,7 @@ pub(super) fn identity_key(kind: &EventKind) -> IdentityKey {
         EventKind::VerzikDawnDropped(_) => IdentityKey::Number(u64::from(true)),
         EventKind::VerzikDawnPickedUp(_) => IdentityKey::Number(u64::from(false)),
         EventKind::VerzikHeal(heal) => IdentityKey::Player(heal.player),
+        EventKind::EzekielLightning(lightning) => IdentityKey::Number(*lightning as u64),
         EventKind::BorkBomb(bomb) => IdentityKey::Point(bomb.target),
         EventKind::OcellusPhase(phase) => {
             IdentityKey::Number(u64::from(ocellus_phase_ordinal(*phase)))

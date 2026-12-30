@@ -831,6 +831,12 @@ fn to_queryable_event(
             row.custom_short_1 = Some(brazier.position as i16);
             row
         }
+        event::Type::TfaEzekielSwords => {
+            let swords = event.tfa_ezekiel_swords.as_ref()?;
+            let mut row = base();
+            row.subtype = Some(i16::from(swords.hit));
+            row
+        }
         event::Type::TfaOcellusUnleash => {
             let unleash = event.tfa_ocellus_unleash.as_ref()?;
             let mut row = base();

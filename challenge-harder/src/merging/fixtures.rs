@@ -499,6 +499,17 @@ pub fn projectiles_event(tick: Tick, stage: Stage, projectiles: Vec<event::Proje
     event
 }
 
+pub fn spot_anims_event(tick: Tick, stage: Stage, spot_anims: Vec<event::SpotAnim>) -> Event {
+    let mut event = Event {
+        tick: tick.0,
+        stage: stage as i32,
+        ..Default::default()
+    };
+    event.set_type(event::Type::SpotAnims);
+    event.spot_anims = spot_anims;
+    event
+}
+
 pub fn maiden_crab_leak_event(options: NpcEvent<'_>) -> Event {
     npc_event(event::Type::TobMaidenCrabLeak, options)
 }

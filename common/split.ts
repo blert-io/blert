@@ -360,6 +360,7 @@ export enum SplitType {
   TFA_GUARDIAN = 410,
   TFA_GUARDIAN_ENRAGE = 411,
   TFA_EZEKIEL = 420,
+  TFA_EZEKIEL_ENRAGE = 421,
   TFA_BORK = 430,
   TFA_MOIA = 440,
   TFA_MOIA_ENRAGE = 441,
@@ -618,6 +619,8 @@ export function splitName(
       return full ? 'Guardian enrage time' : 'Guardian enrage';
     case SplitType.TFA_EZEKIEL:
       return full ? 'Ezekiel room time' : 'Ezekiel';
+    case SplitType.TFA_EZEKIEL_ENRAGE:
+      return full ? 'Ezekiel enrage time' : 'Ezekiel enrage';
     case SplitType.TFA_BORK:
       return full ? 'Bork room time' : 'Bork';
     case SplitType.TFA_MOIA:

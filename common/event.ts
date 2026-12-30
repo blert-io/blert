@@ -62,6 +62,10 @@ export enum EventType {
   TFA_GUARDIAN_ROCKS = EventProto.Type.TFA_GUARDIAN_ROCKS,
   TFA_GUARDIAN_SHROOMS = EventProto.Type.TFA_GUARDIAN_SHROOMS,
   TFA_GUARDIAN_BRAZIER = EventProto.Type.TFA_GUARDIAN_BRAZIER,
+  TFA_EZEKIEL_ENRAGE = EventProto.Type.TFA_EZEKIEL_ENRAGE,
+  TFA_EZEKIEL_BLAST = EventProto.Type.TFA_EZEKIEL_BLAST,
+  TFA_EZEKIEL_SWORDS = EventProto.Type.TFA_EZEKIEL_SWORDS,
+  TFA_EZEKIEL_LIGHTNING = EventProto.Type.TFA_EZEKIEL_LIGHTNING,
   TFA_BORK_DUST = EventProto.Type.TFA_BORK_DUST,
   TFA_BORK_NAPALM = EventProto.Type.TFA_BORK_NAPALM,
   TFA_BORK_CANNON_AUTO = EventProto.Type.TFA_BORK_CANNON_AUTO,
@@ -403,6 +407,39 @@ export enum TfaGuardianShroomState {
   POPPED = EventProto.TfaGuardianShrooms.State.POPPED,
 }
 
+export interface TfaEzekielEnrageEvent extends BaseEvent {
+  type: EventType.TFA_EZEKIEL_ENRAGE;
+}
+
+export interface TfaEzekielBlastEvent extends BaseEvent {
+  type: EventType.TFA_EZEKIEL_BLAST;
+  tfaEzekielBlast: {
+    tiles: Coords[];
+  };
+}
+
+export interface TfaEzekielSwordsEvent extends BaseEvent {
+  type: EventType.TFA_EZEKIEL_SWORDS;
+  tfaEzekielSwords: {
+    hit: boolean;
+  };
+}
+
+export interface TfaEzekielLightningEvent extends BaseEvent {
+  type: EventType.TFA_EZEKIEL_LIGHTNING;
+  tfaEzekielLightning: {
+    pattern: TfaEzekielLightningPattern;
+  };
+}
+
+export enum TfaEzekielLightningPattern {
+  UNKNOWN = EventProto.TfaEzekielLightning.Pattern.UNKNOWN,
+  LEFT_MIDDLE_RIGHT = EventProto.TfaEzekielLightning.Pattern.LEFT_MIDDLE_RIGHT,
+  MIDDLE_LEFT_RIGHT = EventProto.TfaEzekielLightning.Pattern.MIDDLE_LEFT_RIGHT,
+  MIDDLE_RIGHT_LEFT = EventProto.TfaEzekielLightning.Pattern.MIDDLE_RIGHT_LEFT,
+  RIGHT_MIDDLE_LEFT = EventProto.TfaEzekielLightning.Pattern.RIGHT_MIDDLE_LEFT,
+}
+
 export interface TfaBorkDustEvent extends BaseEvent {
   type: EventType.TFA_BORK_DUST;
   tfaBorkDust: {
@@ -705,6 +742,10 @@ export type Event =
   | TfaGuardianRocksEvent
   | TfaGuardianShroomsEvent
   | TfaGuardianBrazierEvent
+  | TfaEzekielEnrageEvent
+  | TfaEzekielBlastEvent
+  | TfaEzekielSwordsEvent
+  | TfaEzekielLightningEvent
   | TfaBorkDustEvent
   | TfaBorkNapalmEvent
   | TfaBorkCannonAutoEvent
