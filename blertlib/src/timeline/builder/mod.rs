@@ -918,6 +918,10 @@ impl<'a> TickBuilder<'a> {
             | Type::TfaGuardianRocks
             | Type::TfaGuardianShrooms
             | Type::TfaGuardianBrazier
+            | Type::TfaEzekielEnrage
+            | Type::TfaEzekielBlast
+            | Type::TfaEzekielSwords
+            | Type::TfaEzekielLightning
             | Type::TfaBorkDust
             | Type::TfaBorkCannonAuto
             | Type::TfaBorkNapalm

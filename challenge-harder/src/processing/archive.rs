@@ -136,6 +136,12 @@ struct GuardianState {
 }
 
 #[derive(Debug, Default)]
+struct EzekielState {
+    swords_hit: u8,
+    swords_missed: u8,
+}
+
+#[derive(Debug, Default)]
 struct BorkState {
     bomb_landing_to_launch_tick: BTreeMap<Tick, Tick>,
     cannonballs_hit: u8,
@@ -189,6 +195,7 @@ pub struct ArchiveProcessor {
     challenge: ChallengeInfo,
     data: CustomData,
     guardian: GuardianState,
+    ezekiel: EzekielState,
     bork: BorkState,
     moia: MoiaState,
     xarth: XarthState,
@@ -222,6 +229,7 @@ impl ArchiveProcessor {
             challenge,
             data,
             guardian: GuardianState::default(),
+            ezekiel: EzekielState::default(),
             bork: BorkState::default(),
             moia: MoiaState::default(),
             xarth: XarthState::default(),
@@ -242,6 +250,19 @@ impl ArchiveProcessor {
                 EventKind::GuardianUp if enraged => {
                     ctx.set_stage_split(SplitType::TfaGuardianEnrage, tick, Tick(0), false);
                 }
+                _ => {}
+            }
+        }
+    }
+
+    fn process_ezekiel_tick(&mut self, ctx: &mut StageContext, tick: Tick, state: &TickState) {
+        for event in &state.events {
+            match event.kind {
+                EventKind::EzekielEnrage => {
+                    ctx.set_stage_split(SplitType::TfaEzekielEnrage, tick, Tick(0), false);
+                }
+                EventKind::EzekielSwords { hit: true } => self.ezekiel.swords_hit += 1,
+                EventKind::EzekielSwords { hit: false } => self.ezekiel.swords_missed += 1,
                 _ => {}
             }
         }
@@ -458,6 +479,20 @@ impl ArchiveProcessor {
                 )
                 .await?;
             }
+            Stage::TfaEzekiel => {
+                txn.execute(
+                    "UPDATE tfa_challenge_stats
+                    SET ezekiel_swords_hit = $1,
+                        ezekiel_swords_missed = $2
+                    WHERE challenge_id = $3",
+                    &[
+                        &i16::from(self.ezekiel.swords_hit),
+                        &i16::from(self.ezekiel.swords_missed),
+                        &txn.challenge_id(),
+                    ],
+                )
+                .await?;
+            }
             Stage::TfaBork => {
                 txn.execute(
                     "UPDATE tfa_challenge_stats
@@ -572,6 +607,7 @@ impl ChallengeProcessor for ArchiveProcessor {
     ) {
         match ctx.stage() {
             Stage::TfaGuardian => self.process_guardian_tick(ctx, tick, state),
+            Stage::TfaEzekiel => self.process_ezekiel_tick(ctx, tick, state),
             Stage::TfaBork => self.process_bork_tick(tick, state, timeline),
             Stage::TfaMoia => self.process_moia_tick(ctx, tick, state),
             Stage::TfaXarth => self.process_xarth_tick(tick, state),

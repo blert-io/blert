@@ -115,6 +115,14 @@
       "tags": ["tfa", "guardian"]
     },
     {
+      "id": "TFA_EZEKIEL_ENRAGE",
+      "status": "active",
+      "summary": "Ezekiel enrage",
+      "introduced": "2026-12-29",
+      "details": "Occurs on the tick the main phase of Ezekiel's fight ends.",
+      "tags": ["tfa", "ezekiel"]
+    },
+    {
       "id": "TFA_MOIA_ENRAGE",
       "status": "active",
       "summary": "Moia enrage",

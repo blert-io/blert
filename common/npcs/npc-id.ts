@@ -532,6 +532,10 @@ export class Npc {
     return Npc.ARCHIVE_GUARDIAN_IDS.includes(npcId);
   }
 
+  static isEzekiel(npcId: number): boolean {
+    return (npcId as NpcId) === NpcId.EZEKIEL;
+  }
+
   static isMoia(npcId: number): boolean {
     return (npcId as NpcId) === NpcId.MOIA;
   }

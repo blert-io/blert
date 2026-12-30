@@ -6,8 +6,8 @@
 
 use blert::proto::event;
 use blert::{
-    Actor, EventKind, NpcAttack, NpcAttacked, NyloWave, PartyIndex, Point, RoomId, Stage, Tick,
-    Ticks, Timeline, npc,
+    Actor, EventKind, NpcAttack, NpcAttacked, NyloWave, ObjectKind, PartyIndex, Point, RoomId,
+    Stage, Tick, Ticks, Timeline, npc,
 };
 
 use crate::lifecycle::core::types::{ChallengeType, StageExt};
@@ -165,11 +165,15 @@ impl MovementChecker<'_> {
                 // Maiden, Bloat, Nylocas, and Xarpus have no special teleports.
                 _ => false,
             },
-            // TODO(frolv): Handle TFA boss mechanics which move players.
             Some(ChallengeType::Tfa) => {
-                // TODO(frolv): Detect Ezekiel and Ocellus mechanics instead of allowing every jump.
-                matches!(stage, Stage::TfaEzekiel | Stage::TfaOcellus)
-                    || world::crosses_tfa_arena_boundary(stage, last, current)
+                if world::crosses_tfa_arena_boundary(stage, last, current) {
+                    return true;
+                }
+                match stage {
+                    Stage::TfaEzekiel => self.check_ezekiel_teleport(tick, last, current, delta),
+                    Stage::TfaOcellus => self.check_ocellus_teleport(tick, last, current, delta),
+                    _ => false,
+                }
             }
             // Not yet supported.
             Some(ChallengeType::Cox | ChallengeType::Toa) => {
@@ -334,6 +338,66 @@ impl MovementChecker<'_> {
             && world::VERZIK_P3_WEBS_AREA.contains(last)
             && world::is_valid_p3_webs_push_destination(current)
     }
+
+    fn check_ezekiel_teleport(
+        &self,
+        tick: Tick,
+        last: Point,
+        current: Point,
+        delta: Ticks,
+    ) -> bool {
+        if delta != 1 {
+            return false;
+        }
+
+        let sword_launched = find_npc_attack(
+            self.timeline,
+            tick,
+            |id| id == npc::id::EZEKIEL,
+            NpcAttack::TfaEzekielSword,
+        )
+        .is_some();
+        if sword_launched && last.distance(current) == 3 {
+            return true;
+        }
+
+        // Players are pulled into the center of the arena during the enrage
+        // phase, typically 7t after the main phase of the fight ends, or 8t
+        // if the player gets pushed out from under Ezekiel's final position.
+        let started_enrage = (tick - Ticks(8)).through(tick - Ticks(7)).any(|t| {
+            self.timeline
+                .events_for_tick(t)
+                .iter()
+                .any(|event| matches!(event.kind, EventKind::EzekielEnrage))
+        });
+        started_enrage && world::EZEKIEL_ARENA_CENTER.contains(current)
+    }
+
+    fn check_ocellus_teleport(
+        &self,
+        tick: Tick,
+        last: Point,
+        current: Point,
+        delta: Ticks,
+    ) -> bool {
+        if delta != 1 {
+            return false;
+        }
+
+        let entered_portal = self
+            .timeline
+            .get_state(tick.pred())
+            .is_some_and(|state| state.objects.contains(ObjectKind::OcellusTeleport, last));
+        if entered_portal {
+            return true;
+        }
+
+        let in_p3 = self
+            .timeline
+            .get_state(tick)
+            .is_some_and(|state| state.npcs.values().any(|npc| npc.id == npc::id::OCELLUS_P3));
+        in_p3 && world::OCELLUS_ROCK_TILES.contains(&current) && last.distance(current) <= 4
+    }
 }
 
 fn check_bloat(timeline: &Timeline) -> Result<Vec<ConsistencyIssue>, BadData> {
@@ -419,7 +483,7 @@ fn check_nylocas(timeline: &Timeline) -> Result<Vec<ConsistencyIssue>, BadData> 
 
 #[cfg(test)]
 mod tests {
-    use blert::proto::Event;
+    use blert::proto::{Coords, Event};
     use blert::{ChallengeMode, Rsn};
 
     use super::*;
@@ -1545,6 +1609,331 @@ mod tests {
                 "{start:?} to {end:?}",
             );
         }
+    }
+
+    fn ezekiel_update(tick: Tick, coords: (i32, i32), animation: Option<u32>) -> Event {
+        fixtures::npc_update_event(fixtures::NpcEvent {
+            tick,
+            stage: Stage::TfaEzekiel,
+            coords,
+            npc_id: npc::id::EZEKIEL,
+            room_id: 61001,
+            animation,
+            animation_start_tick: tick,
+            ..Default::default()
+        })
+    }
+
+    fn ezekiel_sword_update(tick: Tick, coords: (i32, i32)) -> Event {
+        fixtures::npc_update_event(fixtures::NpcEvent {
+            tick,
+            stage: Stage::TfaEzekiel,
+            coords,
+            npc_id: npc::id::EZEKIEL_ANIMATED_SWORD,
+            room_id: 61002,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn movement_permits_ezekiel_sword_dodge() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let timeline = fixtures::timeline(
+            Stage::TfaEzekiel,
+            ChallengeMode::TfaNormal,
+            &party,
+            Tick(2),
+            vec![
+                ezekiel_update(Tick(0), (4061, 5534), None),
+                ezekiel_sword_update(Tick(0), (4056, 5534)),
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TfaEzekiel, "1Ogp", (4064, 5534))
+                    .build(),
+                ezekiel_update(Tick(1), (4061, 5534), None),
+                ezekiel_sword_update(Tick(1), (4068, 5534)),
+                fixtures::PlayerUpdateEvent::new(Tick(1), Stage::TfaEzekiel, "1Ogp", (4064, 5537))
+                    .build(),
+            ],
+        );
+        assert_eq!(check(&timeline), Ok(vec![]));
+    }
+
+    #[test]
+    fn movement_flags_ezekiel_dodge_without_a_sword_launch() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let timeline = fixtures::timeline(
+            Stage::TfaEzekiel,
+            ChallengeMode::TfaNormal,
+            &party,
+            Tick(2),
+            vec![
+                ezekiel_update(Tick(0), (4061, 5534), None),
+                ezekiel_sword_update(Tick(0), (4056, 5534)),
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TfaEzekiel, "1Ogp", (4064, 5534))
+                    .build(),
+                ezekiel_update(Tick(1), (4061, 5534), None),
+                ezekiel_sword_update(Tick(1), (4056, 5534)),
+                fixtures::PlayerUpdateEvent::new(Tick(1), Stage::TfaEzekiel, "1Ogp", (4064, 5537))
+                    .build(),
+            ],
+        );
+        assert_eq!(
+            check(&timeline),
+            Ok(vec![ConsistencyIssue::LargeJump {
+                player: timeline.party_index(&party[0]).unwrap(),
+                tick: Tick(1),
+                last_tick: Tick(0),
+                start: Point(4064, 5534),
+                end: Point(4064, 5537),
+            }]),
+        );
+    }
+
+    const EZEKIEL_FINALE_ANIMATION: u32 = 14694;
+
+    #[test]
+    fn movement_permits_ezekiel_enrage_pull() {
+        let cases = [
+            (Tick(17), (4059, 5537), (4062, 5534)),
+            (Tick(18), (4059, 5533), (4062, 5534)),
+        ];
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        for (tick, start, end) in cases {
+            let timeline = fixtures::timeline(
+                Stage::TfaEzekiel,
+                ChallengeMode::TfaNormal,
+                &party,
+                Tick(20),
+                vec![
+                    ezekiel_update(Tick(10), (4059, 5534), None),
+                    ezekiel_update(Tick(14), (4059, 5534), Some(EZEKIEL_FINALE_ANIMATION)),
+                    fixtures::PlayerUpdateEvent::new(tick.pred(), Stage::TfaEzekiel, "1Ogp", start)
+                        .build(),
+                    fixtures::PlayerUpdateEvent::new(tick, Stage::TfaEzekiel, "1Ogp", end).build(),
+                ],
+            );
+            assert_eq!(check(&timeline), Ok(vec![]), "tick {tick}");
+        }
+    }
+
+    #[test]
+    fn movement_flags_other_ezekiel_jumps() {
+        let cases = [
+            (Tick(16), Point(4059, 5537), Point(4062, 5534)),
+            (Tick(17), Point(4059, 5537), Point(4062, 5537)),
+            (Tick(19), Point(4059, 5537), Point(4062, 5534)),
+        ];
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        for (tick, start, end) in cases {
+            let coords = |point: Point| (i32::from(point.0), i32::from(point.1));
+            let timeline = fixtures::timeline(
+                Stage::TfaEzekiel,
+                ChallengeMode::TfaNormal,
+                &party,
+                Tick(20),
+                vec![
+                    ezekiel_update(Tick(10), (4059, 5534), None),
+                    ezekiel_update(Tick(14), (4059, 5534), Some(EZEKIEL_FINALE_ANIMATION)),
+                    fixtures::PlayerUpdateEvent::new(
+                        tick.pred(),
+                        Stage::TfaEzekiel,
+                        "1Ogp",
+                        coords(start),
+                    )
+                    .build(),
+                    fixtures::PlayerUpdateEvent::new(tick, Stage::TfaEzekiel, "1Ogp", coords(end))
+                        .build(),
+                ],
+            );
+            assert_eq!(
+                check(&timeline),
+                Ok(vec![ConsistencyIssue::LargeJump {
+                    player: timeline.party_index(&party[0]).unwrap(),
+                    tick,
+                    last_tick: tick.pred(),
+                    start,
+                    end,
+                }]),
+                "{start:?} to {end:?} on tick {tick}",
+            );
+        }
+    }
+
+    fn ocellus_p2_start(tick: Tick) -> [Event; 2] {
+        [
+            (npc::id::OCELLUS_P2, 67001),
+            (npc::id::OCELLUS_BLADE_HITBOX, 67002),
+        ]
+        .map(|(npc_id, room_id)| {
+            fixtures::npc_update_event(fixtures::NpcEvent {
+                tick,
+                stage: Stage::TfaOcellus,
+                coords: (4126, 5672),
+                npc_id,
+                room_id,
+                ..Default::default()
+            })
+        })
+    }
+
+    fn ocellus_teleport_spawn(tick: Tick, (x, y): (i32, i32)) -> Event {
+        fixtures::spot_anims_event(
+            tick,
+            Stage::TfaOcellus,
+            vec![event::SpotAnim {
+                id: 4271,
+                placement: Some(event::spot_anim::Placement::Tile(Coords { x, y })),
+                draw_tick: tick.0,
+                end_tick: tick.0 + 1,
+            }],
+        )
+    }
+
+    #[test]
+    fn movement_permits_ocellus_portal_teleport() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let [ocellus, blade] = ocellus_p2_start(Tick(0));
+        let timeline = fixtures::timeline(
+            Stage::TfaOcellus,
+            ChallengeMode::TfaNormal,
+            &party,
+            Tick(5),
+            vec![
+                ocellus,
+                blade,
+                ocellus_teleport_spawn(Tick(0), (4133, 5667)),
+                fixtures::PlayerUpdateEvent::new(Tick(3), Stage::TfaOcellus, "1Ogp", (4133, 5667))
+                    .build(),
+                fixtures::PlayerUpdateEvent::new(Tick(4), Stage::TfaOcellus, "1Ogp", (4119, 5666))
+                    .build(),
+            ],
+        );
+        assert_eq!(check(&timeline), Ok(vec![]));
+    }
+
+    #[test]
+    fn movement_flags_ocellus_teleport_from_outside_the_portal() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let [ocellus, blade] = ocellus_p2_start(Tick(0));
+        let timeline = fixtures::timeline(
+            Stage::TfaOcellus,
+            ChallengeMode::TfaNormal,
+            &party,
+            Tick(5),
+            vec![
+                ocellus,
+                blade,
+                ocellus_teleport_spawn(Tick(0), (4133, 5667)),
+                fixtures::PlayerUpdateEvent::new(Tick(3), Stage::TfaOcellus, "1Ogp", (4132, 5668))
+                    .build(),
+                fixtures::PlayerUpdateEvent::new(Tick(4), Stage::TfaOcellus, "1Ogp", (4119, 5666))
+                    .build(),
+            ],
+        );
+        assert_eq!(
+            check(&timeline),
+            Ok(vec![ConsistencyIssue::LargeJump {
+                player: timeline.party_index(&party[0]).unwrap(),
+                tick: Tick(4),
+                last_tick: Tick(3),
+                start: Point(4132, 5668),
+                end: Point(4119, 5666),
+            }]),
+        );
+    }
+
+    fn ocellus_update(tick: Tick, npc_id: u32, coords: (i32, i32)) -> Event {
+        fixtures::npc_update_event(fixtures::NpcEvent {
+            tick,
+            stage: Stage::TfaOcellus,
+            coords,
+            npc_id,
+            room_id: 67001,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn movement_permits_ocellus_rock_jumps() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let timeline = fixtures::timeline(
+            Stage::TfaOcellus,
+            ChallengeMode::TfaNormal,
+            &party,
+            Tick(4),
+            vec![
+                ocellus_update(Tick(0), npc::id::OCELLUS_P3, (4120, 5666)),
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TfaOcellus, "1Ogp", (4135, 5677))
+                    .build(),
+                ocellus_update(Tick(1), npc::id::OCELLUS_P3, (4120, 5666)),
+                fixtures::PlayerUpdateEvent::new(Tick(1), Stage::TfaOcellus, "1Ogp", (4137, 5673))
+                    .build(),
+                ocellus_update(Tick(2), npc::id::OCELLUS_P3, (4120, 5666)),
+                fixtures::PlayerUpdateEvent::new(Tick(2), Stage::TfaOcellus, "1Ogp", (4134, 5673))
+                    .build(),
+                ocellus_update(Tick(3), npc::id::OCELLUS_P3, (4120, 5666)),
+                fixtures::PlayerUpdateEvent::new(Tick(3), Stage::TfaOcellus, "1Ogp", (4131, 5673))
+                    .build(),
+            ],
+        );
+        assert_eq!(check(&timeline), Ok(vec![]));
+    }
+
+    #[test]
+    fn movement_flags_ocellus_jump_before_p3() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let timeline = fixtures::timeline(
+            Stage::TfaOcellus,
+            ChallengeMode::TfaNormal,
+            &party,
+            Tick(2),
+            vec![
+                ocellus_update(Tick(0), npc::id::OCELLUS_P2, (4126, 5672)),
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TfaOcellus, "1Ogp", (4135, 5677))
+                    .build(),
+                ocellus_update(Tick(1), npc::id::OCELLUS_P2, (4126, 5672)),
+                fixtures::PlayerUpdateEvent::new(Tick(1), Stage::TfaOcellus, "1Ogp", (4137, 5673))
+                    .build(),
+            ],
+        );
+        assert_eq!(
+            check(&timeline),
+            Ok(vec![ConsistencyIssue::LargeJump {
+                player: timeline.party_index(&party[0]).unwrap(),
+                tick: Tick(1),
+                last_tick: Tick(0),
+                start: Point(4135, 5677),
+                end: Point(4137, 5673),
+            }]),
+        );
+    }
+
+    #[test]
+    fn movement_flags_ocellus_p3_jump_not_onto_a_rock() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let timeline = fixtures::timeline(
+            Stage::TfaOcellus,
+            ChallengeMode::TfaNormal,
+            &party,
+            Tick(2),
+            vec![
+                ocellus_update(Tick(0), npc::id::OCELLUS_P3, (4120, 5666)),
+                fixtures::PlayerUpdateEvent::new(Tick(0), Stage::TfaOcellus, "1Ogp", (4119, 5665))
+                    .build(),
+                ocellus_update(Tick(1), npc::id::OCELLUS_P3, (4120, 5666)),
+                fixtures::PlayerUpdateEvent::new(Tick(1), Stage::TfaOcellus, "1Ogp", (4122, 5665))
+                    .build(),
+            ],
+        );
+        assert_eq!(
+            check(&timeline),
+            Ok(vec![ConsistencyIssue::LargeJump {
+                player: timeline.party_index(&party[0]).unwrap(),
+                tick: Tick(1),
+                last_tick: Tick(0),
+                start: Point(4119, 5665),
+                end: Point(4122, 5665),
+            }]),
+        );
     }
 
     #[test]

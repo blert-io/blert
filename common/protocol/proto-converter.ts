@@ -40,6 +40,9 @@ import {
   TfaBorkNapalmEvent,
   TfaBorkSpeedupEvent,
   TfaBorkStunEvent,
+  TfaEzekielBlastEvent,
+  TfaEzekielLightningEvent,
+  TfaEzekielSwordsEvent,
   TfaGuardianBrazierEvent,
   TfaGuardianDownEvent,
   TfaGuardianRocksEvent,
@@ -507,6 +510,7 @@ export function protoToJsonEvent(evt: EventProto): Event {
     }
 
     case EventType.TFA_GUARDIAN_UP:
+    case EventType.TFA_EZEKIEL_ENRAGE:
     case EventType.TFA_MOIA_ENRAGE:
     case EventType.TFA_MOIA_CHANT:
       // No fields.
@@ -540,6 +544,33 @@ export function protoToJsonEvent(evt: EventProto): Event {
       e.tfaGuardianBrazier = {
         roomId: brazier.getRoomId(),
         position: brazier.getPosition(),
+      };
+      break;
+    }
+
+    case EventType.TFA_EZEKIEL_BLAST: {
+      const e = event as TfaEzekielBlastEvent;
+      e.tfaEzekielBlast = {
+        tiles: evt
+          .getTfaEzekielBlast()!
+          .getTilesList()
+          .map((tile) => tile.toObject()),
+      };
+      break;
+    }
+
+    case EventType.TFA_EZEKIEL_SWORDS: {
+      const e = event as TfaEzekielSwordsEvent;
+      e.tfaEzekielSwords = {
+        hit: evt.getTfaEzekielSwords()!.getHit(),
+      };
+      break;
+    }
+
+    case EventType.TFA_EZEKIEL_LIGHTNING: {
+      const e = event as TfaEzekielLightningEvent;
+      e.tfaEzekielLightning = {
+        pattern: evt.getTfaEzekielLightning()!.getPattern(),
       };
       break;
     }

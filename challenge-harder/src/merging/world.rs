@@ -31,6 +31,27 @@ pub(super) const VERZIK_P3_WEBS_AREA: Rect = Rect {
 };
 const VERZIK_P3_WEBS_CENTER_TILE: Point = Point(3168, 4312);
 
+pub(super) const EZEKIEL_ARENA_CENTER: Rect = Rect {
+    point: Point(4062, 5534),
+    width: 3,
+    height: 3,
+};
+
+pub(super) const OCELLUS_ROCK_TILES: [Point; 12] = [
+    Point(4117, 5673),
+    Point(4120, 5673),
+    Point(4123, 5673),
+    Point(4127, 5663),
+    Point(4127, 5666),
+    Point(4127, 5669),
+    Point(4127, 5677),
+    Point(4127, 5680),
+    Point(4127, 5683),
+    Point(4131, 5673),
+    Point(4134, 5673),
+    Point(4137, 5673),
+];
+
 /// Tile to which players are teleported at the start of Colosseum's boss fight.
 pub(super) const COLOSSEUM_BOSS_START_TILE: Point = Point(1825, 3103);
 

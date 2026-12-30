@@ -2573,6 +2573,8 @@ describe('loadChallenge', () => {
         route: 0,
         guardianDeaths: 0,
         ezekielDeaths: null,
+        ezekielSwordsHit: null,
+        ezekielSwordsMissed: null,
         borkDeaths: null,
         borkCannonballsHit: null,
         borkCannonballsMissed: null,

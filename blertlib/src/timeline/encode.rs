@@ -4,7 +4,9 @@ use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::actor::{Actor, DataSource, NpcProperties, NpcState, PartyIndex, PlayerState, RoomId};
-use crate::event::{EventKind, Maze, OcellusCenser, OcellusPhase, SolDust, XarpusSplatSource};
+use crate::event::{
+    EventKind, EzekielLightning, Maze, OcellusCenser, OcellusPhase, SolDust, XarpusSplatSource,
+};
 use crate::item::{EQUIPMENT_SLOTS, Item, ItemDelta, Slot};
 use crate::objects::{ObjectKind, TickObjects};
 use crate::tick::Tick;
@@ -286,6 +288,11 @@ impl<'a> Encoder<'a> {
                 proto::event::Type::MokhaiotlShockwave => {
                     event.mokhaiotl_shockwave = Some(proto::event::MokhaiotlShockwave {
                         tiles: points(ObjectKind::MokhaiotlShockwave),
+                    });
+                }
+                proto::event::Type::TfaEzekielBlast => {
+                    event.tfa_ezekiel_blast = Some(proto::event::TfaEzekielBlast {
+                        tiles: points(ObjectKind::EzekielBlast),
                     });
                 }
                 proto::event::Type::TfaBorkDust => {
@@ -839,6 +846,40 @@ impl<'a> Encoder<'a> {
                 Some(event)
             }
 
+            EventKind::EzekielEnrage => Some(self.event(
+                proto::event::Type::TfaEzekielEnrage,
+                tick,
+                unique_npc_position(state, npc::id::EZEKIEL),
+            )),
+            EventKind::EzekielSwords { hit } => {
+                let position = unique_npc_position(state, npc::id::EZEKIEL);
+                let mut event = self.event(proto::event::Type::TfaEzekielSwords, tick, position);
+                event.tfa_ezekiel_swords = Some(proto::event::TfaEzekielSwords { hit: *hit });
+                Some(event)
+            }
+            EventKind::EzekielLightning(lightning) => {
+                let position = unique_npc_position(state, npc::id::EZEKIEL);
+                let mut event = self.event(proto::event::Type::TfaEzekielLightning, tick, position);
+                let pattern = match lightning {
+                    EzekielLightning::LeftMiddleRight => {
+                        proto::event::tfa_ezekiel_lightning::Pattern::LeftMiddleRight
+                    }
+                    EzekielLightning::MiddleLeftRight => {
+                        proto::event::tfa_ezekiel_lightning::Pattern::MiddleLeftRight
+                    }
+                    EzekielLightning::MiddleRightLeft => {
+                        proto::event::tfa_ezekiel_lightning::Pattern::MiddleRightLeft
+                    }
+                    EzekielLightning::RightMiddleLeft => {
+                        proto::event::tfa_ezekiel_lightning::Pattern::RightMiddleLeft
+                    }
+                };
+                event.tfa_ezekiel_lightning = Some(proto::event::TfaEzekielLightning {
+                    pattern: pattern as i32,
+                });
+                Some(event)
+            }
+
             EventKind::BorkCannonAuto(auto) => {
                 let mut event = self.event(proto::event::Type::TfaBorkCannonAuto, tick, None);
                 event.tfa_bork_cannon_auto = Some(proto::event::TfaBorkCannonAuto {
@@ -1101,6 +1142,10 @@ fn object_encoding(kind: ObjectKind) -> Option<(proto::event::Type, ObjectEncodi
             proto::event::Type::MokhaiotlShockwave,
             ObjectEncoding::Snapshot,
         )),
+        ObjectKind::EzekielBlast => Some((
+            proto::event::Type::TfaEzekielBlast,
+            ObjectEncoding::Snapshot,
+        )),
         ObjectKind::BorkDust => Some((proto::event::Type::TfaBorkDust, ObjectEncoding::Snapshot)),
         ObjectKind::BorkNapalm => Some((proto::event::Type::TfaBorkNapalm, ObjectEncoding::Delta)),
         ObjectKind::XarthBlastFull | ObjectKind::XarthBlastPartial => {
@@ -1146,6 +1191,13 @@ fn diff_objects(
         .map(proto::Coords::from)
         .collect();
     (spawned, despawned)
+}
+
+fn unique_npc_position(state: &TickState, id: u32) -> Option<Point> {
+    state
+        .npcs
+        .values()
+        .find_map(|npc| (npc.id == id).then_some(npc.position.point))
 }
 
 fn coords(points: &[Point]) -> Vec<proto::Coords> {

@@ -3,6 +3,7 @@
 mod bloat;
 mod bork;
 mod colosseum;
+mod ezekiel;
 mod guardian;
 mod maiden;
 mod moia;
@@ -19,6 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use bloat::BloatInterpreter;
 use bork::BorkInterpreter;
 use colosseum::ColosseumInterpreter;
+use ezekiel::EzekielInterpreter;
 use guardian::GuardianInterpreter;
 use maiden::MaidenInterpreter;
 use moia::MoiaInterpreter;
@@ -93,6 +95,7 @@ const GENERIC_NPCS: [(Option<PluginVersion>, &[u32]); 4] = [
             npc::id::GUARDIAN_BATTERY,
             npc::id::GUARDIAN_BATTERY_DESTROYED,
             npc::id::GUARDIAN_VINE,
+            npc::id::EZEKIEL,
             npc::id::BORK,
             npc::id::THE_SMORKS,
             npc::id::MOIA,
@@ -182,6 +185,8 @@ pub(super) fn interpret(
             }
             Stage::TfaGuardian => GuardianInterpreter::new(ctx, recording)
                 .and_then(|guardian| guardian.interpret(recording)),
+            Stage::TfaEzekiel => EzekielInterpreter::new(ctx, recording)
+                .and_then(|ezekiel| ezekiel.interpret(recording)),
             Stage::TfaBork => {
                 BorkInterpreter::new(ctx, recording).and_then(|bork| bork.interpret(recording))
             }
