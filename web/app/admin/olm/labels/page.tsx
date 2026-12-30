@@ -15,6 +15,7 @@ import Card from '@/components/card';
 import { challengeUrl, stagePath } from '@/utils/url';
 
 import { answerName } from '../answer';
+import Nav from '../nav';
 import { RaidDetails } from '../queue';
 import Filters, { type Filter } from './filters';
 
@@ -264,7 +265,7 @@ export default async function LabelsPage({ searchParams }: LabelsPageProps) {
 
   return (
     <div className={olmStyles.page}>
-      <h1>OLM Labels</h1>
+      <Nav />
       <Card fixed header={{ title: 'Score on random raids' }}>
         <Scores counts={counts} />
       </Card>

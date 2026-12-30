@@ -9,6 +9,7 @@ import {
 } from '@/actions/olm';
 
 import AnswerCounts from './answer-counts';
+import Nav from './nav';
 import Queue from './queue';
 
 import styles from './style.module.scss';
@@ -41,7 +42,7 @@ export default async function OlmPage({ searchParams }: OlmPageProps) {
 
   return (
     <div className={styles.page}>
-      <h1>OLM</h1>
+      <Nav />
       <div className={styles.halves}>
         <Queue raid={queueRaid} labels={queueLabels} size={queueSize} />
         <div className={styles.versions}>
