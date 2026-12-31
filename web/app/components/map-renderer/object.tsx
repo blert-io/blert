@@ -86,18 +86,27 @@ function ObjectModel({
   url,
   startCycle,
   loop,
+  cycleWhileNotInterpolating,
 }: {
   url: string;
   startCycle: number;
   loop: boolean;
+  cycleWhileNotInterpolating: number | null;
 }) {
   const replay = useReplayContext();
   const { model, longestClipLengthInCycles, setCycle } = useModelClip(url);
 
   useFrame(() => {
-    const cyclesSinceStart = Math.max(replayCycle(replay) - startCycle, 0);
+    const cycle = isInterpolating(replay)
+      ? replayCycle(replay) - startCycle
+      : cycleWhileNotInterpolating;
+    if (cycle === null) {
+      return;
+    }
+
+    const cyclesSinceStart = Math.max(cycle, 0);
     if (loop) {
-      setCycle(isInterpolating(replay) ? cyclesSinceStart : 0);
+      setCycle(cyclesSinceStart);
     } else {
       const lastFrameCycle = longestClipLengthInCycles - 1;
       setCycle(Math.min(cyclesSinceStart, lastFrameCycle));
@@ -225,7 +234,7 @@ export default function Object({ entity }: ObjectComponentProps) {
 
     case 'model':
       if (
-        appearance.visibleOnlyWhileInterpolating === true &&
+        appearance.cycleWhileNotInterpolating === null &&
         !isInterpolating(replay)
       ) {
         objectGroup = null;
@@ -249,6 +258,7 @@ export default function Object({ entity }: ObjectComponentProps) {
               url={appearance.url}
               startCycle={appearance.startCycle}
               loop={appearance.loop}
+              cycleWhileNotInterpolating={appearance.cycleWhileNotInterpolating}
             />
           </RenderBoundary>
         </group>

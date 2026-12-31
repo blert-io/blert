@@ -87,6 +87,10 @@ export class SplitTracker {
             this.set(SplitType.TOB_VERZIK_P2_END, event.tick);
           }
           break;
+
+        case EventType.TFA_EZEKIEL_ENRAGE:
+          this.set(SplitType.TFA_EZEKIEL_ENRAGE, event.tick);
+          break;
       }
     }
 

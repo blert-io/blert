@@ -113,6 +113,7 @@ export const COLUMN_GROUPS: ColumnGroup[] = [
       Column.TFA_GUARDIAN,
       Column.TFA_GUARDIAN_ENRAGE,
       Column.TFA_EZEKIEL,
+      Column.TFA_EZEKIEL_ENRAGE,
       Column.TFA_BORK,
       Column.TFA_ROW_2_ENTRY,
       Column.TFA_MOIA,
@@ -140,6 +141,8 @@ export const COLUMN_GROUPS: ColumnGroup[] = [
     category: ChallengeType.TFA,
     columns: [
       Column.TFA_GUARDIAN_DOWN_COUNT,
+      Column.TFA_EZEKIEL_SWORDS_MISSED,
+      Column.TFA_EZEKIEL_SWORDS_TOTAL,
       Column.TFA_BORK_CANNONBALLS_MISSED,
       Column.TFA_BORK_CANNONBALLS_TOTAL,
       Column.TFA_MOIA_BINDERS_KILLED_PRE_ENRAGE,

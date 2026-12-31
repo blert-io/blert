@@ -263,6 +263,46 @@ describe('TimelineDisplay', () => {
     });
   });
 
+  describe('Ezekiel splits', () => {
+    it('labels the enrage with its phase type', () => {
+      const doc: BlertChartFormat = {
+        version: '1.0',
+        config: { totalTicks: 150, startTick: 1 },
+        timeline: {
+          actors: [
+            { type: 'player', id: 'player1', name: 'Player 1' },
+            {
+              type: 'npc',
+              id: 'npc-12345',
+              name: 'Ezekiel',
+              npcId: NpcId.EZEKIEL,
+              spawnTick: 0,
+            },
+          ],
+          ticks: [
+            {
+              tick: 104,
+              cells: [
+                {
+                  actorId: 'npc-12345',
+                  actions: [
+                    { type: 'npcPhase', phaseType: 'TFA_EZEKIEL_ENRAGE' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      };
+
+      const display = new TimelineDisplay(new BCFResolver(doc));
+
+      expect(display.getSplits()).toEqual([
+        { tick: 104, splitName: 'Enrage', phaseType: 'TFA_EZEKIEL_ENRAGE' },
+      ]);
+    });
+  });
+
   describe('Moia splits', () => {
     it('labels the enrage and each chant with their phase types', () => {
       const doc: BlertChartFormat = {
