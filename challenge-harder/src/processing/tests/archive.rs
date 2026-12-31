@@ -1296,7 +1296,7 @@ async fn verify_ezekiel_stage_rows(
 
     let stats = client
         .query_one(
-            "SELECT route, ezekiel_deaths, ezekiel_swords_hit, ezekiel_swords_missed
+            "SELECT route, ezekiel_deaths, ezekiel_swords_missed, ezekiel_swords_total
              FROM tfa_challenge_stats WHERE challenge_id = $1",
             &[&challenge_id],
         )
@@ -1304,8 +1304,8 @@ async fn verify_ezekiel_stage_rows(
         .expect("stats row");
     assert_eq!(stats.get::<_, Option<i16>>(0), Some(0));
     assert_eq!(stats.get::<_, Option<i32>>(1), Some(1));
-    assert_eq!(stats.get::<_, Option<i16>>(2), Some(2));
-    assert_eq!(stats.get::<_, Option<i16>>(3), Some(1));
+    assert_eq!(stats.get::<_, Option<i16>>(2), Some(1));
+    assert_eq!(stats.get::<_, Option<i16>>(3), Some(3));
 
     let splits = client
         .query(
@@ -1647,7 +1647,7 @@ async fn verify_bork_stage_rows(
 
     let stats = client
         .query_one(
-            "SELECT route, bork_deaths, bork_cannonballs_hit, bork_cannonballs_missed
+            "SELECT route, bork_deaths, bork_cannonballs_missed, bork_cannonballs_total
              FROM tfa_challenge_stats WHERE challenge_id = $1",
             &[&challenge_id],
         )
@@ -1655,8 +1655,8 @@ async fn verify_bork_stage_rows(
         .expect("stats row");
     assert_eq!(stats.get::<_, Option<i16>>(0), Some(1));
     assert_eq!(stats.get::<_, Option<i32>>(1), Some(0));
-    assert_eq!(stats.get::<_, Option<i16>>(2), Some(2));
-    assert_eq!(stats.get::<_, Option<i16>>(3), Some(0));
+    assert_eq!(stats.get::<_, Option<i16>>(2), Some(0));
+    assert_eq!(stats.get::<_, Option<i16>>(3), Some(2));
 
     let splits = client
         .query(

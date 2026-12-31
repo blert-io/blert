@@ -922,6 +922,7 @@ impl<'a> TickBuilder<'a> {
             | Type::TfaEzekielBlast
             | Type::TfaEzekielSwords
             | Type::TfaEzekielLightning
+            | Type::TfaEzekielDust
             | Type::TfaBorkDust
             | Type::TfaBorkCannonAuto
             | Type::TfaBorkNapalm

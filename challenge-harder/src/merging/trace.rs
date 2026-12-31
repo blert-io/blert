@@ -246,6 +246,7 @@ impl GraphicsSummary {
                     ObjectKind::GuardianShroomGrown => "TFA_GUARDIAN_SHROOMS_GROWN",
                     ObjectKind::GuardianShroomPopped => "TFA_GUARDIAN_SHROOMS_POPPED",
                     ObjectKind::EzekielBlast => "TFA_EZEKIEL_BLAST",
+                    ObjectKind::EzekielDust => "TFA_EZEKIEL_DUST",
                     ObjectKind::BorkDust => "TFA_BORK_DUST",
                     ObjectKind::BorkNapalm => "TFA_BORK_NAPALM",
                     ObjectKind::XarthBlastFull => "TFA_XARTH_BLAST_FULL",

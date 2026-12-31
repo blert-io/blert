@@ -66,6 +66,7 @@ export enum EventType {
   TFA_EZEKIEL_BLAST = EventProto.Type.TFA_EZEKIEL_BLAST,
   TFA_EZEKIEL_SWORDS = EventProto.Type.TFA_EZEKIEL_SWORDS,
   TFA_EZEKIEL_LIGHTNING = EventProto.Type.TFA_EZEKIEL_LIGHTNING,
+  TFA_EZEKIEL_DUST = EventProto.Type.TFA_EZEKIEL_DUST,
   TFA_BORK_DUST = EventProto.Type.TFA_BORK_DUST,
   TFA_BORK_NAPALM = EventProto.Type.TFA_BORK_NAPALM,
   TFA_BORK_CANNON_AUTO = EventProto.Type.TFA_BORK_CANNON_AUTO,
@@ -440,6 +441,13 @@ export enum TfaEzekielLightningPattern {
   RIGHT_MIDDLE_LEFT = EventProto.TfaEzekielLightning.Pattern.RIGHT_MIDDLE_LEFT,
 }
 
+export interface TfaEzekielDustEvent extends BaseEvent {
+  type: EventType.TFA_EZEKIEL_DUST;
+  tfaEzekielDust: {
+    tiles: Coords[];
+  };
+}
+
 export interface TfaBorkDustEvent extends BaseEvent {
   type: EventType.TFA_BORK_DUST;
   tfaBorkDust: {
@@ -746,6 +754,7 @@ export type Event =
   | TfaEzekielBlastEvent
   | TfaEzekielSwordsEvent
   | TfaEzekielLightningEvent
+  | TfaEzekielDustEvent
   | TfaBorkDustEvent
   | TfaBorkNapalmEvent
   | TfaBorkCannonAutoEvent

@@ -24,6 +24,7 @@ pub enum ObjectKind {
     GuardianShroomPopped,
 
     EzekielBlast,
+    EzekielDust,
 
     BorkDust,
     BorkNapalm,

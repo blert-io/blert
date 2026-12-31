@@ -15,6 +15,8 @@ const MELEE_ANIMATION: u32 = 14685;
 const MAGE_ANIMATION: u32 = 14686;
 const BLAST_ANIMATION: u32 = 14687;
 
+const DUST_SPOT_ANIM: u32 = 4394;
+
 const BLAST_FIRST_HIT_DELAY: Ticks = Ticks(3);
 const BLAST_SECOND_HIT_DELAY: Ticks = Ticks(5);
 
@@ -248,6 +250,13 @@ impl Interpreter for EzekielInterpreter<'_> {
                 ObjectKind::EzekielBlast,
                 Source::Client(self.ctx.client_id),
                 self.blast_tiles.remove(&tick).into_iter().flatten(),
+            );
+
+            state.objects.clear(ObjectKind::EzekielDust);
+            state.objects.insert(
+                ObjectKind::EzekielDust,
+                Source::Client(self.ctx.client_id),
+                state.raw_spot_anims.tiles_of([DUST_SPOT_ANIM]),
             );
 
             let Some(ezekiel) = state.npcs.get_mut(&room_id) else {
