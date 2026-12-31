@@ -10,8 +10,8 @@ import { stagePath } from './url';
 
 export const TFA_SCALAR_FIELDS = [
   'guardianDownCount',
-  'borkCannonballsHit',
   'borkCannonballsMissed',
+  'borkCannonballsTotal',
   'moiaBindersKilledPreEnrage',
   'moiaBindersKilledPostEnrage',
   'moiaChantCount',

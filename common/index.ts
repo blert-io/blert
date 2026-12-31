@@ -77,6 +77,7 @@ export type {
   TfaBorkSpeedupEvent,
   TfaBorkStunEvent,
   TfaEzekielBlastEvent,
+  TfaEzekielDustEvent,
   TfaEzekielEnrageEvent,
   TfaEzekielLightningEvent,
   TfaEzekielSwordsEvent,

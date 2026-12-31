@@ -1317,8 +1317,8 @@ describe('challenges', () => {
 
       beforeEach(async () => {
         const raids = [
-          [HITS, 0b001, 3, 0],
-          [MISSES, 0b001, 0, 2],
+          [HITS, 0b001, 0, 3],
+          [MISSES, 0b001, 2, 2],
           [EZEKIEL, 0b000, null, null],
         ] as const;
 
@@ -1347,37 +1347,37 @@ describe('challenges', () => {
 
         await sql`
           INSERT INTO tfa_challenge_stats ${sql(
-            raids.map(([, route, hit, missed], i) => ({
+            raids.map(([, route, missed, total], i) => ({
               challenge_id: rows[i].id,
               route,
-              bork_cannonballs_hit: hit,
               bork_cannonballs_missed: missed,
+              bork_cannonballs_total: total,
             })),
             [
               'challenge_id',
               'route',
-              'bork_cannonballs_hit',
               'bork_cannonballs_missed',
+              'bork_cannonballs_total',
             ],
           )}
         `;
       });
 
       it('matches raids by each bork stat', async () => {
-        const [hit] = await findChallenges(10, {
-          tfa: { borkCannonballsHit: ['==', 3] },
-        });
-        expect(hit.map((c) => c.uuid)).toEqual([HITS]);
-
         const [missed] = await findChallenges(10, {
           tfa: { borkCannonballsMissed: ['==', 2] },
         });
         expect(missed.map((c) => c.uuid)).toEqual([MISSES]);
+
+        const [total] = await findChallenges(10, {
+          tfa: { borkCannonballsTotal: ['==', 3] },
+        });
+        expect(total.map((c) => c.uuid)).toEqual([HITS]);
       });
 
       it('excludes raids without bork stats', async () => {
         const [challenges] = await findChallenges(10, {
-          tfa: { borkCannonballsHit: ['>=', 0] },
+          tfa: { borkCannonballsTotal: ['>=', 0] },
         });
         expect(challenges.map((c) => c.uuid).sort()).toEqual([HITS, MISSES]);
       });
@@ -1385,13 +1385,13 @@ describe('challenges', () => {
       it('sorts by a bork stat with raids without it last', async () => {
         const [descending] = await findChallenges(10, {
           type: ['==', ChallengeType.TFA],
-          sort: '-tfa:borkCannonballsHit#nl',
+          sort: '-tfa:borkCannonballsTotal#nl',
         });
         expect(descending.map((c) => c.uuid)).toEqual([HITS, MISSES, EZEKIEL]);
 
         const [ascending] = await findChallenges(10, {
           type: ['==', ChallengeType.TFA],
-          sort: '+tfa:borkCannonballsHit#nl',
+          sort: '+tfa:borkCannonballsTotal#nl',
         });
         expect(ascending.map((c) => c.uuid)).toEqual([MISSES, HITS, EZEKIEL]);
       });
@@ -2573,11 +2573,11 @@ describe('loadChallenge', () => {
         route: 0,
         guardianDeaths: 0,
         ezekielDeaths: null,
-        ezekielSwordsHit: null,
         ezekielSwordsMissed: null,
+        ezekielSwordsTotal: null,
         borkDeaths: null,
-        borkCannonballsHit: null,
         borkCannonballsMissed: null,
+        borkCannonballsTotal: null,
         moiaDeaths: null,
         moiaBindersKilledPreEnrage: null,
         moiaBindersKilledPostEnrage: null,

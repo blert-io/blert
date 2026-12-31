@@ -295,6 +295,11 @@ impl<'a> Encoder<'a> {
                         tiles: points(ObjectKind::EzekielBlast),
                     });
                 }
+                proto::event::Type::TfaEzekielDust => {
+                    event.tfa_ezekiel_dust = Some(proto::event::TfaEzekielDust {
+                        tiles: points(ObjectKind::EzekielDust),
+                    });
+                }
                 proto::event::Type::TfaBorkDust => {
                     event.tfa_bork_dust = Some(proto::event::TfaBorkDust {
                         tiles: points(ObjectKind::BorkDust),
@@ -1146,6 +1151,9 @@ fn object_encoding(kind: ObjectKind) -> Option<(proto::event::Type, ObjectEncodi
             proto::event::Type::TfaEzekielBlast,
             ObjectEncoding::Snapshot,
         )),
+        ObjectKind::EzekielDust => {
+            Some((proto::event::Type::TfaEzekielDust, ObjectEncoding::Snapshot))
+        }
         ObjectKind::BorkDust => Some((proto::event::Type::TfaBorkDust, ObjectEncoding::Snapshot)),
         ObjectKind::BorkNapalm => Some((proto::event::Type::TfaBorkNapalm, ObjectEncoding::Delta)),
         ObjectKind::XarthBlastFull | ObjectKind::XarthBlastPartial => {

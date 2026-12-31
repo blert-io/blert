@@ -66,8 +66,8 @@ export type TfaChallengeStats = {
   guardianDownCount: number | null;
   ezekielDeaths: number | null;
   borkDeaths: number | null;
-  borkCannonballsHit: number | null;
   borkCannonballsMissed: number | null;
+  borkCannonballsTotal: number | null;
   moiaDeaths: number | null;
   moiaBindersKilledPreEnrage: number | null;
   moiaBindersKilledPostEnrage: number | null;

@@ -137,15 +137,15 @@ struct GuardianState {
 
 #[derive(Debug, Default)]
 struct EzekielState {
-    swords_hit: u8,
     swords_missed: u8,
+    swords_total: u8,
 }
 
 #[derive(Debug, Default)]
 struct BorkState {
     bomb_landing_to_launch_tick: BTreeMap<Tick, Tick>,
-    cannonballs_hit: u8,
     cannonballs_missed: u8,
+    cannonballs_total: u8,
 }
 
 #[derive(Debug, Default)]
@@ -261,8 +261,12 @@ impl ArchiveProcessor {
                 EventKind::EzekielEnrage => {
                     ctx.set_stage_split(SplitType::TfaEzekielEnrage, tick, Tick(0), false);
                 }
-                EventKind::EzekielSwords { hit: true } => self.ezekiel.swords_hit += 1,
-                EventKind::EzekielSwords { hit: false } => self.ezekiel.swords_missed += 1,
+                EventKind::EzekielSwords { hit } => {
+                    self.ezekiel.swords_total += 1;
+                    if !hit {
+                        self.ezekiel.swords_missed += 1;
+                    }
+                }
                 _ => {}
             }
         }
@@ -293,9 +297,8 @@ impl ArchiveProcessor {
         let stunned = state.events.iter().any(|event| {
             matches!(event.kind, EventKind::BorkStun { bomb_tick } if bomb_tick == launch_tick)
         });
-        if stunned {
-            self.bork.cannonballs_hit += 1;
-        } else {
+        self.bork.cannonballs_total += 1;
+        if !stunned {
             self.bork.cannonballs_missed += 1;
         }
     }
@@ -482,12 +485,12 @@ impl ArchiveProcessor {
             Stage::TfaEzekiel => {
                 txn.execute(
                     "UPDATE tfa_challenge_stats
-                    SET ezekiel_swords_hit = $1,
-                        ezekiel_swords_missed = $2
+                    SET ezekiel_swords_missed = $1,
+                        ezekiel_swords_total = $2
                     WHERE challenge_id = $3",
                     &[
-                        &i16::from(self.ezekiel.swords_hit),
                         &i16::from(self.ezekiel.swords_missed),
+                        &i16::from(self.ezekiel.swords_total),
                         &txn.challenge_id(),
                     ],
                 )
@@ -496,12 +499,12 @@ impl ArchiveProcessor {
             Stage::TfaBork => {
                 txn.execute(
                     "UPDATE tfa_challenge_stats
-                    SET bork_cannonballs_hit = $1,
-                        bork_cannonballs_missed = $2
+                    SET bork_cannonballs_missed = $1,
+                        bork_cannonballs_total = $2
                     WHERE challenge_id = $3",
                     &[
-                        &i16::from(self.bork.cannonballs_hit),
                         &i16::from(self.bork.cannonballs_missed),
+                        &i16::from(self.bork.cannonballs_total),
                         &txn.challenge_id(),
                     ],
                 )

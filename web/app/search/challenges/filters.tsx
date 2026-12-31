@@ -660,17 +660,17 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
         label: 'Bork',
         subMenu: [
           {
-            label: 'Bombs hit',
-            value: def('Bork bombs hit', {
-              path: 'tfa.borkCannonballsHit',
+            label: 'Bombs missed',
+            value: def('Bork bombs missed', {
+              path: 'tfa.borkCannonballsMissed',
               inputKind: 'number',
               min: 0,
             }).id,
           },
           {
-            label: 'Bombs missed',
-            value: def('Bork bombs missed', {
-              path: 'tfa.borkCannonballsMissed',
+            label: 'Bombs fired',
+            value: def('Bork bombs fired', {
+              path: 'tfa.borkCannonballsTotal',
               inputKind: 'number',
               min: 0,
             }).id,

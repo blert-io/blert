@@ -41,6 +41,7 @@ import {
   TfaBorkSpeedupEvent,
   TfaBorkStunEvent,
   TfaEzekielBlastEvent,
+  TfaEzekielDustEvent,
   TfaEzekielLightningEvent,
   TfaEzekielSwordsEvent,
   TfaGuardianBrazierEvent,
@@ -571,6 +572,17 @@ export function protoToJsonEvent(evt: EventProto): Event {
       const e = event as TfaEzekielLightningEvent;
       e.tfaEzekielLightning = {
         pattern: evt.getTfaEzekielLightning()!.getPattern(),
+      };
+      break;
+    }
+
+    case EventType.TFA_EZEKIEL_DUST: {
+      const e = event as TfaEzekielDustEvent;
+      e.tfaEzekielDust = {
+        tiles: evt
+          .getTfaEzekielDust()!
+          .getTilesList()
+          .map((tile) => tile.toObject()),
       };
       break;
     }

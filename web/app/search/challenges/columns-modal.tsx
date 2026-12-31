@@ -140,8 +140,8 @@ export const COLUMN_GROUPS: ColumnGroup[] = [
     category: ChallengeType.TFA,
     columns: [
       Column.TFA_GUARDIAN_DOWN_COUNT,
-      Column.TFA_BORK_CANNONBALLS_HIT,
       Column.TFA_BORK_CANNONBALLS_MISSED,
+      Column.TFA_BORK_CANNONBALLS_TOTAL,
       Column.TFA_MOIA_BINDERS_KILLED_PRE_ENRAGE,
       Column.TFA_MOIA_BINDERS_KILLED_POST_ENRAGE,
       Column.TFA_MOIA_CHANT_COUNT,
