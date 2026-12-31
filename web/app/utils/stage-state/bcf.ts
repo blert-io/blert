@@ -531,6 +531,12 @@ function getNpcPhaseAction(
     return guardianPhaseAction(npc, tick, tickEvents);
   }
 
+  if (Npc.isEzekiel(state.id)) {
+    if (tickEvents.some((e) => e.type === EventType.TFA_EZEKIEL_ENRAGE)) {
+      return { type: 'npcPhase', phaseType: 'TFA_EZEKIEL_ENRAGE' };
+    }
+  }
+
   if (Npc.isMoia(state.id)) {
     if (tickEvents.some((e) => e.type === EventType.TFA_MOIA_ENRAGE)) {
       return { type: 'npcPhase', phaseType: 'TFA_MOIA_ENRAGE' };

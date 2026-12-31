@@ -10,6 +10,8 @@ import { stagePath } from './url';
 
 export const TFA_SCALAR_FIELDS = [
   'guardianDownCount',
+  'ezekielSwordsMissed',
+  'ezekielSwordsTotal',
   'borkCannonballsMissed',
   'borkCannonballsTotal',
   'moiaBindersKilledPreEnrage',

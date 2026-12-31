@@ -50,7 +50,6 @@ import {
 } from './entities';
 
 import bossStyles from '../style.module.scss';
-import styles from './style.module.scss';
 
 const MOIA_MAP_DEFINITION: MapDefinition = {
   baseX: 4040,
@@ -203,11 +202,11 @@ export default function MoiaPage() {
     sections.push({
       title: 'Splits',
       content: (
-        <div className={styles.phaseTimes}>
-          <div className={styles.phaseTime}>
-            <span className={styles.phaseLabel}>Enrage</span>
+        <div className={bossStyles.phaseTimes}>
+          <div className={bossStyles.phaseTime}>
+            <span className={bossStyles.phaseLabel}>Enrage</span>
             <button
-              className={styles.phaseValue}
+              className={bossStyles.phaseValue}
               onClick={() => setTick(enrageTick)}
             >
               {ticksToFormattedSeconds(enrageTick)}

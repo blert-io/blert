@@ -749,7 +749,9 @@ function addArenaModels(
           orientation: 0,
           startCycle,
           loop: false,
-          visibleOnlyWhileInterpolating,
+          cycleWhileNotInterpolating: visibleOnlyWhileInterpolating
+            ? null
+            : tick * CYCLES_PER_TICK - startCycle,
         },
         url,
       ),
@@ -1163,7 +1165,16 @@ function addCensers(ctx: TickContext): void {
       byTick,
       new ObjectEntity(
         position,
-        { kind: 'model', url, orientation: 0, startCycle, loop },
+        {
+          kind: 'model',
+          url,
+          orientation: 0,
+          startCycle,
+          loop,
+          cycleWhileNotInterpolating: loop
+            ? 0
+            : tick * CYCLES_PER_TICK - startCycle,
+        },
         url,
       ),
       tick,
@@ -1751,6 +1762,7 @@ function portalEntity(portal: Portal): ObjectEntity {
       orientation: horizontalArm ? 0 : 512,
       startCycle: portal.colorStartTick * CYCLES_PER_TICK,
       loop: true,
+      cycleWhileNotInterpolating: 0,
     },
     url,
   );
@@ -1886,7 +1898,14 @@ function addTeleports(ctx: TickContext): void {
       byTick,
       new ObjectEntity(
         tile,
-        { kind: 'model', url, orientation: 0, startCycle, loop },
+        {
+          kind: 'model',
+          url,
+          orientation: 0,
+          startCycle,
+          loop,
+          cycleWhileNotInterpolating: 0,
+        },
         url,
       ),
       tick,
@@ -2007,6 +2026,7 @@ function addP4Cycle(ctx: TickContext): void {
         orientation: QUADRANT_ORIENTATIONS[coordsToQuadrant(ocellusCenter)],
         startCycle: playStartTick * CYCLES_PER_TICK,
         loop: false,
+        cycleWhileNotInterpolating: (tick - playStartTick) * CYCLES_PER_TICK,
       },
       url,
     ),
@@ -2114,6 +2134,7 @@ function addObjectModels(
           orientation: 0,
           startCycle: firstTick * CYCLES_PER_TICK,
           loop: true,
+          cycleWhileNotInterpolating: 0,
         },
         name,
       ),

@@ -152,6 +152,8 @@ describe('challenges filter URL round-trip', () => {
           Stage.TFA_DREADNOTH,
         ],
         guardianDownCount: [Comparator.LESS_THAN_OR_EQUAL, 2],
+        ezekielSwordsMissed: [Comparator.GREATER_THAN_OR_EQUAL, 1],
+        ezekielSwordsTotal: [Comparator.LESS_THAN, 4],
         borkCannonballsMissed: [Comparator.EQUAL, 0],
         borkCannonballsTotal: [Comparator.GREATER_THAN_OR_EQUAL, 3],
         moiaBindersKilledPreEnrage: [Comparator.GREATER_THAN_OR_EQUAL, 4],
@@ -172,6 +174,8 @@ describe('challenges filter URL round-trip', () => {
       'ocellus',
     ]);
     expect(params['tfa.guardianDownCount']).toBe('le2');
+    expect(params['tfa.ezekielSwordsMissed']).toBe('ge1');
+    expect(params['tfa.ezekielSwordsTotal']).toBe('lt4');
     expect(params['tfa.borkCannonballsMissed']).toBe('eq0');
     expect(params['tfa.borkCannonballsTotal']).toBe('ge3');
     expect(params['tfa.moiaBindersKilledPreEnrage']).toBe('ge4');
@@ -190,6 +194,8 @@ describe('challenges filter URL round-trip', () => {
         Stage.TFA_OCELLUS,
       ],
       guardianDownCount: [Comparator.LESS_THAN_OR_EQUAL, 2],
+      ezekielSwordsMissed: [Comparator.GREATER_THAN_OR_EQUAL, 1],
+      ezekielSwordsTotal: [Comparator.LESS_THAN, 4],
       borkCannonballsMissed: [Comparator.EQUAL, 0],
       borkCannonballsTotal: [Comparator.GREATER_THAN_OR_EQUAL, 3],
       moiaBindersKilledPreEnrage: [Comparator.GREATER_THAN_OR_EQUAL, 4],
@@ -316,6 +322,8 @@ describe('countActiveFilters', () => {
       tfa: {
         route: [Stage.TFA_BORK, Stage.TFA_MOIA, Stage.TFA_XARTH],
         guardianDownCount: [Comparator.EQUAL, 3],
+        ezekielSwordsMissed: [Comparator.EQUAL, 1],
+        ezekielSwordsTotal: [Comparator.EQUAL, 3],
         borkCannonballsMissed: [Comparator.EQUAL, 1],
         borkCannonballsTotal: [Comparator.EQUAL, 3],
         moiaBindersKilledPreEnrage: [Comparator.EQUAL, 5],
@@ -327,7 +335,7 @@ describe('countActiveFilters', () => {
         ocellusP4MeleePhases: [Comparator.EQUAL, 2],
       },
     };
-    expect(countActiveFilters(filters)).toBe(12);
+    expect(countActiveFilters(filters)).toBe(14);
   });
 
   it('counts Mokhaiotl sub-filters individually', () => {

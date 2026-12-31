@@ -657,6 +657,27 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
         ],
       },
       {
+        label: 'Ezekiel',
+        subMenu: [
+          {
+            label: 'Swords missed',
+            value: def('Ezekiel swords missed', {
+              path: 'tfa.ezekielSwordsMissed',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+          {
+            label: 'Total swords',
+            value: def('Ezekiel sword sets', {
+              path: 'tfa.ezekielSwordsTotal',
+              inputKind: 'number',
+              min: 0,
+            }).id,
+          },
+        ],
+      },
+      {
         label: 'Bork',
         subMenu: [
           {
@@ -954,6 +975,10 @@ const CUSTOM_FILTERS_ITEMS: MenuItem[] = [
               {
                 label: 'Ezekiel time',
                 value: s('Ezekiel time', SplitType.TFA_EZEKIEL).id,
+              },
+              {
+                label: 'Ezekiel enrage',
+                value: s('Ezekiel enrage', SplitType.TFA_EZEKIEL_ENRAGE).id,
               },
               {
                 label: 'Bork time',

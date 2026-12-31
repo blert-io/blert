@@ -146,20 +146,40 @@ export type SpriteSheet = {
   anchorY: number;
 };
 
+export type NpcAppearance =
+  | {
+      /**
+       * Draws a cell of a sprite sheet in place of the NPC's image, with the
+       * sheet's anchor on the NPC's center. The sheet's cells must be views
+       * spaced evenly around the NPC, starting with cell 0 facing the camera,
+       * and the cell drawn is the one matching `orientation` as seen from the
+       * camera. While interpolating, `turn` replaces `orientation`, giving the
+       * orientation at each point of the tick from its progress (0 to 1).
+       */
+      kind: 'sprite';
+      sheet: SpriteSheet;
+      orientation: number;
+      turn?: (progress: number) => number;
+    }
+  | {
+      /**
+       * Draws a 3D model on the ground in place of the NPC's image. The model
+       * must have a clip named `seq<id>` for each animation it is given.
+       * When interpolating, `poseAnimation` loops with replay time, and
+       * `animation` replaces it from `startCycle` until it finishes.
+       */
+      kind: 'model';
+      url: string;
+      poseAnimation: { id: number; cycleWhileNotInterpolating: number };
+      animation?: {
+        id: number;
+        startCycle: number;
+        cycleWhileNotInterpolating: number;
+      };
+    };
+
 type NpcOptions = {
-  /**
-   * Draws a cell of a sprite sheet in place of the NPC's image, with the
-   * sheet's anchor on the NPC's center. The sheet's cells must be views spaced
-   * evenly around the NPC, starting with cell 0 facing the camera, and the
-   * cell drawn is the one matching `orientation` as seen from the camera.
-   * While interpolating, `turn` replaces `orientation`, giving the orientation
-   * at each point of the tick from its progress (0 to 1).
-   */
-  sprite?: {
-    sheet: SpriteSheet;
-    orientation: number;
-    turn?: (progress: number) => number;
-  };
+  appearance?: NpcAppearance;
 
   /**
    * Overrides the default interpolation for the NPC over the course of tick,
@@ -260,7 +280,7 @@ export type ObjectAppearance =
       orientation: number;
       startCycle: number;
       loop: boolean;
-      visibleOnlyWhileInterpolating?: boolean;
+      cycleWhileNotInterpolating: number | null;
     };
 
 export class ObjectEntity implements Entity {

@@ -9,7 +9,14 @@ import {
 } from '@blert/common';
 import { Billboard, Html, Plane, Text, useTexture } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { CSSProperties, useRef, useMemo, useEffect, useState } from 'react';
+import {
+  CSSProperties,
+  Ref,
+  useRef,
+  useMemo,
+  useEffect,
+  useState,
+} from 'react';
 import * as THREE from 'three';
 // @ts-expect-error - troika-three-text has no type declarations
 import { Text as TroikaText } from 'troika-three-text';
@@ -22,6 +29,7 @@ import {
 } from './animation';
 import { useEntityPositions } from './entity-position-context';
 import HealthBar from './health-bar';
+import { useModelClip } from './model';
 import {
   cycleToTick,
   interpolatesFromPreviousTick,
@@ -35,11 +43,14 @@ import {
   EntityType,
   InteractiveEntityProps,
   InterpolationState,
+  NpcAppearance,
   NpcEntity,
   NpcSpotAnim,
 } from './types';
 
 export type NpcComponentProps = InteractiveEntityProps<NpcEntity>;
+
+type ModelAppearance = Extract<NpcAppearance, { kind: 'model' }>;
 
 const OVERHEAD_TEXT_STYLE: CSSProperties = {
   color: '#ffff00',
@@ -134,6 +145,7 @@ const SELECTED_COLOR = new THREE.Color('#5865f2');
 const HOVERED_COLOR = new THREE.Color('#f59e0b');
 const BORDER_COLOR = new THREE.Color('#c3c7c9');
 const SHIELD_BAR_COLORS = { fill: '#00d2ac', empty: '#002620' };
+const DIMMED_OPACITY = 0.5;
 
 function NpcFallback({ width, height }: { width: number; height: number }) {
   const matRef = useRef<THREE.MeshBasicMaterial>(null);
@@ -176,7 +188,7 @@ function NpcFallback({ width, height }: { width: number; height: number }) {
 function NpcSpriteMesh({
   spriteWidth,
   spriteHeight,
-  offset,
+  restingHeight,
   isSelected,
   isHovered,
   isDimmed,
@@ -185,7 +197,7 @@ function NpcSpriteMesh({
 }: {
   spriteWidth: number;
   spriteHeight: number;
-  offset: [number, number];
+  restingHeight: number;
   isSelected: boolean;
   isHovered: boolean;
   isDimmed: boolean;
@@ -194,7 +206,8 @@ function NpcSpriteMesh({
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
 
-  const sprite = npcEntity.options.sprite;
+  const { appearance } = npcEntity.options;
+  const sprite = appearance?.kind === 'sprite' ? appearance : undefined;
   const spriteTexture = useTexture(
     sprite?.sheet.url ?? npcEntity.imageUrl,
     (texture) => {
@@ -228,7 +241,7 @@ function NpcSpriteMesh({
         },
         u_outlineThickness: { value: 0.0 },
         u_isDimmed: { value: false },
-        u_dimOpacity: { value: 0.5 },
+        u_dimOpacity: { value: DIMMED_OPACITY },
         u_uvOffset: { value: new THREE.Vector2(0, 0) },
         u_uvScale: { value: new THREE.Vector2(1, 1) },
       },
@@ -240,6 +253,16 @@ function NpcSpriteMesh({
   }, [spriteTexture]);
 
   const sheet = sprite?.sheet;
+  const meshWidth = sheet?.cellWidth ?? spriteWidth;
+  const meshHeight = sheet?.cellHeight ?? spriteHeight;
+  const meshOffset: [number, number] =
+    sheet === undefined
+      ? [0, 0]
+      : [
+          (0.5 - sheet.anchorX) * sheet.cellWidth,
+          (sheet.anchorY - 0.5) * sheet.cellHeight - restingHeight,
+        ];
+
   useEffect(() => {
     const uvOffset = outlineMaterial.uniforms.u_uvOffset.value as THREE.Vector2;
     const uvScale = outlineMaterial.uniforms.u_uvScale.value as THREE.Vector2;
@@ -303,13 +326,83 @@ function NpcSpriteMesh({
   return (
     <mesh
       ref={meshRef}
-      position={[offset[0], offset[1], 0]}
-      scale={[spriteWidth, spriteHeight, 1]}
+      position={[meshOffset[0], meshOffset[1], 0]}
+      scale={[meshWidth, meshHeight, 1]}
       material={outlineMaterial}
     >
       <planeGeometry args={[1, 1]} />
     </mesh>
   );
+}
+
+function dimModel(model: THREE.Object3D): () => void {
+  const originalMaterials = new Map<THREE.Mesh, THREE.Material>();
+  model.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) {
+      return;
+    }
+    const mesh = object as THREE.Mesh;
+    const material = mesh.material as THREE.Material;
+    const dimmedMaterial = material.clone();
+    dimmedMaterial.transparent = true;
+    dimmedMaterial.opacity *= DIMMED_OPACITY;
+    dimmedMaterial.alphaTest *= DIMMED_OPACITY;
+    originalMaterials.set(mesh, material);
+    mesh.material = dimmedMaterial;
+  });
+
+  return () => {
+    for (const [mesh, material] of originalMaterials) {
+      (mesh.material as THREE.Material).dispose();
+      mesh.material = material;
+    }
+  };
+}
+
+function NpcModel({
+  appearance,
+  isDimmed,
+}: {
+  appearance: ModelAppearance;
+  isDimmed: boolean;
+}) {
+  const { url, poseAnimation, animation } = appearance;
+  const replay = useReplayContext();
+  const { model, clipLengthsInCycles, setCycle } = useModelClip(url);
+
+  const poseClipName = `seq${poseAnimation.id}`;
+  if (!clipLengthsInCycles.has(poseClipName)) {
+    throw new Error(`Model ${url} has no clip ${poseClipName}`);
+  }
+
+  useFrame(() => {
+    const cycle = replayCycle(replay);
+    const interpolating = isInterpolating(replay);
+
+    if (animation !== undefined) {
+      const clipName = `seq${animation.id}`;
+      const clipLength = clipLengthsInCycles.get(clipName) ?? 0;
+      const cyclesSinceStart = cycle - animation.startCycle;
+      if (cyclesSinceStart >= 0 && cyclesSinceStart < clipLength) {
+        setCycle(
+          interpolating
+            ? cyclesSinceStart
+            : animation.cycleWhileNotInterpolating,
+          clipName,
+        );
+        return;
+      }
+    }
+
+    setCycle(
+      interpolating ? cycle : poseAnimation.cycleWhileNotInterpolating,
+      poseClipName,
+    );
+  });
+
+  useEffect(() => (isDimmed ? dimModel(model) : undefined), [model, isDimmed]);
+
+  return <primitive object={model} />;
 }
 
 function PrayerSprite({ prayers }: { prayers: PrayerSet }) {
@@ -443,63 +536,27 @@ function SpotAnimSprite({
   );
 }
 
-export default function Npc({
-  entity,
-  onClicked,
-  isSelected = false,
-  isHovered = false,
-  isDimmed = false,
-  fanOutIndex,
-  stackSize,
-}: NpcComponentProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  const borderMeshRef = useRef<THREE.Mesh>(null);
-
-  const interpolationStateRef = useRef<InterpolationState | null>(null);
-  const currentPositionRef = useRef<Coords | null>(null);
-  const debugTextRef = useRef<TroikaText>(null);
-  const [aspect, setAspect] = useState(1);
-  const { updateEntityPosition } = useEntityPositions();
-  const replay = useReplayContext();
-  const { config, mapDefinition } = replay;
-
-  const npcEntity = entity;
-  const healthBar = npcEntity.shield ?? npcEntity.hitpoints;
-
-  const planeSize = entity.size;
-
-  const maxSize = entity.size * 0.9;
-  const finalScale = Math.min(maxSize, maxSize / aspect);
-
-  const spriteWidth = finalScale * aspect;
-  const spriteHeight = finalScale;
-  const restingHeight = spriteHeight / 2 - 0.1;
-
-  const sheet = npcEntity.options.sprite?.sheet;
-  const meshWidth = sheet?.cellWidth ?? spriteWidth;
-  const meshHeight = sheet?.cellHeight ?? spriteHeight;
-  const meshOffset: [number, number] =
-    sheet === undefined
-      ? [0, 0]
-      : [
-          (0.5 - sheet.anchorX) * sheet.cellWidth,
-          (sheet.anchorY - 0.5) * sheet.cellHeight - restingHeight,
-        ];
+function NpcBorder({
+  ref,
+  npcEntity,
+  isSelected,
+  isHovered,
+}: {
+  ref: Ref<THREE.Mesh>;
+  npcEntity: NpcEntity;
+  isSelected: boolean;
+  isHovered: boolean;
+}) {
+  const { size, options } = npcEntity;
+  const hasModel = options.appearance?.kind === 'model';
 
   const borderMaterial = useMemo(() => {
     return new THREE.ShaderMaterial({
       uniforms: {
         thickness: { value: 0.01 },
-        planeSize: { value: planeSize },
+        planeSize: { value: size },
         borderWidth: { value: 0.05 },
-        borderColor: {
-          value: new THREE.Vector4(
-            BORDER_COLOR.r,
-            BORDER_COLOR.g,
-            BORDER_COLOR.b,
-            0.5,
-          ),
-        },
+        borderColor: { value: new THREE.Vector4(0, 0, 0, 0) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -527,7 +584,69 @@ export default function Npc({
       transparent: true,
       depthWrite: false,
     });
-  }, [planeSize]);
+  }, [size]);
+
+  useEffect(() => {
+    let color = BORDER_COLOR;
+    let opacity = 0.5;
+    if (hasModel && isSelected) {
+      color = SELECTED_COLOR;
+      opacity = 1;
+    } else if (hasModel && isHovered) {
+      color = HOVERED_COLOR;
+      opacity = 1;
+    }
+    borderMaterial.uniforms.borderColor.value = new THREE.Vector4(
+      color.r,
+      color.g,
+      color.b,
+      opacity,
+    );
+  }, [borderMaterial, hasModel, isSelected, isHovered]);
+
+  return (
+    <mesh
+      ref={ref}
+      scale={size}
+      material={borderMaterial}
+      rotation={[-Math.PI / 2, 0, 0]}
+    >
+      <planeGeometry args={[1, 1]} />
+    </mesh>
+  );
+}
+
+export default function Npc({
+  entity,
+  onClicked,
+  isSelected = false,
+  isHovered = false,
+  isDimmed = false,
+  fanOutIndex,
+  stackSize,
+}: NpcComponentProps) {
+  const groupRef = useRef<THREE.Group>(null);
+  const borderMeshRef = useRef<THREE.Mesh>(null);
+
+  const interpolationStateRef = useRef<InterpolationState | null>(null);
+  const currentPositionRef = useRef<Coords | null>(null);
+  const debugTextRef = useRef<TroikaText>(null);
+  const [aspect, setAspect] = useState(1);
+  const { updateEntityPosition } = useEntityPositions();
+  const replay = useReplayContext();
+  const { config, mapDefinition } = replay;
+
+  const npcEntity = entity;
+  const healthBar = npcEntity.shield ?? npcEntity.hitpoints;
+
+  const maxSize = entity.size * 0.9;
+  const finalScale = Math.min(maxSize, maxSize / aspect);
+
+  const spriteWidth = finalScale * aspect;
+  const spriteHeight = finalScale;
+  const restingHeight = spriteHeight / 2 - 0.1;
+
+  const { appearance } = npcEntity.options;
 
   useFrame((state) => {
     if (!groupRef.current) {
@@ -638,190 +757,207 @@ export default function Npc({
       ? HOVERED_COLOR.clone()
       : new THREE.Color('#ffffff');
 
+  const image = (
+    <Billboard>
+      <RenderBoundary
+        fallback={<NpcFallback width={spriteWidth} height={spriteHeight} />}
+      >
+        <NpcSpriteMesh
+          spriteWidth={spriteWidth}
+          spriteHeight={spriteHeight}
+          restingHeight={restingHeight}
+          isSelected={isSelected}
+          isHovered={isHovered}
+          isDimmed={isDimmed}
+          npcEntity={npcEntity}
+          setAspect={setAspect}
+        />
+      </RenderBoundary>
+    </Billboard>
+  );
+
   return (
     <>
-      <mesh
+      <NpcBorder
         ref={borderMeshRef}
-        scale={planeSize}
-        material={borderMaterial}
-        rotation={[-Math.PI / 2, 0, 0]}
-      >
-        <planeGeometry args={[1, 1]} />
-      </mesh>
-      <Billboard ref={groupRef}>
+        npcEntity={npcEntity}
+        isSelected={isSelected}
+        isHovered={isHovered}
+      />
+      <group ref={groupRef}>
         <group
           onClick={handleClick}
           userData={{ entityId: entity.getUniqueId() }}
         >
-          <RenderBoundary
-            fallback={<NpcFallback width={spriteWidth} height={spriteHeight} />}
-          >
-            <NpcSpriteMesh
-              spriteWidth={meshWidth}
-              spriteHeight={meshHeight}
-              offset={meshOffset}
-              isSelected={isSelected}
-              isHovered={isHovered}
-              isDimmed={isDimmed}
-              npcEntity={npcEntity}
-              setAspect={setAspect}
-            />
-          </RenderBoundary>
+          {appearance?.kind === 'model' ? (
+            <RenderBoundary fallback={image}>
+              <group position={[0, -restingHeight, 0]}>
+                <NpcModel appearance={appearance} isDimmed={isDimmed} />
+              </group>
+              <Billboard>
+                <Plane args={[spriteWidth, spriteHeight]} visible={false} />
+              </Billboard>
+            </RenderBoundary>
+          ) : (
+            image
+          )}
         </group>
 
-        {npcEntity.spotAnims.map((spotAnim) => (
-          <RenderBoundary
-            key={`${spotAnim.animation.sheet.url}-${spotAnim.startCycle}`}
-            fallback={null}
-          >
-            <SpotAnimSprite
-              spotAnim={spotAnim}
-              imageBottom={-spriteHeight / 2}
-            />
-          </RenderBoundary>
-        ))}
-
-        {!isDimmed && (
-          <>
-            <Text
-              position={[0, 1.5 + (entity.size - 1) * 0.5, 0]}
-              fontSize={0.5}
-              color={textColor}
-              anchorX="center"
-              anchorY="middle"
-              font="/fonts/runescape.ttf"
-              outlineWidth={0.03}
-              outlineColor="#000000"
-              maxWidth={5}
+        <Billboard>
+          {npcEntity.spotAnims.map((spotAnim) => (
+            <RenderBoundary
+              key={`${spotAnim.animation.sheet.url}-${spotAnim.startCycle}`}
+              fallback={null}
             >
-              {entity.name}
-            </Text>
+              <SpotAnimSprite
+                spotAnim={spotAnim}
+                imageBottom={-spriteHeight / 2}
+              />
+            </RenderBoundary>
+          ))}
 
-            {npcEntity.label && (
+          {!isDimmed && (
+            <>
               <Text
-                position={[0, 0, 0.01]}
-                fontSize={0.4}
-                color="#ffffff"
+                position={[0, 1.5 + (entity.size - 1) * 0.5, 0]}
+                fontSize={0.5}
+                color={textColor}
                 anchorX="center"
                 anchorY="middle"
                 font="/fonts/runescape.ttf"
                 outlineWidth={0.03}
                 outlineColor="#000000"
+                maxWidth={5}
               >
-                {npcEntity.label}
+                {entity.name}
               </Text>
-            )}
 
-            {npcEntity.overheadText !== null && (
-              <Html
+              {npcEntity.label && (
+                <Text
+                  position={[0, 0, 0.01]}
+                  fontSize={0.4}
+                  color="#ffffff"
+                  anchorX="center"
+                  anchorY="middle"
+                  font="/fonts/runescape.ttf"
+                  outlineWidth={0.03}
+                  outlineColor="#000000"
+                >
+                  {npcEntity.label}
+                </Text>
+              )}
+
+              {npcEntity.overheadText !== null && (
+                <Html
+                  position={[0, 2.5 + (entity.size - 1) * 0.5, 0]}
+                  center
+                  style={OVERHEAD_TEXT_STYLE}
+                >
+                  {npcEntity.overheadText}
+                </Html>
+              )}
+
+              {!npcEntity.prayers.isEmpty() && (
+                <group position={[0, 2.0 + (entity.size - 1) * 0.5, 0]}>
+                  <RenderBoundary fallback={null}>
+                    <PrayerSprite prayers={npcEntity.prayers} />
+                  </RenderBoundary>
+                </group>
+              )}
+
+              {healthBar && healthBar.current.getBase() > 0 && (
+                <group position={[0, (entity.size - 1) * 0.5, 0]}>
+                  <HealthBar
+                    hitpoints={healthBar.current}
+                    previousHitpoints={healthBar.previous}
+                    width={2 * entity.size}
+                    colors={
+                      npcEntity.shield !== null ? SHIELD_BAR_COLORS : undefined
+                    }
+                    showFull
+                  />
+                </group>
+              )}
+            </>
+          )}
+
+          {config.debug && (
+            <group>
+              <Plane
+                args={[3, 1.25]}
                 position={[0, 2.5 + (entity.size - 1) * 0.5, 0]}
-                center
-                style={OVERHEAD_TEXT_STYLE}
               >
-                {npcEntity.overheadText}
-              </Html>
-            )}
+                <meshBasicMaterial color="#000000" transparent opacity={0.8} />
+              </Plane>
 
-            {!npcEntity.prayers.isEmpty() && (
-              <group position={[0, 2.0 + (entity.size - 1) * 0.5, 0]}>
-                <RenderBoundary fallback={null}>
-                  <PrayerSprite prayers={npcEntity.prayers} />
-                </RenderBoundary>
-              </group>
-            )}
+              <Text
+                position={[0, 2.8 + (entity.size - 1) * 0.5, 0.001]}
+                fontSize={0.18}
+                color="#ffffff"
+                anchorX="center"
+                anchorY="middle"
+                font="/fonts/runescape.ttf"
+                outlineWidth={0.02}
+                outlineColor="#000000"
+              >
+                {`Tick: ${entity.position.x}, ${entity.position.y}`}
+              </Text>
 
-            {healthBar && healthBar.current.getBase() > 0 && (
-              <group position={[0, (entity.size - 1) * 0.5, 0]}>
-                <HealthBar
-                  hitpoints={healthBar.current}
-                  previousHitpoints={healthBar.previous}
-                  width={2 * entity.size}
-                  colors={
-                    npcEntity.shield !== null ? SHIELD_BAR_COLORS : undefined
-                  }
-                  showFull
-                />
-              </group>
-            )}
-          </>
-        )}
+              <Text
+                ref={debugTextRef}
+                position={[0, 2.6 + (entity.size - 1) * 0.5, 0.001]}
+                fontSize={0.18}
+                color="#22c55e"
+                anchorX="center"
+                anchorY="middle"
+                font="/fonts/runescape.ttf"
+                outlineWidth={0.02}
+                outlineColor="#000000"
+              >
+                Render:
+              </Text>
 
-        {config.debug && (
-          <group>
-            <Plane
-              args={[3, 1.25]}
-              position={[0, 2.5 + (entity.size - 1) * 0.5, 0]}
-            >
-              <meshBasicMaterial color="#000000" transparent opacity={0.8} />
-            </Plane>
+              <Text
+                position={[0, 2.4 + (entity.size - 1) * 0.5, 0.001]}
+                fontSize={0.16}
+                color="#64748b"
+                anchorX="center"
+                anchorY="middle"
+                font="/fonts/runescape.ttf"
+                outlineWidth={0.02}
+                outlineColor="#000000"
+              >
+                {`Previous: ${entity.previousPosition?.x ?? 'N/A'}, ${entity.previousPosition?.y ?? 'N/A'}`}
+              </Text>
 
-            <Text
-              position={[0, 2.8 + (entity.size - 1) * 0.5, 0.001]}
-              fontSize={0.18}
-              color="#ffffff"
-              anchorX="center"
-              anchorY="middle"
-              font="/fonts/runescape.ttf"
-              outlineWidth={0.02}
-              outlineColor="#000000"
-            >
-              {`Tick: ${entity.position.x}, ${entity.position.y}`}
-            </Text>
-
-            <Text
-              ref={debugTextRef}
-              position={[0, 2.6 + (entity.size - 1) * 0.5, 0.001]}
-              fontSize={0.18}
-              color="#22c55e"
-              anchorX="center"
-              anchorY="middle"
-              font="/fonts/runescape.ttf"
-              outlineWidth={0.02}
-              outlineColor="#000000"
-            >
-              Render:
-            </Text>
-
-            <Text
-              position={[0, 2.4 + (entity.size - 1) * 0.5, 0.001]}
-              fontSize={0.16}
-              color="#64748b"
-              anchorX="center"
-              anchorY="middle"
-              font="/fonts/runescape.ttf"
-              outlineWidth={0.02}
-              outlineColor="#000000"
-            >
-              {`Previous: ${entity.previousPosition?.x ?? 'N/A'}, ${entity.previousPosition?.y ?? 'N/A'}`}
-            </Text>
-
-            <Text
-              position={[0, 2.15 + (entity.size - 1) * 0.5, 0.001]}
-              fontSize={0.18}
-              color="#94a3b8"
-              anchorX="center"
-              anchorY="middle"
-              font="/fonts/runescape.ttf"
-              outlineWidth={0.02}
-              outlineColor="#000000"
-            >
-              {`ID: ${npcEntity.id || 'N/A'}, RoomID: ${npcEntity.roomId || 'N/A'}`}
-            </Text>
-            <Text
-              position={[0, 1.95 + (entity.size - 1) * 0.5, 0.001]}
-              fontSize={0.14}
-              color={textColor}
-              anchorX="center"
-              anchorY="middle"
-              font="/fonts/runescape.ttf"
-              outlineWidth={0.02}
-              outlineColor="#000000"
-            >
-              {isSelected ? 'SELECTED' : isHovered ? 'HOVERED' : 'IDLE'}
-            </Text>
-          </group>
-        )}
-      </Billboard>
+              <Text
+                position={[0, 2.15 + (entity.size - 1) * 0.5, 0.001]}
+                fontSize={0.18}
+                color="#94a3b8"
+                anchorX="center"
+                anchorY="middle"
+                font="/fonts/runescape.ttf"
+                outlineWidth={0.02}
+                outlineColor="#000000"
+              >
+                {`ID: ${npcEntity.id || 'N/A'}, RoomID: ${npcEntity.roomId || 'N/A'}`}
+              </Text>
+              <Text
+                position={[0, 1.95 + (entity.size - 1) * 0.5, 0.001]}
+                fontSize={0.14}
+                color={textColor}
+                anchorX="center"
+                anchorY="middle"
+                font="/fonts/runescape.ttf"
+                outlineWidth={0.02}
+                outlineColor="#000000"
+              >
+                {isSelected ? 'SELECTED' : isHovered ? 'HOVERED' : 'IDLE'}
+              </Text>
+            </group>
+          )}
+        </Billboard>
+      </group>
     </>
   );
 }

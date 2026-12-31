@@ -1648,6 +1648,34 @@ export const NPC_ATTACK_METADATA: Record<NpcAttack, NpcAttackMetadata> = {
       <span>Breathed fire{target ? <> towards {target}</> : ''}</span>
     ),
   },
+  [NpcAttack.TFA_EZEKIEL_MELEE]: {
+    imageUrl: '/images/tfa/ezekiel/melee.png',
+    description: basicDescription('a melee attack'),
+  },
+  [NpcAttack.TFA_EZEKIEL_MAGE]: {
+    imageUrl: '/images/tfa/ezekiel/mage.png',
+    description: basicDescription('a magic attack'),
+  },
+  [NpcAttack.TFA_EZEKIEL_BLAST]: {
+    imageUrl: '/images/tfa/ezekiel/blast.png',
+    description: () => <span>Unleashes a star explosion</span>,
+  },
+  [NpcAttack.TFA_EZEKIEL_SWORD]: {
+    imageUrl: '/images/tfa/ezekiel/sword.png',
+    description: () => <span>Launched swords across the arena</span>,
+  },
+  [NpcAttack.TFA_EZEKIEL_STRIKE_LEFT]: {
+    imageUrl: '/images/tfa/ezekiel/strike-left.png',
+    description: () => <span>Lightning struck all but the left side</span>,
+  },
+  [NpcAttack.TFA_EZEKIEL_STRIKE_MIDDLE]: {
+    imageUrl: '/images/tfa/ezekiel/strike-middle.png',
+    description: () => <span>Lightning struck all but the back row</span>,
+  },
+  [NpcAttack.TFA_EZEKIEL_STRIKE_RIGHT]: {
+    imageUrl: '/images/tfa/ezekiel/strike-right.png',
+    description: () => <span>Lighting struck all but the right side</span>,
+  },
   [NpcAttack.TFA_BORK_MELEE]: {
     imageUrl: '/images/tfa/bork/melee.png',
     description: basicDescription('a melee attack'),

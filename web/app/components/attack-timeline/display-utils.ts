@@ -75,6 +75,8 @@ const RELEVANT_NPC_PHASE_SPLIT_NAMES: Record<string, string> = {
   TOB_VERZIK_P2: 'P1 End',
   TOB_VERZIK_P3: 'P2 End',
 
+  TFA_EZEKIEL_ENRAGE: 'Enrage',
+
   TFA_MOIA_ENRAGE: 'Enrage',
   TFA_MOIA_CHANT: 'Chant',
 

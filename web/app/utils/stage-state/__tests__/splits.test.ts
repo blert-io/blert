@@ -233,6 +233,14 @@ describe('SplitTracker', () => {
     });
   });
 
+  describe('ezekiel', () => {
+    it('detects enrage', () => {
+      const tracker = new SplitTracker();
+      tracker.processEvents([baseEvent(EventType.TFA_EZEKIEL_ENRAGE, 104)]);
+      expect(tracker.splits[SplitType.TFA_EZEKIEL_ENRAGE]).toBe(104);
+    });
+  });
+
   describe('lifecycle', () => {
     it('clears and reprocesses on rebuild', () => {
       const tracker = new SplitTracker();

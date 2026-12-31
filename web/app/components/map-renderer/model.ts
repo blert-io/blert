@@ -13,18 +13,22 @@ const SECONDS_PER_CYCLE = TICK_MS / CYCLES_PER_TICK / 1000;
 
 export function useModelClip(modelUrl: string): {
   model: THREE.Object3D;
+  clipLengthsInCycles: ReadonlyMap<string, number>;
   longestClipLengthInCycles: number;
-  setCycle: (cycle: number) => void;
+  setCycle: (cycle: number, clipName?: string) => void;
 } {
   const { scene, animations } = useGLTF(modelUrl);
 
-  const longestClipLengthInCycles = useMemo(() => {
-    const longestClipSeconds = Math.max(
-      0,
-      ...animations.map((clip) => clip.duration),
-    );
-    return Math.round(longestClipSeconds / SECONDS_PER_CYCLE);
-  }, [animations]);
+  const clipLengthsInCycles = useMemo(
+    () =>
+      new Map(
+        animations.map((clip) => [
+          clip.name,
+          Math.round(clip.duration / SECONDS_PER_CYCLE),
+        ]),
+      ),
+    [animations],
+  );
 
   const model = useMemo(() => {
     const model = SkeletonUtils.clone(scene);
@@ -36,17 +40,22 @@ export function useModelClip(modelUrl: string): {
     return model;
   }, [scene]);
 
-  const mixer = useMemo(() => {
+  const { mixer, actions } = useMemo(() => {
     const mixer = new THREE.AnimationMixer(model);
-    for (const clip of animations) {
-      mixer.clipAction(clip).play();
-    }
-    return mixer;
+    const actions = animations.map((clip) => mixer.clipAction(clip).play());
+    return { mixer, actions };
   }, [model, animations]);
 
   return {
     model,
-    longestClipLengthInCycles,
-    setCycle: (cycle) => mixer.setTime(cycle * SECONDS_PER_CYCLE),
+    clipLengthsInCycles,
+    longestClipLengthInCycles: Math.max(0, ...clipLengthsInCycles.values()),
+    setCycle: (cycle, clipName) => {
+      for (const action of actions) {
+        action.enabled =
+          clipName === undefined || action.getClip().name === clipName;
+      }
+      mixer.setTime(cycle * SECONDS_PER_CYCLE);
+    },
   };
 }

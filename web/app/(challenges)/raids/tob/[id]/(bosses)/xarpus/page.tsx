@@ -574,12 +574,17 @@ export default function XarpusPage() {
       }
 
       if (Npc.isXarpusP1(npcEntity.id)) {
-        npcEntity.options.sprite = { sheet: XARPUS_P1_FACINGS, orientation: 0 };
+        npcEntity.options.appearance = {
+          kind: 'sprite',
+          sheet: XARPUS_P1_FACINGS,
+          orientation: 0,
+        };
       } else {
         const facing = facings[tick] ?? null;
         if (facing !== null) {
           const { start, target } = facing;
-          npcEntity.options.sprite = {
+          npcEntity.options.appearance = {
+            kind: 'sprite',
             sheet: XARPUS_FACINGS,
             orientation: target,
             turn: (progress) =>

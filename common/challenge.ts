@@ -65,6 +65,8 @@ export type TfaChallengeStats = {
   guardianDeaths: number | null;
   guardianDownCount: number | null;
   ezekielDeaths: number | null;
+  ezekielSwordsMissed: number | null;
+  ezekielSwordsTotal: number | null;
   borkDeaths: number | null;
   borkCannonballsMissed: number | null;
   borkCannonballsTotal: number | null;
@@ -861,6 +863,14 @@ export enum NpcAttack {
   TFA_GUARDIAN_LEAP = NpcAttackProto.TFA_GUARDIAN_LEAP,
   TFA_GUARDIAN_BREATH_FOCUS = NpcAttackProto.TFA_GUARDIAN_BREATH_FOCUS,
   TFA_GUARDIAN_BREATH = NpcAttackProto.TFA_GUARDIAN_BREATH,
+
+  TFA_EZEKIEL_MELEE = NpcAttackProto.TFA_EZEKIEL_MELEE,
+  TFA_EZEKIEL_MAGE = NpcAttackProto.TFA_EZEKIEL_MAGE,
+  TFA_EZEKIEL_BLAST = NpcAttackProto.TFA_EZEKIEL_BLAST,
+  TFA_EZEKIEL_SWORD = NpcAttackProto.TFA_EZEKIEL_SWORD,
+  TFA_EZEKIEL_STRIKE_LEFT = NpcAttackProto.TFA_EZEKIEL_STRIKE_LEFT,
+  TFA_EZEKIEL_STRIKE_MIDDLE = NpcAttackProto.TFA_EZEKIEL_STRIKE_MIDDLE,
+  TFA_EZEKIEL_STRIKE_RIGHT = NpcAttackProto.TFA_EZEKIEL_STRIKE_RIGHT,
 
   TFA_BORK_MELEE = NpcAttackProto.TFA_BORK_MELEE,
   TFA_BORK_STOMP = NpcAttackProto.TFA_BORK_STOMP,
