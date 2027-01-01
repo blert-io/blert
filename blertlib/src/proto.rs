@@ -72,6 +72,10 @@ impl PlayerSpell {
     pub fn is_targeted(self) -> bool {
         definitions::is_targeted(self as i32)
     }
+
+    pub fn stall_ticks(self) -> Option<crate::Ticks> {
+        definitions::stall_ticks(self as i32).map(crate::Ticks)
+    }
 }
 
 impl event::tfa_ocellus_censer::Censer {

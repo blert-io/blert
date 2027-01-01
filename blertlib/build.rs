@@ -170,6 +170,7 @@ fn generate_spell_definitions() -> Result<()> {
         serde_json::from_str(&data).map_err(std::io::Error::other)?;
 
     let mut targeted = Vec::new();
+    let mut stalls = String::new();
     for definition in definitions.as_array().into_iter().flatten() {
         let Some(id) = definition["id"].as_i64() else {
             return Err(std::io::Error::other("spell definition missing id"));
@@ -179,6 +180,10 @@ fn generate_spell_definitions() -> Result<()> {
             .is_some_and(|graphics| !graphics.is_empty());
         if has_target_graphics {
             targeted.push(id);
+        }
+        if let Some(stall_ticks @ 1..) = definition["stallTicks"].as_u64() {
+            writeln!(stalls, "        {id} => Some({stall_ticks}),")
+                .map_err(std::io::Error::other)?;
         }
     }
     targeted.sort_unstable();
@@ -196,7 +201,8 @@ fn generate_spell_definitions() -> Result<()> {
     let out = format!(
         "// Generated from the spell definitions JSON.\n\n\
          /// Returns whether a spell is cast on a target.\n\
-         pub const fn is_targeted(id: i32) -> bool {{\n    matches!(id, {patterns})\n}}\n"
+         pub const fn is_targeted(id: i32) -> bool {{\n    matches!(id, {patterns})\n}}\n\n\
+         pub const fn stall_ticks(id: i32) -> Option<u32> {{\n    match id {{\n{stalls}        _ => None,\n    }}\n}}\n"
     );
 
     let out_dir = std::env::var("OUT_DIR").map_err(std::io::Error::other)?;

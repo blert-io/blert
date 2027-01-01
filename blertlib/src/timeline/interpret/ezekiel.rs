@@ -14,8 +14,10 @@ const MAX_HITPOINTS_VARBIT: u32 = 6100;
 const MELEE_ANIMATION: u32 = 14685;
 const MAGE_ANIMATION: u32 = 14686;
 const BLAST_ANIMATION: u32 = 14687;
+const WEAKENED_ANIMATION: u32 = 14691;
 
 const DUST_SPOT_ANIM: u32 = 4394;
+const MAGE_SPOT_ANIM: u32 = 4167;
 
 const BLAST_FIRST_HIT_DELAY: Ticks = Ticks(3);
 const BLAST_SECOND_HIT_DELAY: Ticks = Ticks(5);
@@ -80,10 +82,11 @@ impl<'a> EzekielInterpreter<'a> {
                     target,
                 }));
         };
-        let target = match &raw.target {
+        let resolve_target = |target: Option<&RawActor>| match target {
             Some(RawActor::Player(name)) => PartyIndex::resolve(party, name).map(Actor::Player),
             _ => None,
         };
+        let target = resolve_target(raw.target.as_ref());
 
         let records_star_explosions = self.ctx.plugin_version >= SPOT_ANIMS_PLUGIN_VERSION
             && self.ctx.config_version >= STAR_EXPLOSION_CONFIG_VERSION;
@@ -102,6 +105,22 @@ impl<'a> EzekielInterpreter<'a> {
                     NpcAttack::TfaEzekielBlast,
                     None,
                 );
+            }
+            Some(WEAKENED_ANIMATION) => {
+                let previous_raw =
+                    previous_state.and_then(|previous_state| previous_state.raw_npcs.get(&room_id));
+                let target = previous_raw
+                    .and_then(|previous_raw| resolve_target(previous_raw.target.as_ref()));
+                let dust_appeared = !state.raw_spot_anims.get(DUST_SPOT_ANIM).is_empty();
+                let mage_appeared = raw.spot_anims.contains(&MAGE_SPOT_ANIM)
+                    && previous_raw.is_some_and(|previous_raw| {
+                        !previous_raw.spot_anims.contains(&MAGE_SPOT_ANIM)
+                    });
+                if dust_appeared {
+                    push_attack(tick, NpcAttack::TfaEzekielMelee, target);
+                } else if mage_appeared {
+                    push_attack(tick, NpcAttack::TfaEzekielMage, target);
+                }
             }
             _ => {}
         }
