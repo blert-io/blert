@@ -6,8 +6,8 @@
 
 use blert::proto::event;
 use blert::{
-    Actor, EventKind, NpcAttack, NpcAttacked, NyloWave, ObjectKind, PartyIndex, Point, RoomId,
-    Stage, Tick, Ticks, Timeline, npc,
+    Actor, EventKind, NpcAttack, NpcAttacked, NyloWave, ObjectKind, PartyIndex, Point, Stage, Tick,
+    Ticks, Timeline, npc,
 };
 
 use crate::lifecycle::core::types::{ChallengeType, StageExt};
@@ -81,6 +81,204 @@ fn find_npc_attack(
     })
 }
 
+enum ForcedMoveTarget {
+    Party,
+    Player(PartyIndex),
+}
+
+struct ForcedMove {
+    is_valid_origin: fn(Point) -> bool,
+    is_valid_destination: fn(Point) -> bool,
+    precondition: fn(&Timeline, Tick) -> Option<ForcedMoveTarget>,
+    across_multiple_ticks: bool,
+}
+
+static COLOSSEUM_BOSS_FORCED_MOVES: [ForcedMove; 1] = [ForcedMove {
+    // During the cutscene at the start of the boss fight, players
+    // remain on their original tile, then are teleported to the
+    // fight start tile when the cutscene ends.
+    is_valid_origin: |_| true,
+    is_valid_destination: |tile| tile == world::COLOSSEUM_BOSS_START_TILE,
+    precondition: |_, tick| (tick < Tick(5)).then_some(ForcedMoveTarget::Party),
+    across_multiple_ticks: true,
+}];
+
+static SOTETSEG_FORCED_MOVES: [ForcedMove; 2] = [
+    // Maze teleport from the overworld to the underworld.
+    ForcedMove {
+        is_valid_origin: |tile| world::SOTETSEG_ROOM_AREA.contains(tile),
+        is_valid_destination: |tile| world::SOTETSEG_UNDERWORLD_AREA.contains(tile),
+        precondition: sotetseg_maze_target,
+        across_multiple_ticks: true,
+    },
+    // When the maze procs, players are moved from anywhere in the room to the
+    // start of the maze, which is a one-tick movement.
+    ForcedMove {
+        is_valid_origin: |tile| world::SOTETSEG_ROOM_AREA.contains(tile),
+        is_valid_destination: |tile| tile == world::SOTETSEG_OVERWORLD_MAZE_START_TILE,
+        precondition: sotetseg_maze_target,
+        across_multiple_ticks: false,
+    },
+];
+
+static VERZIK_FORCED_MOVES: [ForcedMove; 2] = [
+    // Verzik's bounce pushes a player away from under or adjacent to her.
+    ForcedMove {
+        is_valid_origin: |tile| world::VERZIK_P2_BOUNCEABLE_AREA.contains(tile),
+        is_valid_destination: world::is_valid_p2_bounce_destination,
+        precondition: verzik_bounce_target,
+        across_multiple_ticks: false,
+    },
+    // When webs starts, players under Verzik are pushed directly outside
+    // of her area.
+    ForcedMove {
+        is_valid_origin: |tile| world::VERZIK_P3_WEBS_AREA.contains(tile),
+        is_valid_destination: world::is_valid_p3_webs_push_destination,
+        precondition: verzik_webs_target,
+        across_multiple_ticks: false,
+    },
+];
+
+static EZEKIEL_FORCED_MOVES: [ForcedMove; 1] = [ForcedMove {
+    is_valid_origin: |_| true,
+    is_valid_destination: |tile| world::EZEKIEL_ARENA_CENTER.contains(tile),
+    precondition: ezekiel_enrage_pull_target,
+    across_multiple_ticks: false,
+}];
+
+fn forced_moves(stage: Stage) -> &'static [ForcedMove] {
+    match stage {
+        Stage::ColosseumWave12 => &COLOSSEUM_BOSS_FORCED_MOVES,
+        Stage::TobSotetseg => &SOTETSEG_FORCED_MOVES,
+        Stage::TobVerzik => &VERZIK_FORCED_MOVES,
+        Stage::TfaEzekiel => &EZEKIEL_FORCED_MOVES,
+        _ => &[],
+    }
+}
+
+fn sotetseg_maze_target(timeline: &Timeline, tick: Tick) -> Option<ForcedMoveTarget> {
+    let is_active = |tick| {
+        timeline.get_state(tick).is_some_and(|state| {
+            state.npcs.values().any(|npc| {
+                matches!(
+                    npc.id,
+                    npc::id::SOTETSEG_ENTRY | npc::id::SOTETSEG_REGULAR | npc::id::SOTETSEG_HARD
+                )
+            })
+        })
+    };
+    (!is_active(tick.pred()) || !is_active(tick)).then_some(ForcedMoveTarget::Party)
+}
+
+fn verzik_bounce_target(timeline: &Timeline, tick: Tick) -> Option<ForcedMoveTarget> {
+    // Check the previous tick's NPC because a bounce can happen right on
+    // a phase transition.
+    let (&verzik_room_id, _) = timeline
+        .get_state(tick.pred())?
+        .npcs
+        .iter()
+        .find(|(_, npc)| npc::is_verzik_p2(npc.id))?;
+
+    let attack = tick.pred().through(tick).find_map(|tick| {
+        let attack = find_npc_attack(
+            timeline,
+            tick,
+            npc::is_verzik_p2,
+            NpcAttack::TobVerzikP2Bounce,
+        )?;
+        Some((tick, attack))
+    });
+    if let Some(Actor::Player(bounced)) = attack.and_then(|(_, attack)| attack.target) {
+        return Some(ForcedMoveTarget::Player(bounced));
+    }
+
+    // It's possible for a client to not send a bounce event, which could
+    // happen in two ways:
+    //
+    // 1. The bounce occurred right at the transition from P2 to P3, so
+    //    Verzik's bounce animation was superseded by the transition
+    //    animation.
+    // 2. The plugin didn't attribute the bounce event due to its state
+    //    machine becoming desynced. In this case, the client should still
+    //    have sent a bounce attack for Verzik.
+    //
+    // In both cases, the target of the bounce is not known. However, since the
+    // attack is single-target, it can be inferred if exactly one player made a
+    // bounce-like movement.
+    let start_tick = if let Some((attack_tick, _)) = attack {
+        attack_tick
+    } else {
+        let p3_transition_tick = tick.through(tick.succ()).find(|&tick| {
+            timeline
+                .get_state(tick)
+                .and_then(|state| state.npcs.get(&verzik_room_id))
+                .is_some_and(|npc| npc::is_verzik_p3_transition(npc.id))
+        })?;
+        p3_transition_tick.pred()
+    };
+
+    let bounced_players = |tick: Tick| -> Vec<PartyIndex> {
+        let (Some(prev), Some(curr)) = (timeline.get_state(tick.pred()), timeline.get_state(tick))
+        else {
+            return Vec::new();
+        };
+        curr.players
+            .iter()
+            .filter(|(player, curr)| {
+                prev.players.get(*player).is_some_and(|prev| {
+                    world::VERZIK_P2_BOUNCEABLE_AREA.contains(prev.position)
+                        && world::is_valid_p2_bounce_destination(curr.position)
+                })
+            })
+            .map(|(player, _)| player)
+            .collect()
+    };
+    let bounced = start_tick
+        .through(timeline.last_tick())
+        .map(bounced_players)
+        .find(|players| !players.is_empty())?;
+    match bounced[..] {
+        [player] => Some(ForcedMoveTarget::Player(player)),
+        _ => None,
+    }
+}
+
+fn verzik_webs_target(timeline: &Timeline, tick: Tick) -> Option<ForcedMoveTarget> {
+    (tick - Ticks(3))
+        .through(tick)
+        .any(|tick| {
+            find_npc_attack(
+                timeline,
+                tick,
+                npc::is_verzik_p3,
+                NpcAttack::TobVerzikP3Webs,
+            )
+            .is_some()
+        })
+        .then_some(ForcedMoveTarget::Party)
+}
+
+fn ezekiel_enrage_pull_target(timeline: &Timeline, tick: Tick) -> Option<ForcedMoveTarget> {
+    // Players are pulled into the center of the arena during the enrage
+    // phase, typically 7t after the main phase of the fight ends, or 8t
+    // if the player gets pushed out from under Ezekiel's final position.
+    (tick - Ticks(8))
+        .through(tick - Ticks(7))
+        .any(|tick| {
+            timeline
+                .events_for_tick(tick)
+                .iter()
+                .any(|event| matches!(event.kind, EventKind::EzekielEnrage))
+        })
+        .then_some(ForcedMoveTarget::Party)
+}
+
+#[derive(Clone, Copy)]
+struct Stall {
+    start_tick: Tick,
+    end_tick: Tick,
+}
+
 struct MovementChecker<'t> {
     timeline: &'t Timeline,
 }
@@ -91,6 +289,7 @@ impl MovementChecker<'_> {
         let party_size = self.timeline.party().len();
         let mut last_seen: Vec<Option<(Tick, Point)>> = vec![None; party_size];
         let mut dead = vec![false; party_size];
+        let mut stalls: Vec<Option<Stall>> = vec![None; party_size];
 
         for tick in Tick(0).through(self.timeline.last_tick()) {
             for event in self.timeline.events_for_tick(tick) {
@@ -110,9 +309,16 @@ impl MovementChecker<'_> {
                     let max_distance = 2 * delta.0;
                     let jumped = !dead[index]
                         && u32::from(last_position.distance(player_state.position)) > max_distance
-                        && !self.is_special_teleport(
+                        && !self.is_forced_move(
                             tick,
                             player,
+                            stalls[index],
+                            last_position,
+                            player_state.position,
+                            delta,
+                        )
+                        && !self.is_special_teleport(
+                            tick,
                             last_position,
                             player_state.position,
                             delta,
@@ -130,41 +336,74 @@ impl MovementChecker<'_> {
 
                 last_seen[index] = Some((tick, player_state.position));
             }
+
+            for event in self.timeline.events_for_tick(tick) {
+                match &event.kind {
+                    EventKind::PlayerSpell(cast) => {
+                        if let Some(stall_ticks) = cast.spell.stall_ticks() {
+                            stalls[cast.player.as_usize()] = Some(Stall {
+                                start_tick: tick,
+                                end_tick: tick + stall_ticks,
+                            });
+                        }
+                    }
+                    EventKind::PlayerAttack(attack) => {
+                        stalls[attack.player.as_usize()].take_if(|stall| stall.start_tick < tick);
+                    }
+                    _ => {}
+                }
+            }
         }
 
         issues
     }
 
-    /// Checks if `player` moving between `last` and `current` over `delta` ticks
-    /// is explainable by a boss mechanic or teleport.
-    fn is_special_teleport(
+    fn is_forced_move(
         &self,
         tick: Tick,
         player: PartyIndex,
+        stall: Option<Stall>,
         last: Point,
         current: Point,
         delta: Ticks,
     ) -> bool {
+        // If the player was stalled, the forced move can be delayed until they
+        // exit their stall, so the precondition has to be checked during every
+        // tick that they were stalled.
+        let start_tick = match stall {
+            Some(stall) if stall.end_tick == tick => stall.start_tick,
+            _ => tick,
+        };
+        forced_moves(self.timeline.stage())
+            .iter()
+            .any(|forced_move| {
+                (delta == 1 || forced_move.across_multiple_ticks)
+                    && (forced_move.is_valid_origin)(last)
+                    && (forced_move.is_valid_destination)(current)
+                    && start_tick.through(tick).any(|tick| {
+                        match (forced_move.precondition)(self.timeline, tick) {
+                            Some(ForcedMoveTarget::Party) => true,
+                            Some(ForcedMoveTarget::Player(target)) => target == player,
+                            None => false,
+                        }
+                    })
+            })
+    }
+
+    /// Checks if `player` moving between `last` and `current` over `delta` ticks
+    /// is explainable by a boss mechanic or teleport.
+    fn is_special_teleport(&self, tick: Tick, last: Point, current: Point, delta: Ticks) -> bool {
         let stage = self.timeline.stage();
         if world::is_in_death_area(stage, current) {
             return true;
         }
 
         match stage.challenge_type() {
-            Some(ChallengeType::Colosseum) => {
-                // During the cutscene at the start of the boss fight, players
-                // remain on their original tile, then are teleported to the
-                // fight start tile when the cutscene ends.
-                stage == Stage::ColosseumWave12
-                    && tick < Tick(5)
-                    && current == world::COLOSSEUM_BOSS_START_TILE
+            Some(ChallengeType::Tob) => {
+                stage == Stage::TobSotetseg
+                    && world::SOTETSEG_UNDERWORLD_AREA.contains(last)
+                    && world::SOTETSEG_ROOM_AREA.contains(current)
             }
-            Some(ChallengeType::Tob) => match stage {
-                Stage::TobSotetseg => Self::check_sotetseg_teleport(last, current, delta),
-                Stage::TobVerzik => self.check_verzik_teleport(tick, player, last, current, delta),
-                // Maiden, Bloat, Nylocas, and Xarpus have no special teleports.
-                _ => false,
-            },
             Some(ChallengeType::Tfa) => {
                 if world::crosses_tfa_arena_boundary(stage, last, current) {
                     return true;
@@ -180,163 +419,13 @@ impl MovementChecker<'_> {
                 unimplemented!("hello implementer fill this in")
             }
             Some(
-                ChallengeType::UnknownChallenge | ChallengeType::Inferno | ChallengeType::Mokhaiotl,
+                ChallengeType::UnknownChallenge
+                | ChallengeType::Colosseum
+                | ChallengeType::Inferno
+                | ChallengeType::Mokhaiotl,
             )
             | None => false,
         }
-    }
-
-    fn check_sotetseg_teleport(last: Point, current: Point, delta: Ticks) -> bool {
-        // Maze teleports between the overworld and underworld.
-        if world::SOTETSEG_UNDERWORLD_AREA.contains(current)
-            && world::SOTETSEG_ROOM_AREA.contains(last)
-        {
-            return true;
-        }
-        if world::SOTETSEG_ROOM_AREA.contains(current)
-            && world::SOTETSEG_UNDERWORLD_AREA.contains(last)
-        {
-            return true;
-        }
-
-        // The only other teleport is from anywhere in the room to the start
-        // of the maze when it procs, which is a one-tick movement.
-        delta == 1
-            && world::SOTETSEG_ROOM_AREA.contains(last)
-            && current == world::SOTETSEG_OVERWORLD_MAZE_START_TILE
-    }
-
-    fn check_verzik_teleport(
-        &self,
-        tick: Tick,
-        player: PartyIndex,
-        last: Point,
-        current: Point,
-        delta: Ticks,
-    ) -> bool {
-        if delta != 1 {
-            return false;
-        }
-
-        // Check the previous tick's NPC because a bounce can happen right on
-        // a phase transition.
-        let verzik = self
-            .timeline
-            .get_state(tick.pred())
-            .and_then(|state| state.npcs.iter().find(|(_, npc)| npc::is_verzik(npc.id)));
-        let Some((&verzik_room_id, verzik)) = verzik else {
-            return false;
-        };
-
-        if npc::is_verzik_p2(verzik.id) {
-            return self.check_for_p2_bounce(verzik_room_id, tick, player, last, current);
-        }
-
-        if npc::is_verzik_p3(verzik.id) {
-            return self.check_for_p3_webs_push(tick, last, current);
-        }
-
-        false
-    }
-
-    fn check_for_p2_bounce(
-        &self,
-        verzik_room_id: RoomId,
-        tick: Tick,
-        player: PartyIndex,
-        last: Point,
-        current: Point,
-    ) -> bool {
-        // Verzik's bounce pushes a player away from under or adjacent to her.
-        if !world::VERZIK_P2_BOUNCEABLE_AREA.contains(last)
-            || !world::is_valid_p2_bounce_destination(current)
-        {
-            return false;
-        }
-
-        let potential_bounce_tick = tick.pred();
-
-        let find_bounce_attack = |t: Tick| {
-            find_npc_attack(
-                self.timeline,
-                t,
-                npc::is_verzik_p2,
-                NpcAttack::TobVerzikP2Bounce,
-            )
-        };
-        let attack = find_bounce_attack(potential_bounce_tick).or_else(|| find_bounce_attack(tick));
-
-        if let Some(Actor::Player(bounced)) = attack.and_then(|attack| attack.target) {
-            return bounced == player;
-        }
-
-        // It's possible for a client to not send a bounce event, which could
-        // happen in two ways:
-        //
-        // 1. The bounce occurred right at the transition from P2 to P3, so
-        //    Verzik's bounce animation was superseded by the transition
-        //    animation.
-        // 2. The plugin didn't attribute the bounce event due to its state
-        //    machine becoming desynced. In this case, the client should still
-        //    have sent a bounce attack for Verzik.
-        //
-        // In both cases, the target of the bounce is not known. However, since
-        // it's single-target, we can check that only the player we are testing
-        // made a bounce-like movement and allow it if so.
-        let is_at_p3_transition = self
-            .timeline
-            .get_state(tick.succ())
-            .and_then(|state| state.npcs.get(&verzik_room_id))
-            .is_some_and(|npc| npc::is_verzik_p3_transition(npc.id));
-
-        if !is_at_p3_transition && attack.is_none() {
-            return false;
-        }
-
-        let (Some(curr), Some(prev)) = (
-            self.timeline.get_state(tick),
-            self.timeline.get_state(potential_bounce_tick),
-        ) else {
-            return false;
-        };
-
-        let mut bounce_like_movements = 0;
-        let mut player_was_bounced = false;
-
-        for (index, curr) in curr.players.iter() {
-            let Some(prev) = prev.players.get(index) else {
-                continue;
-            };
-
-            if world::VERZIK_P2_BOUNCEABLE_AREA.contains(prev.position)
-                && world::is_valid_p2_bounce_destination(curr.position)
-            {
-                bounce_like_movements += 1;
-                if index == player {
-                    player_was_bounced = true;
-                }
-            }
-        }
-
-        player_was_bounced && bounce_like_movements == 1
-    }
-
-    fn check_for_p3_webs_push(&self, tick: Tick, last: Point, current: Point) -> bool {
-        // When webs starts, players under Verzik are pushed directly outside
-        // of her area.
-        let is_webs = (tick - Ticks(3)).through(tick).any(|t| {
-            find_npc_attack(
-                self.timeline,
-                t,
-                npc::is_verzik_p3,
-                NpcAttack::TobVerzikP3Webs,
-            )
-            .is_some()
-        });
-
-        is_webs
-            && world::VERZIK_P3_WEBS_AREA.contains(last)
-            && world::is_valid_p3_webs_push_destination(current)
     }
 
     fn check_ezekiel_teleport(
@@ -357,20 +446,7 @@ impl MovementChecker<'_> {
             NpcAttack::TfaEzekielSword,
         )
         .is_some();
-        if sword_launched && last.distance(current) == 3 {
-            return true;
-        }
-
-        // Players are pulled into the center of the arena during the enrage
-        // phase, typically 7t after the main phase of the fight ends, or 8t
-        // if the player gets pushed out from under Ezekiel's final position.
-        let started_enrage = (tick - Ticks(8)).through(tick - Ticks(7)).any(|t| {
-            self.timeline
-                .events_for_tick(t)
-                .iter()
-                .any(|event| matches!(event.kind, EventKind::EzekielEnrage))
-        });
-        started_enrage && world::EZEKIEL_ARENA_CENTER.contains(current)
+        sword_launched && last.distance(current) == 3
     }
 
     fn check_ocellus_teleport(
@@ -1341,6 +1417,150 @@ mod tests {
                     end: Point(3173, 4314),
                 },
             ]),
+        );
+    }
+
+    #[test]
+    fn movement_permits_verzik_bounce_when_a_stall_runs_out() {
+        let party = vec![Rsn::try_from("1Ogp").unwrap()];
+        let timeline = fixtures::timeline(
+            Stage::TobVerzik,
+            ChallengeMode::TobRegular,
+            &party,
+            Tick(5),
+            vec![
+                verzik_p2_spawn(),
+                fixtures::PlayerUpdateEvent::new(Tick(1), Stage::TobVerzik, "1Ogp", (3168, 4313))
+                    .build(),
+                fixtures::player_spell_event(
+                    Tick(1),
+                    Stage::TobVerzik,
+                    (3168, 4313),
+                    "1Ogp",
+                    blert::PlayerSpell::SpellbookSwap,
+                    None,
+                ),
+                fixtures::npc_update_event(fixtures::NpcEvent {
+                    tick: Tick(2),
+                    stage: Stage::TobVerzik,
+                    coords: (3167, 4313),
+                    npc_id: npc::id::VERZIK_P2_REGULAR,
+                    room_id: 57001,
+                    ..Default::default()
+                }),
+                fixtures::npc_attack_event(
+                    Tick(2),
+                    Stage::TobVerzik,
+                    (3168, 4314),
+                    npc::id::VERZIK_P2_REGULAR,
+                    57001,
+                    NpcAttack::TobVerzikP2Bounce,
+                    None,
+                ),
+                fixtures::PlayerUpdateEvent::new(Tick(2), Stage::TobVerzik, "1Ogp", (3168, 4313))
+                    .build(),
+                fixtures::PlayerUpdateEvent::new(Tick(3), Stage::TobVerzik, "1Ogp", (3168, 4313))
+                    .build(),
+                fixtures::PlayerUpdateEvent::new(Tick(4), Stage::TobVerzik, "1Ogp", (3168, 4309))
+                    .build(),
+                fixtures::verzik_bounce_event(Tick(4), Tick(2), 1, 0, Some("1Ogp")),
+            ],
+        );
+        assert_eq!(check(&timeline), Ok(vec![]));
+    }
+
+    fn verzik_p2_update(tick: Tick) -> Event {
+        fixtures::npc_update_event(fixtures::NpcEvent {
+            tick,
+            stage: Stage::TobVerzik,
+            coords: (3167, 4313),
+            npc_id: npc::id::VERZIK_P2_REGULAR,
+            room_id: 57001,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn movement_flags_verzik_bounce_like_movement_after_a_stall_when_another_player_was_bounced() {
+        let party = vec![
+            Rsn::try_from("1Ogp").unwrap(),
+            Rsn::try_from("WWWWWWWWWWQQ").unwrap(),
+        ];
+        let timeline = fixtures::timeline(
+            Stage::TobVerzik,
+            ChallengeMode::TobRegular,
+            &party,
+            Tick(5),
+            vec![
+                verzik_p2_spawn(),
+                verzik_p2_update(Tick(1)),
+                fixtures::PlayerUpdateEvent::new(Tick(1), Stage::TobVerzik, "1Ogp", (3168, 4313))
+                    .build(),
+                fixtures::player_spell_event(
+                    Tick(1),
+                    Stage::TobVerzik,
+                    (3168, 4313),
+                    "1Ogp",
+                    blert::PlayerSpell::SpellbookSwap,
+                    None,
+                ),
+                fixtures::PlayerUpdateEvent::new(
+                    Tick(1),
+                    Stage::TobVerzik,
+                    "WWWWWWWWWWQQ",
+                    (3169, 4313),
+                )
+                .build(),
+                verzik_p2_update(Tick(2)),
+                fixtures::npc_attack_event(
+                    Tick(2),
+                    Stage::TobVerzik,
+                    (3168, 4314),
+                    npc::id::VERZIK_P2_REGULAR,
+                    57001,
+                    NpcAttack::TobVerzikP2Bounce,
+                    None,
+                ),
+                fixtures::PlayerUpdateEvent::new(Tick(2), Stage::TobVerzik, "1Ogp", (3168, 4313))
+                    .build(),
+                fixtures::PlayerUpdateEvent::new(
+                    Tick(2),
+                    Stage::TobVerzik,
+                    "WWWWWWWWWWQQ",
+                    (3173, 4314),
+                )
+                .build(),
+                verzik_p2_update(Tick(3)),
+                fixtures::PlayerUpdateEvent::new(Tick(3), Stage::TobVerzik, "1Ogp", (3168, 4313))
+                    .build(),
+                fixtures::PlayerUpdateEvent::new(
+                    Tick(3),
+                    Stage::TobVerzik,
+                    "WWWWWWWWWWQQ",
+                    (3173, 4314),
+                )
+                .build(),
+                verzik_p2_update(Tick(4)),
+                fixtures::PlayerUpdateEvent::new(Tick(4), Stage::TobVerzik, "1Ogp", (3168, 4309))
+                    .build(),
+                fixtures::PlayerUpdateEvent::new(
+                    Tick(4),
+                    Stage::TobVerzik,
+                    "WWWWWWWWWWQQ",
+                    (3173, 4314),
+                )
+                .build(),
+            ],
+        );
+        assert_eq!(
+            check(&timeline),
+            Ok(vec![ConsistencyIssue::LargeJump {
+                player: timeline.party_index(&party[0]).unwrap(),
+                tick: Tick(4),
+                last_tick: Tick(3),
+                start: Point(3168, 4313),
+                end: Point(3168, 4309),
+            }]),
         );
     }
 
