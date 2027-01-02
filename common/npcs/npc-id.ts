@@ -238,10 +238,18 @@ export class Npc {
     );
   }
 
-  private static readonly SOTETSEG_IDS: number[] = [
+  private static readonly SOTETSEG_IDLE_IDS: number[] = [
     NpcId.SOTETSEG_IDLE_ENTRY,
     NpcId.SOTETSEG_IDLE_REGULAR,
     NpcId.SOTETSEG_IDLE_HARD,
+  ];
+
+  static isSotetsegIdle(npcId: number): boolean {
+    return Npc.SOTETSEG_IDLE_IDS.includes(npcId);
+  }
+
+  private static readonly SOTETSEG_IDS: number[] = [
+    ...Npc.SOTETSEG_IDLE_IDS,
     NpcId.SOTETSEG_ENTRY,
     NpcId.SOTETSEG_REGULAR,
     NpcId.SOTETSEG_HARD,
