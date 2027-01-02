@@ -347,11 +347,7 @@ export function ChartCanvas({
           if (hit?.type !== 'cell') {
             return null;
           }
-          if (
-            previous !== null &&
-            previous.actorId === hit.rowId &&
-            previous.tick === hit.tick
-          ) {
+          if (previous?.actorId === hit.rowId && previous.tick === hit.tick) {
             return previous;
           }
           return { actorId: hit.rowId, tick: hit.tick };
@@ -593,9 +589,7 @@ function Ghost({ hover, brush, altHeld, bcf, resolver, cellSize }: GhostProps) {
         .filter((cell) => (cell.actions?.length ?? 0) > 0)
         .map((cell) => {
           const hovered =
-            hover !== null &&
-            hover.actorId === cell.actorId &&
-            hover.tick === tick.tick;
+            hover?.actorId === cell.actorId && hover.tick === tick.tick;
           return (
             <CellOverlay
               key={`${cell.actorId}:${tick.tick}`}
@@ -766,11 +760,7 @@ function EditorDebug({ gridWidth, hit, lastAction, state }: EditorDebugProps) {
         <DebugRow label="entries" value={state.history.length} />
         <DebugRow
           label="coalescing"
-          value={
-            coalesce !== null && coalesce.position === state.position
-              ? coalesce.key
-              : null
-          }
+          value={coalesce?.position === state.position ? coalesce.key : null}
         />
         <DebugRow label="last action" value={action} />
       </DebugSection>

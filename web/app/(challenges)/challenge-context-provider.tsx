@@ -107,8 +107,7 @@ export function createChallengeContextProvider<TChallenge extends Challenge>(
       const challengeLoaded = c !== null;
 
       const isSettled =
-        c !== null &&
-        c.uuid === challengeId &&
+        c?.uuid === challengeId &&
         c.status !== ChallengeStatus.IN_PROGRESS &&
         fetchedRefreshKeyRef.current === refreshKey;
       if (isSettled) {

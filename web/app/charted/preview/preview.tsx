@@ -135,7 +135,7 @@ export function Preview({ canLoadPlayers, player }: PreviewProps) {
           <PlayerInput
             key={player?.username}
             initialUsername={player?.username ?? ''}
-            notFound={player !== null && player.summary === null}
+            notFound={player?.summary === null}
           />
         )}
         <RadioInput.Group

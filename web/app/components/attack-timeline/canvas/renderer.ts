@@ -80,10 +80,7 @@ export function drawTimeline(
         y: gridTop + row * columnWidth,
       };
       const isHovered =
-        hover !== null &&
-        hover.type === 'cell' &&
-        hover.tick === tick &&
-        hover.rowId === rowId;
+        hover?.type === 'cell' && hover.tick === tick && hover.rowId === rowId;
 
       const actor = resolver.getActor(rowId);
 
@@ -200,8 +197,7 @@ export function drawTimeline(
     }
 
     // Tick header.
-    const isTickHovered =
-      hover !== null && hover.type === 'tick-header' && hover.tick === tick;
+    const isTickHovered = hover?.type === 'tick-header' && hover.tick === tick;
     ctx.font = `${Math.floor(cellSize / 2) - 1}px ${palette.fontFamily}`;
     ctx.fillStyle = isTickHovered
       ? palette.blertAccent

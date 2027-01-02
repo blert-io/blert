@@ -354,10 +354,7 @@ export class TimelineController {
       letterMode: this.data.letterMode,
       showInventoryTags: this.data.showInventoryTags,
       customRowContent: this.data.customRowContent,
-      hover:
-        this.hover !== null && this.hover[1] === tileIndex
-          ? this.hover[0]
-          : null,
+      hover: this.hover?.[1] === tileIndex ? this.hover[0] : null,
     };
 
     const tileLayout: TileLayout = {
@@ -834,7 +831,7 @@ export class TimelineController {
     }
 
     const result = hitTest(e.offsetX, e.offsetY, layout);
-    if (result !== null && result.type === 'tick-header') {
+    if (result?.type === 'tick-header') {
       this.data.onTickSelect(result.tick);
     }
   };
