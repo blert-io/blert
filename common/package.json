@@ -29,11 +29,11 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",
     "jest": "^30.5.2",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
     "postgres": "^3.4.9",
     "zod": "^4.6.7"
   },
