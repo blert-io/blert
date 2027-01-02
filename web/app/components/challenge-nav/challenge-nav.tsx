@@ -1189,11 +1189,7 @@ export default function ChallengeNav({ challengeId }: ChallengeNavProps) {
     }
 
     // The current live stage is always navigable.
-    if (
-      live.isLive &&
-      live.currentStage !== null &&
-      stage === live.currentStage.stage
-    ) {
+    if (live.isLive && stage === live.currentStage?.stage) {
       return true;
     }
 

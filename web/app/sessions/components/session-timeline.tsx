@@ -623,10 +623,7 @@ export default function SessionTimeline() {
 
           {/* Live edge pulse for in-progress challenges. */}
           {timelineData.map((data, i) => {
-            if (
-              data.challenge !== null &&
-              data.challenge.status === ChallengeStatus.IN_PROGRESS
-            ) {
+            if (data.challenge?.status === ChallengeStatus.IN_PROGRESS) {
               return (
                 <ReferenceLine
                   key={`live-${i}`}

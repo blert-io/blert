@@ -139,8 +139,7 @@ export function applyItemDeltas<T extends ItemStack>(
         );
       }
     } else if (
-      current !== null &&
-      current.id === delta.getItemId() &&
+      current?.id === delta.getItemId() &&
       delta.getQuantity() < current.quantity
     ) {
       container[slot] = createItem(

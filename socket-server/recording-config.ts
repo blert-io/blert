@@ -86,7 +86,7 @@ export class RecordingConfigRepository {
    */
   public async loadCurrent(): Promise<boolean> {
     const { version } = await this.readCurrent();
-    if (this.config !== null && this.config.getVersion() === version) {
+    if (this.config?.getVersion() === version) {
       return false;
     }
     await this.load(version);

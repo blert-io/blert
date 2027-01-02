@@ -1960,8 +1960,7 @@ function addVoidBombs(ctx: TickContext): void {
       const previous = player.stateByTick[followTick - 1] ?? null;
       if (
         current !== null &&
-        previous !== null &&
-        current.xCoord === previous.xCoord &&
+        current.xCoord === previous?.xCoord &&
         current.yCoord === previous.yCoord
       ) {
         break;
